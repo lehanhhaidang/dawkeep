@@ -70,7 +70,7 @@ export function useRefreshReadinessOnChange(appId: string) {
   );
 }
 
-function toFix(readiness: ReadinessResponse): number {
+export function toFix(readiness: ReadinessResponse): number {
   return readiness.checks.filter(
     (check) => check.status === "missing" || check.status === "blocked",
   ).length;
@@ -84,8 +84,8 @@ function worstStatus(checks: readonly ReadinessCheckResponse[]): Status {
   return worst;
 }
 
-/** "Ready" or "N to fix", shown in the app header and the app list. */
-export function ReadinessBadge({ appId, linked = true }: { appId: string; linked?: boolean }) {
+/** "Ready" or "N to fix", linked to the readiness checks in the agent header. */
+export function ReadinessBadge({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const readiness = useAppReadiness(appId);
   if (!readiness.data) return null;
@@ -94,8 +94,8 @@ export function ReadinessBadge({ appId, linked = true }: { appId: string; linked
   const className = cx(
     "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors",
     ready
-      ? cx("bg-success/10 text-success", linked && "hover:bg-success/15")
-      : cx("bg-danger/10 text-danger", linked && "hover:bg-danger/15"),
+      ? "bg-success/10 text-success hover:bg-success/15"
+      : "bg-danger/10 text-danger hover:bg-danger/15",
   );
   const content = (
     <>
@@ -106,7 +106,6 @@ export function ReadinessBadge({ appId, linked = true }: { appId: string; linked
       {ready ? t("readiness.ready") : t("readiness.toFix", { count })}
     </>
   );
-  if (!linked) return <span className={className}>{content}</span>;
   return (
     <Link href={ROUTES.agent(appId)} className={className}>
       {content}

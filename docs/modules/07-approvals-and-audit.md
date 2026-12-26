@@ -31,6 +31,8 @@ Some actions need a person: sending an email, refunding money, changing data. Th
 | Timeouts | A periodic job, not a delayed task | Celery on Redis redelivers tasks with long delays |
 | Forms | A small subset of JSON Schema, plus a `secret` format | The same form works in the widget, the API, and channels |
 
+The Admin UI keeps the selected request ID while polling the pending or decided list. Details and the rejection form are keyed by that ID so a refresh cannot carry an open form to a different request. Workflow requests remain separate.
+
 ## Where the code is
 
 `api/services/{approvals,tool_calls,audit}/`, `api/domain/tools/policy.py`, `api/domain/inputs/`, `api/tasks/approvals.py`, `web/src/features/{approvals,audit}/`. User guide: [approvals and audit log](../../guide/12-approvals-and-audit-log.md).

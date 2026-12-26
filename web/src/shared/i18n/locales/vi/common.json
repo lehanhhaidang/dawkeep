@@ -1,5 +1,23 @@
 {
   "appName": "Dawkeep",
+  "catalog": {
+    "all": "Tất cả",
+    "searchAgents": "Tìm agent",
+    "searchBases": "Tìm kho kiến thức",
+    "setup": "Cần thiết lập",
+    "grid": "Lưới",
+    "list": "Danh sách",
+    "none": "Không tìm thấy kết quả",
+    "reset": "Xóa bộ lọc",
+    "mode": "Tìm kiếm",
+    "docs": "Tài liệu",
+    "base": "Tên kho",
+    "unknown": "Chưa rõ trạng thái",
+    "checking": "Đang kiểm tra",
+    "hybrid": "Kết hợp",
+    "full_text": "Từ khóa",
+    "external": "Dịch vụ ngoài"
+  },
   "common": {
     "actions": "Thao tác",
     "cancel": "Hủy",

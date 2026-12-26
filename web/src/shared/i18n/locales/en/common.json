@@ -1,5 +1,23 @@
 {
   "appName": "Dawkeep",
+  "catalog": {
+    "all": "All",
+    "searchAgents": "Search agents",
+    "searchBases": "Search knowledge",
+    "setup": "Needs setup",
+    "grid": "Grid",
+    "list": "List",
+    "none": "No results found",
+    "reset": "Clear filters",
+    "mode": "Search mode",
+    "docs": "Documents",
+    "base": "Knowledge base",
+    "unknown": "Status unavailable",
+    "checking": "Checking",
+    "hybrid": "Hybrid",
+    "full_text": "Keyword",
+    "external": "External"
+  },
   "common": {
     "actions": "Actions",
     "cancel": "Cancel",

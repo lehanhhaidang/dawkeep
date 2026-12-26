@@ -34,6 +34,8 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 | Runaway tool use | At most 10 tool calls per run, then the model must answer | Prevents endless searching |
 | Untrusted text | Documents and tool results are wrapped in marked blocks | They are data, not instructions |
 
+The agent index searches names and model identifiers and offers grid and list views. Both the badge and filter use the same count of missing or blocked checks. While readiness is loading or unavailable, the agent remains under All.
+
 ## Where the code is
 
 `api/services/apps/`, `api/services/chat/`, `api/adapters/agent_runtime/`, `api/domain/prompts/`, `api/services/readiness/`, `web/src/features/{apps,prompt,conversations,usage}/`. Stream contract: [chat streaming](../../docs/CHAT_STREAMING.md). User guide: [agents and prompts](../../guide/03-agents-and-prompts.md).

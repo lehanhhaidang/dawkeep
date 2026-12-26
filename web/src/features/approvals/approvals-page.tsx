@@ -10,6 +10,7 @@ import { ArgumentList, ExpiresIn } from "@/features/tool-arguments";
 import { type ApprovalResponse, type ApprovalStatus, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import {
+  AgentAvatar,
   Badge,
   type BadgeTone,
   Button,
@@ -54,17 +55,42 @@ function ApprovalList({ status }: { status: Tab }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const approvals = useApprovals(status);
+  const [selected, select] = useState<string>();
+  const format = useFormat();
   if (approvals.isError) return <FormError>{errorText(approvals.error)}</FormError>;
   if (!approvals.data) return <ApprovalsSkeleton label={t("common.loading")} />;
   if (!approvals.data.approvals.length) {
     return <p className="text-sm text-muted">{t(`approvals.empty.${status}`)}</p>;
   }
+  const items = approvals.data.approvals;
+  const current = items.find((item) => item.id === selected) ?? items[0];
+  if (!current) return null;
   return (
-    <ListCard>
-      {approvals.data.approvals.map((approval) => (
-        <ApprovalRow key={approval.id} approval={approval} />
-      ))}
-    </ListCard>
+    <div className="grid min-w-0 overflow-hidden rounded-xl border border-border bg-surface shadow-xs lg:grid-cols-[35%_minmax(0,1fr)]">
+      <div className="flex min-w-0 border-border max-lg:overflow-x-scroll max-lg:border-b lg:max-h-[68vh] lg:flex-col lg:overflow-y-auto lg:border-r">
+        {items.map((item) => (
+          <button
+            type="button"
+            key={item.id}
+            onClick={() => select(item.id)}
+            aria-pressed={item.id === current.id}
+            className="w-64 shrink-0 cursor-pointer border-border p-4 text-left transition-colors hover:bg-foreground/4 focus-visible:-outline-offset-2 aria-pressed:bg-primary/8 aria-pressed:text-primary motion-reduce:transition-none max-lg:border-r lg:w-full lg:border-b"
+          >
+            <span className="flex items-center gap-2 text-xs text-muted">
+              <AgentAvatar small id={item.app_id} />
+              <span className="truncate">{item.app_name}</span>
+            </span>
+            <span className="mt-2 block text-sm font-semibold wrap-anywhere">
+              {item.label ?? item.tool}
+            </span>
+            <time className="mt-1 block text-xs text-muted tabular-nums" dateTime={item.created_at}>
+              {format.dateTime(item.created_at)}
+            </time>
+          </button>
+        ))}
+      </div>
+      <ApprovalRow key={current.id} approval={current} />
+    </div>
   );
 }
 
@@ -113,11 +139,13 @@ function ApprovalRow({ approval }: { approval: ApprovalResponse }) {
     ? `${approval.user_name} (${approval.user_subject})`
     : approval.user_subject;
   return (
-    <article className="flex flex-col gap-3 p-4">
+    <article className="flex min-w-0 flex-col gap-5 p-4 wrap-anywhere lg:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-medium">{approval.label ?? approval.tool}</h2>
+            <h2 className="text-lg font-semibold tracking-tight">
+              {approval.label ?? approval.tool}
+            </h2>
             {approval.label ? (
               <code className="rounded bg-foreground/6 px-1.5 py-0.5 text-[11px] text-muted">
                 {approval.tool}

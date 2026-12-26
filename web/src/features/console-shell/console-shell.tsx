@@ -19,6 +19,8 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
+import styles from "./console.module.css";
+import { CatalogHeader, directoryPages } from "./catalog-header";
 import { usePendingApprovals } from "@/features/approvals";
 import { SessionGuard, SignOutButton, useCurrentAdmin } from "@/features/session";
 import { SetupAgentLauncher } from "@/features/setup-agent";
@@ -79,6 +81,7 @@ const TOGGLE_SIDEBAR_KEY = "[";
  */
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const directory = directoryPages[pathname as keyof typeof directoryPages];
   const inApp = APP_DETAIL_PATH.test(pathname);
   const inWorkflow = ROUTE_PATTERNS.workflowDetail.test(pathname);
   const [expanded, toggle] = useSidebarExpanded(inWorkflow);
@@ -88,6 +91,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       <div
         className={cx(
           "flex flex-col md:flex-row",
+          directory && styles.directory,
           // The workflow pages fill the window and scroll inside their own panels.
           inWorkflow ? "h-dvh overflow-hidden" : "min-h-screen",
         )}
@@ -95,12 +99,21 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         <WorkspaceSidebar expanded={expanded} onToggle={toggle} />
         <main
           className={
-            inApp
+            inApp || directory
               ? "flex min-h-0 min-w-0 flex-1 flex-col"
               : "mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-6 px-6 py-7 md:px-8"
           }
         >
-          {children}
+          {directory ? (
+            <div className="flex flex-1 flex-col bg-surface">
+              <CatalogHeader label={directory} />
+              <div className="mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 py-6 md:px-8 md:py-9 xl:px-12 [&>header_h1]:text-2xl md:[&>header_h1]:text-[28px]">
+                {children}
+              </div>
+            </div>
+          ) : (
+            children
+          )}
         </main>
         <SetupAgentLauncher docked={inWorkflow} />
       </div>
@@ -187,10 +200,10 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
       <aside
         data-expanded={expanded || undefined}
         className={cx(
-          "flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-surface px-2 py-2",
+          "flex shrink-0 items-center justify-between gap-2 overflow-hidden border-b border-border bg-background px-2 py-2",
           "md:sticky md:top-0 md:h-screen md:flex-col md:items-stretch md:border-r md:border-b-0 md:py-2.5",
           "md:transition-[width] md:duration-200 md:ease-out motion-reduce:transition-none",
-          expanded ? "md:w-[220px]" : "md:w-[52px]",
+          expanded ? "md:w-[224px]" : "md:w-[52px]",
         )}
       >
         <div className="flex min-w-0 items-center gap-1 max-md:overflow-x-scroll md:flex-col md:items-stretch md:gap-3">
@@ -202,13 +215,16 @@ function WorkspaceSidebar({ expanded, onToggle }: { expanded: boolean; onToggle:
           >
             {expanded ? (
               <Link href="/agents" className="flex min-w-0 items-center gap-2">
-                <span
+                <svg
                   aria-hidden="true"
-                  className="flex size-5 shrink-0 items-center justify-center rounded bg-foreground text-[10px] font-bold text-background"
+                  className="size-7 shrink-0 text-primary"
+                  viewBox="0 0 32 32"
+                  fill="currentColor"
                 >
-                  H
-                </span>
-                <span className="truncate text-sm font-semibold tracking-tight whitespace-nowrap">
+                  <path d="M2 3h7v6h4V3h6v6h4V3h7v16L16 30 2 19Z" />
+                  <path fill="var(--color-background)" d="M11 22v-5a5 5 0 0 1 10 0v5l-5 4z" />
+                </svg>
+                <span className="truncate text-lg font-bold tracking-tight whitespace-nowrap">
                   {t("appName")}
                 </span>
               </Link>
@@ -308,7 +324,7 @@ function SidebarLink({
             ? "w-9 justify-center md:w-auto md:justify-start md:px-2.5"
             : "w-9 justify-center",
           active
-            ? "bg-foreground/8 font-medium text-foreground"
+            ? "bg-primary/10 font-semibold text-primary"
             : "text-muted hover:bg-foreground/5 hover:text-foreground",
         )}
       >
@@ -349,7 +365,7 @@ function AccountLink({ expanded }: { expanded: boolean }) {
       >
         <span
           aria-hidden="true"
-          className="flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-[11px] font-semibold text-foreground uppercase"
+          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[11px] font-semibold text-primary uppercase"
         >
           {admin.name.slice(0, 1)}
         </span>

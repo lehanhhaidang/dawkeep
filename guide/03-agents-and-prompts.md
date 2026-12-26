@@ -2,6 +2,8 @@
 
 An **agent** is one chatbot. It has a **model**, a **prompt**, the **knowledge bases** it answers from, the **tools** it may use, and **deployments** that let people reach it.
 
+In **Agents**, search by name or model. Select **Needs setup** to find agents with missing or blocked checks. Open an agent to see what needs fixing. Use **List** to compare many agents or **Grid** to view them as cards.
+
 ## Creating an agent
 
 1. Open **Agents** and click **Create agent**.

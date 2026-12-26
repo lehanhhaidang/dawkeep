@@ -75,3 +75,5 @@ export {
   type TypeToConfirmButtonProps,
   type TypeToConfirmDialogProps,
 } from "./type-to-confirm-dialog";
+export { CatalogToolbar, NoResults, useCatalog } from "./catalog";
+export { AgentAvatar } from "./agent-avatar";

@@ -1,11 +1,19 @@
 "use client";
 
-import { ArrowRight, Plus } from "lucide-react";
+import { ChevronRight, Folder, Plus } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 
 import { type KnowledgeBaseResponse, useApiErrorText } from "@/shared/api";
-import { FormError, ListCard, ListCardSkeleton, PageHeader } from "@/shared/ui";
+import {
+  CatalogToolbar,
+  NoResults,
+  useCatalog,
+  cx,
+  FormError,
+  ListCardSkeleton,
+  PageHeader,
+} from "@/shared/ui";
 
 import { ConnectExternalDialog } from "./connect-external-dialog";
 import { useKnowledgeBases } from "./knowledge-queries";
@@ -20,7 +28,6 @@ export function KnowledgeListPage() {
     <>
       <PageHeader
         title={t("knowledge.title")}
-        description={t("knowledge.pageDescription")}
         actions={
           <>
             <Link
@@ -57,41 +64,76 @@ export function KnowledgeListPage() {
           </Link>
         </div>
       ) : null}
-      {bases.data?.length ? (
-        <ListCard>
-          {bases.data.map((kb) => (
+      {bases.data?.length ? <KnowledgeCatalog bases={bases.data} /> : null}
+    </>
+  );
+}
+
+function KnowledgeCatalog({ bases }: { bases: KnowledgeBaseResponse[] }) {
+  const { t } = useTranslation();
+  const catalog = useCatalog();
+  const modes = ["hybrid", "full_text", "external"] as const;
+  const visible = bases.filter((kb) =>
+    catalog.matches(kb.search_mode, kb.name + " " + (kb.description ?? "")),
+  );
+  return (
+    <>
+      <CatalogToolbar
+        catalog={catalog}
+        search={t("catalog.searchBases")}
+        filters={[
+          { value: "all", label: t("catalog.all"), count: bases.length },
+          ...modes.map((value) => ({
+            value,
+            label: t(`catalog.${value}`),
+            count: bases.filter((kb) => kb.search_mode === value).length,
+          })),
+        ]}
+      />
+      {visible.length ? (
+        <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
+          <div className="hidden grid-cols-[1fr_22%_18%_1rem] gap-3 bg-foreground/3 px-5 py-3 text-xs font-medium text-muted lg:grid">
+            <span>{t("catalog.base")}</span>
+            <span>{t("catalog.mode")}</span>
+            <span>{t("catalog.docs")}</span>
+          </div>
+          {visible.map((kb) => (
             <KnowledgeBaseRow key={kb.id} kb={kb} />
           ))}
-        </ListCard>
-      ) : null}
+        </div>
+      ) : (
+        <NoResults reset={catalog.reset} />
+      )}
     </>
   );
 }
 
 function KnowledgeBaseRow({ kb }: { kb: KnowledgeBaseResponse }) {
   const { t } = useTranslation();
+  const colors = { hybrid: "text-primary", full_text: "text-success", external: "text-warning" };
   return (
     <Link
       href={`/knowledge/${kb.id}`}
-      className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/3"
+      className="grid grid-cols-[1fr_auto_1rem] items-center gap-3 px-4 py-4 transition-colors hover:bg-foreground/3 motion-reduce:transition-none lg:grid-cols-[1fr_22%_18%_1rem] lg:p-5"
     >
-      <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium text-foreground">{kb.name}</span>
-          <span className="rounded bg-foreground/6 px-1.5 py-0.5 text-[11px] text-muted">
-            {t(`knowledge.searchModes.${kb.search_mode}`)}
-          </span>
+      <div className="col-span-full flex min-w-0 items-center gap-3 lg:col-span-1">
+        <Folder size={25} className={cx("shrink-0 fill-current/10", colors[kb.search_mode])} />
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-semibold tracking-tight wrap-anywhere">{kb.name}</h2>
+          {kb.description && (
+            <p className="mt-0.5 line-clamp-2 text-[13px] text-muted wrap-anywhere">
+              {kb.description}
+            </p>
+          )}
         </div>
-        {kb.description ? (
-          <span className="line-clamp-1 text-xs text-muted">{kb.description}</span>
-        ) : null}
       </div>
-      <div className="flex items-center gap-3 text-xs text-muted">
-        {kb.external ? null : (
-          <span>{t("knowledge.documentCount", { count: kb.document_count })}</span>
-        )}
-        <ArrowRight size={14} aria-hidden="true" className="shrink-0" />
-      </div>
+      <span className="pl-9 text-xs text-muted lg:pl-0 lg:text-[13px]">
+        {t(`knowledge.searchModes.${kb.search_mode}`)}
+      </span>
+      <span className="text-xs tabular-nums lg:text-[13px]">
+        {kb.external ? "—" : t("knowledge.documentCount", { count: kb.document_count })}
+      </span>
+      <ChevronRight size={16} className="text-muted" />
     </Link>
   );
 }

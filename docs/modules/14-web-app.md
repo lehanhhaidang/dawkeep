@@ -26,6 +26,8 @@ One Next.js application with two separate parts: the **Admin UI**, where a works
 | Structure | One folder per feature with one public entry | Features do not depend on each other's internals |
 | Tooling | Oxlint, Oxfmt, Vitest, Testing Library | Fast checks |
 
+The Agents, Knowledge and Approvals indexes share a workspace header with the existing language and theme preferences. Only these indexes use the bundled Inter subsets. The sidebar keeps the same routes and collapse shortcut. The search and filter controls live in `shared/ui/catalog.tsx`.
+
 ## Where the code is
 
 `web/src/app/` (routes), `web/src/features/`, `web/src/shared/`. Rules: [frontend architecture](../../docs/FRONTEND_ARCHITECTURE.md).

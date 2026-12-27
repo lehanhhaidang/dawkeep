@@ -80,7 +80,7 @@ function DocumentsTable({
           />
         </div>
       ) : null}
-      <div className="overflow-x-scroll rounded-lg border border-border bg-surface px-3">
+      <div className="relative overflow-x-scroll rounded-lg border border-border bg-surface px-3">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-muted">
             <tr>

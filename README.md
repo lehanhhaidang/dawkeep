@@ -44,11 +44,11 @@ An agent can search the web, call an API, run Python in a sandbox, use MCP serve
 
 Build a workflow on a canvas, test one step at a time, and publish a version. It can start on a schedule, from a webhook, a form, a chat message, an event stream, an API call, or an agent. Every run keeps the input and output of each step.
 
-### Know whether a change made it better
+### Try an idea before you build on it
 
-Give the agent a list of questions and let another model score the answers. Compare two prompts or two models before anyone sees the change.
+Run an agent or a workflow on a few real cases, mark each result as good or wrong, and see which step goes wrong. After a fix, run it again: results that did not change need no second look. You can also compare several approaches on the same cases.
 
-![Average scores of two variants, side by side](docs/images/evaluation.webp)
+This part is new and still growing: cases are text only for now, with no files or images yet.
 
 ### And also
 

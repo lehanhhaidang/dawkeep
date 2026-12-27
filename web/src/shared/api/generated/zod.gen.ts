@@ -301,6 +301,15 @@ export const zCallerResponse = z.object({
 });
 
 /**
+ * CertaintyResponse
+ */
+export const zCertaintyResponse = z.object({
+    clear: z.boolean(),
+    high: z.number().nullable(),
+    low: z.number().nullable()
+});
+
+/**
  * ChangePasswordRequest
  */
 export const zChangePasswordRequest = z.object({
@@ -399,6 +408,46 @@ export const zChatResponse = z.object({
 export const zCheckCodeSandboxRequest = z.object({
     credentials: z.record(z.string(), z.string()).nullish(),
     provider: z.string().max(32)
+});
+
+/**
+ * CheckKind
+ *
+ * Rules that pass or fail an answer without a judge (specs EV-02 and EV-03).
+ */
+export const zCheckKind = z.enum([
+    'must_contain',
+    'contains',
+    'not_contains',
+    'equals_expected',
+    'json',
+    'max_seconds',
+    'max_tokens',
+    'found_documents',
+    'step_gives'
+]);
+
+/**
+ * CheckBody
+ *
+ * A rule for every answer, without a judge. Only what its kind uses counts.
+ */
+export const zCheckBody = z.object({
+    json_schema: z.record(z.string(), z.unknown()).nullish(),
+    kind: zCheckKind,
+    number: z.number().gt(0).nullish(),
+    path: z.string().max(500).nullish(),
+    step: z.string().max(40).nullish(),
+    text: z.string().max(500).nullish()
+});
+
+/**
+ * CheckResultResponse
+ */
+export const zCheckResultResponse = z.object({
+    check: z.int(),
+    detail: z.string(),
+    passed: z.boolean()
 });
 
 /**
@@ -946,6 +995,8 @@ export const zEvaluationStatus = z.enum([
     'failed',
     'cancelled'
 ]);
+
+export const zExpectedText = z.string().max(500);
 
 /**
  * ExternalSourceBody
@@ -1615,6 +1666,7 @@ export const zMetricName = z.enum([
  */
 export const zMetricComparisonResponse = z.object({
     better: z.int(),
+    certainty: zCertaintyResponse.nullable(),
     compared: z.int(),
     difference: z.number().nullable(),
     metric: zMetricName,
@@ -1629,7 +1681,8 @@ export const zMetricComparisonResponse = z.object({
 export const zMetricMeanResponse = z.object({
     mean: z.number().nullable(),
     metric: zMetricName,
-    scored: z.int()
+    scored: z.int(),
+    spread: z.number().nullable()
 });
 
 /**
@@ -2234,6 +2287,9 @@ export const zProviderResponse = z.object({
 export const zQuestionBody = z.object({
     criterion: z.string().max(500).nullish(),
     expected_answer: z.string().max(20000).nullish(),
+    expected_documents: z.array(zExpectedText).max(20).optional().default([]),
+    expected_label: z.string().max(500).nullish(),
+    must_contain: z.array(zExpectedText).max(20).optional().default([]),
     question: z.string().min(1).max(8000)
 });
 
@@ -2308,7 +2364,10 @@ export const zQuestionSourceResponse = z.object({
 export const zQuestionResponse = z.object({
     criterion: z.string().nullable(),
     expected_answer: z.string().nullable(),
+    expected_documents: z.array(z.string()),
+    expected_label: z.string().nullable(),
     id: z.uuid(),
+    must_contain: z.array(z.string()),
     question: z.string(),
     source: zQuestionSourceResponse.nullable()
 });
@@ -2529,6 +2588,19 @@ export const zRetrievalMethod = z.enum([
     'full_text',
     'hybrid'
 ]);
+
+/**
+ * KnowledgeVariantBody
+ *
+ * Search on its own: no answer is written.
+ */
+export const zKnowledgeVariantBody = z.object({
+    kind: z.literal('knowledge'),
+    knowledge_base_ids: z.array(z.uuid()).min(1).max(50),
+    method: zRetrievalMethod.optional().default('hybrid'),
+    score_threshold: z.number().gte(0).lte(1).nullish(),
+    top_k: z.int().gte(1).lte(20).optional().default(5)
+});
 
 /**
  * RetrievalMode
@@ -2850,6 +2922,7 @@ export const zScoreProblem = z.enum([
     'missing_expected_answer',
     'judge_failed',
     'embedding_failed',
+    'no_answer',
     'no_score'
 ]);
 
@@ -3252,6 +3325,15 @@ export const zStartHttpSignInResponse = z.object({
  */
 export const zStartSignInResponse = z.object({
     authorization_url: z.string()
+});
+
+/**
+ * StepFactResponse
+ */
+export const zStepFactResponse = z.object({
+    key: z.string(),
+    name: z.string(),
+    paths: z.array(z.string())
 });
 
 /**
@@ -4029,18 +4111,24 @@ export const zUpdateHttpCredentialBody = z.object({
 /**
  * VariantKind
  */
-export const zVariantKind = z.enum(['agent', 'workflow']);
+export const zVariantKind = z.enum([
+    'agent',
+    'workflow',
+    'knowledge'
+]);
 
 /**
  * ApproachResponse
  *
- * What a variant asks. Its agent or workflow may be deleted by now.
+ * What a variant asks. Its agent, workflow, or knowledge bases may be deleted by now.
  */
 export const zApproachResponse = z.object({
-    id: z.uuid(),
+    id: z.uuid().nullable(),
     kind: zVariantKind,
+    method: zRetrievalMethod.nullish(),
     model: zEvaluationModelBody.nullable(),
     name: z.string(),
+    top_k: z.int().nullish(),
     version: z.int().nullable()
 });
 
@@ -4064,10 +4152,12 @@ export const zEvaluationResponse = z.object({
 /**
  * VerdictComparisonResponse
  *
- * A variant against the first, over questions judged for both.
+ * A variant against the first, over questions judged for both. With repeats, a question is better when more of
+ * its answers passed.
  */
 export const zVerdictComparisonResponse = z.object({
     better: z.int(),
+    certainty: zCertaintyResponse.nullable(),
     compared: z.int(),
     criterion: z.int().nullable(),
     same: z.int(),
@@ -4081,7 +4171,8 @@ export const zVerdictComparisonResponse = z.object({
 export const zVerdictCountResponse = z.object({
     criterion: z.int().nullable(),
     judged: z.int(),
-    passed: z.int()
+    passed: z.int(),
+    steady: z.number().nullable()
 });
 
 /**
@@ -4090,6 +4181,7 @@ export const zVerdictCountResponse = z.object({
 export const zVariantSummaryResponse = z.object({
     answered: z.int(),
     approach: zApproachResponse,
+    checks: z.array(zVerdictCountResponse),
     failed: z.int(),
     input_tokens: z.int(),
     mean_latency_ms: z.int().nullable(),
@@ -4105,6 +4197,8 @@ export const zVariantSummaryResponse = z.object({
 export const zEvaluationDetailResponse = z.object({
     answers: z.int(),
     approaches: z.array(zApproachResponse),
+    checks: z.array(zCheckBody),
+    checks_comparison: z.array(zVerdictComparisonResponse),
     comparison: z.array(zMetricComparisonResponse),
     created_at: z.iso.datetime(),
     criteria: z.array(z.string()),
@@ -4122,6 +4216,7 @@ export const zEvaluationDetailResponse = z.object({
     judge_requests: z.int(),
     metrics: z.array(zMetricName),
     question_set_name: z.string(),
+    repeats: z.int(),
     status: zEvaluationStatus,
     use_tools: z.boolean(),
     variants: z.array(zVariantSummaryResponse)
@@ -4142,15 +4237,19 @@ export const zVerdictResponse = z.object({
  */
 export const zEvaluationAnswerResponse = z.object({
     answer: z.string(),
+    checks: z.array(zCheckResultResponse),
     contexts: z.array(z.string()),
+    documents: z.array(z.string()),
     error_code: z.string().nullable(),
     input_tokens: z.int(),
     latency_ms: z.int(),
     output_tokens: z.int(),
     problems: z.array(zMetricProblemResponse),
+    repeat: z.int(),
     scores: z.record(z.string(), z.number()),
     status: zAnswerStatus,
     tools: z.array(z.string()),
+    variant: z.int(),
     verdicts: z.array(zVerdictResponse),
     workflow_run_id: z.uuid().nullable()
 });
@@ -4162,6 +4261,9 @@ export const zEvaluationRowResponse = z.object({
     answers: z.array(zEvaluationAnswerResponse),
     criterion: z.string().nullable(),
     expected_answer: z.string().nullable(),
+    expected_documents: z.array(z.string()),
+    expected_label: z.string().nullable(),
+    must_contain: z.array(z.string()),
     position: z.int(),
     question: z.string()
 });
@@ -4268,6 +4370,7 @@ export const zWorkflowCallRequest = z.object({
 export const zWorkflowFactsResponse = z.object({
     default_field: z.string().nullable(),
     required_fields: z.array(z.string()),
+    steps: z.array(zStepFactResponse),
     takes_chat: z.boolean(),
     text_fields: z.array(z.string()),
     waits: z.array(z.string()),
@@ -4559,14 +4662,20 @@ export const zWorkflowVariantBody = z.object({
  * StartEvaluationBody
  */
 export const zStartEvaluationBody = z.object({
+    checks: z.array(zCheckBody).max(10).optional().default([]),
     confirm_actions: z.boolean().optional().default(false),
     criteria: z.array(z.string()).optional().default([]),
     embedding: zEvaluationModelBody.nullish(),
     judge: zEvaluationModelBody.nullish(),
     metrics: z.array(zMetricName),
     question_set_id: z.uuid(),
+    repeats: z.int().optional().default(1),
     use_tools: z.boolean().optional().default(true),
-    variants: z.array(z.union([zAgentVariantBody, zWorkflowVariantBody])).min(1).max(4)
+    variants: z.array(z.union([
+        zAgentVariantBody,
+        zWorkflowVariantBody,
+        zKnowledgeVariantBody
+    ])).min(1).max(4)
 });
 
 /**

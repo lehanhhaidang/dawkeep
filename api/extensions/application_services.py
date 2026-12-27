@@ -35,6 +35,7 @@ from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
 from adapters.evaluation.question_writer import PydanticAIQuestionWriter
 from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
+from adapters.evaluation.statistics import ScipyStatistics
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore, RedisLostWorkerStore
 from adapters.knowledge_graph.lightrag_engine import DatabaseAddress, LightRagEngine
@@ -191,6 +192,7 @@ from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
 from services.evaluation.agent_answers import AgentAnswers
+from services.evaluation.knowledge_answers import KnowledgeAnswers
 from services.evaluation.question_generation import QuestionGenerationService, QuestionGenerationWorker
 from services.evaluation.runs import EvaluationRunService, QuestionSetService
 from services.evaluation.service import EvaluationService
@@ -928,6 +930,8 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             queue=queue,
             parallel=settings.EVALUATION_PARALLEL_ROWS,
             workflows=trials,
+            searches=KnowledgeAnswers(trials.runs.steps.knowledge),
+            statistics=ScipyStatistics(),
             workflow_timeout=timedelta(seconds=settings.EVALUATION_WORKFLOW_TIMEOUT_SECONDS),
         ),
     )

@@ -223,6 +223,7 @@ function Question({
             <span className="text-muted">{t("evaluation.result.criterion")}:</span> {item.criterion}
           </span>
         ) : null}
+        <Expectations item={item} />
         {item.source ? <Source source={item.source} /> : null}
       </div>
       {editable ? (
@@ -245,6 +246,9 @@ function Question({
               question={item.question}
               expectedAnswer={item.expected_answer ?? ""}
               criterion={item.criterion ?? ""}
+              mustContain={item.must_contain}
+              documents={item.expected_documents}
+              label={item.expected_label ?? ""}
               answerHint={t("evaluation.sets.expectedAnswerHint")}
             />
           </FormDialog>
@@ -283,4 +287,19 @@ function Source({ source }: { source: QuestionSourceResponse }) {
       </p>
     </details>
   );
+}
+
+/** What checks without a judge look for in the answer. */
+function Expectations({ item }: { item: QuestionResponse }) {
+  const { t } = useTranslation();
+  const found = [
+    { name: t("evaluation.sets.mustContain"), text: item.must_contain.join("; ") },
+    { name: t("evaluation.sets.documents"), text: item.expected_documents.join("; ") },
+    { name: t("evaluation.sets.label"), text: item.expected_label ?? "" },
+  ].filter(({ text }) => text !== "");
+  return found.map(({ name, text }) => (
+    <span key={name} className="break-words">
+      <span className="text-muted">{name}:</span> {text}
+    </span>
+  ));
 }

@@ -2,6 +2,7 @@
 
 import secrets
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -13,6 +14,8 @@ from enums.deployments import DeploymentKind
 from enums.evaluation import (
     ACTIVE_EVALUATIONS,
     AnswerStatus,
+    CheckKind,
+    Compared,
     EvaluationStatus,
     MetricName,
     ScoreProblem,
@@ -31,6 +34,7 @@ from models import (
     EvaluationRun,
     WorkflowRun,
 )
+from repositories.evaluation.expectations import expectations_of
 from repositories.evaluation.room import check_room
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice, Verdict
@@ -38,6 +42,9 @@ from services.evaluation.run_contracts import (
     AgentVariant,
     AnswerId,
     AnswerResult,
+    Certainty,
+    Check,
+    CheckResult,
     ClaimedAnswer,
     Counts,
     Evaluation,
@@ -45,6 +52,7 @@ from services.evaluation.run_contracts import (
     EvaluationAgentNotFoundError,
     EvaluationId,
     EvaluationNotFoundError,
+    KnowledgeVariant,
     NewEvaluation,
     Page,
     StoredAnswer,
@@ -96,6 +104,8 @@ class SqlEvaluationStore:
                 embedding_model=new.embedding.model if new.embedding else None,
                 use_tools=new.use_tools,
                 criteria=[*new.criteria],
+                checks=[_check_json(check) for check in new.checks],
+                repeats=new.repeats,
             )
             session.add(run)
             session.flush()
@@ -116,10 +126,13 @@ class SqlEvaluationStore:
                     question=row.question,
                     expected_answer=row.expected_answer,
                     criterion=row.criterion,
+                    expectations=dict(row.expectations),
+                    repeat=repeat,
                 )
                 # Numbered again: a set has gaps where questions were removed.
                 for position, row in enumerate(rows, start=1)
                 for variant in range(len(new.variants))
+                for repeat in range(1, new.repeats + 1)
             )
             return EvaluationId(run.id)
 
@@ -146,7 +159,7 @@ class SqlEvaluationStore:
         statement = (
             select(EvaluationAnswer)
             .where(*_answers_of(workspace_id, evaluation_id))
-            .order_by(EvaluationAnswer.position, EvaluationAnswer.variant)
+            .order_by(EvaluationAnswer.position, EvaluationAnswer.variant, EvaluationAnswer.repeat)
         )
         if page is not None:
             statement = statement.where(EvaluationAnswer.position.in_(_page(workspace_id, evaluation_id, page)))
@@ -159,9 +172,11 @@ class SqlEvaluationStore:
                     question=row.question,
                     expected_answer=row.expected_answer,
                     status=row.status,
-                    result=_result(row, answer=row.answer, contexts=tuple(row.contexts), tools=tuple(row.tools)),
+                    result=_full_result(row),
                     criterion=row.criterion,
                     workflow_run_id=row.workflow_run_id,
+                    repeat=row.repeat,
+                    expectations=expectations_of(row.expectations),
                 )
                 for row in session.scalars(statement)
             ]
@@ -179,6 +194,8 @@ class SqlEvaluationStore:
                     EvaluationAnswer.problems,
                     EvaluationAnswer.criterion,
                     EvaluationAnswer.verdicts,
+                    EvaluationAnswer.checks,
+                    EvaluationAnswer.repeat,
                     EvaluationAnswer.error_code,
                     EvaluationAnswer.input_tokens,
                     EvaluationAnswer.output_tokens,
@@ -198,6 +215,7 @@ class SqlEvaluationStore:
                     status=row.status,
                     result=_result(row),
                     criterion=row.criterion,
+                    repeat=row.repeat,
                 )
                 for row in session.scalars(statement)
             ]
@@ -221,6 +239,7 @@ class SqlEvaluationStore:
                 return False
             check_room(session, workspace_id, max_active)
             run.status, run.error_code, run.finished_at = EvaluationStatus.PENDING, None, None
+            run.certainty = []
             run.updated_at = utcnow()
             return True
 
@@ -256,7 +275,7 @@ class SqlEvaluationStore:
             rows = session.scalars(
                 select(EvaluationAnswer)
                 .where(or_(left_behind, and_(*mine, EvaluationAnswer.status == AnswerStatus.PENDING)))
-                .order_by(EvaluationAnswer.position, EvaluationAnswer.variant)
+                .order_by(EvaluationAnswer.repeat, EvaluationAnswer.position, EvaluationAnswer.variant)
                 .limit(limit)
             ).all()
             for row in rows:
@@ -289,6 +308,20 @@ class SqlEvaluationStore:
                 row.status, row.attempts, row.updated_at = AnswerStatus.PENDING, 0, utcnow()
                 row.workflow_run_id = row.asked_at = None
             return runs
+
+    def keep_certainty(
+        self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, found: Sequence[Certainty]
+    ) -> None:
+        stored = [
+            {"variant": c.variant, "of": c.of.value, "key": c.key, "clear": c.clear, "low": c.low, "high": c.high}
+            for c in found
+        ]
+        with self._sessions.begin() as session:
+            session.execute(
+                update(EvaluationRun)
+                .where(EvaluationRun.workspace_id == workspace_id, EvaluationRun.id == evaluation_id)
+                .values(certainty=stored)
+            )
 
     def snapshot(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, variant: int) -> Mapping[str, Any]:
         with self._sessions() as session:
@@ -353,7 +386,13 @@ def _page(workspace_id: WorkspaceId, evaluation_id: EvaluationId, page: Page) ->
     """The positions of the questions on this page, with all their variants when one of them matches."""
     positions = select(EvaluationAnswer.position).where(*_answers_of(workspace_id, evaluation_id)).distinct()
     if page.failed_criteria:
-        positions = positions.where(type_coerce(EvaluationAnswer.verdicts, JSONB).contains([{"passed": False}]))
+        failed = [{"passed": False}]
+        positions = positions.where(
+            or_(
+                type_coerce(EvaluationAnswer.verdicts, JSONB).contains(failed),
+                type_coerce(EvaluationAnswer.checks, JSONB).contains(failed),
+            )
+        )
     return positions.order_by(EvaluationAnswer.position).offset(page.offset).limit(page.limit)
 
 
@@ -403,6 +442,8 @@ def _store(row: EvaluationAnswer, result: AnswerResult) -> None:
     row.status = AnswerStatus.DONE if result.error_code is None else AnswerStatus.FAILED
     row.answer = result.answer
     row.contexts = [*result.contexts]
+    row.documents = [*result.documents]
+    row.checks = [{"check": c.check, "passed": c.passed, "detail": c.detail} for c in result.checks]
     row.tools = [*result.tools]
     row.scores = {metric.value: value for metric, value in (result.scores or {}).items()}
     row.problems = [
@@ -418,13 +459,19 @@ def _store(row: EvaluationAnswer, result: AnswerResult) -> None:
     row.latency_ms = result.latency_ms
 
 
-def _result(
-    row: EvaluationAnswer, *, answer: str = "", contexts: tuple[str, ...] = (), tools: tuple[str, ...] = ()
-) -> AnswerResult:
+def _full_result(row: EvaluationAnswer) -> AnswerResult:
+    """With the long texts that `scores` leaves out."""
+    return replace(
+        _result(row),
+        answer=row.answer,
+        contexts=tuple(row.contexts),
+        documents=tuple(row.documents),
+        tools=tuple(row.tools),
+    )
+
+
+def _result(row: EvaluationAnswer) -> AnswerResult:
     return AnswerResult(
-        answer=answer,
-        contexts=contexts,
-        tools=tools,
         scores={MetricName(name): value for name, value in row.scores.items()},
         problems=tuple(
             MetricProblem(
@@ -438,6 +485,7 @@ def _result(
             Verdict(v["criterion"], v["passed"], v["reason"], ScoreProblem(v["problem"]) if v["problem"] else None)
             for v in row.verdicts
         ),
+        checks=tuple(CheckResult(c["check"], c["passed"], c["detail"]) for c in row.checks),
         error_code=row.error_code,
         input_tokens=row.input_tokens,
         output_tokens=row.output_tokens,
@@ -461,6 +509,28 @@ def _record(run: EvaluationRun, counts: Counts) -> Evaluation:
         judge_usage=JudgeUsage(run.judge_requests, run.judge_input_tokens, run.judge_output_tokens),
         created_at=run.created_at,
         finished_at=run.finished_at,
+        checks=tuple(_check(stored) for stored in run.checks),
+        repeats=run.repeats,
+        certainty=tuple(
+            Certainty(c["variant"], Compared(c["of"]), c["key"], c["clear"], c["low"], c["high"]) for c in run.certainty
+        ),
+    )
+
+
+def _check_json(check: Check) -> dict[str, Any]:
+    return {
+        "kind": check.kind.value,
+        "text": check.text,
+        "number": check.number,
+        "schema": dict(check.schema) if check.schema is not None else None,
+        "step": check.step,
+        "path": check.path,
+    }
+
+
+def _check(stored: Mapping[str, Any]) -> Check:
+    return Check(
+        CheckKind(stored["kind"]), stored["text"], stored["number"], stored["schema"], stored["step"], stored["path"]
     )
 
 
@@ -473,6 +543,15 @@ def _variant_json(variant: Variant) -> dict[str, Any]:
             "prompt": variant.prompt,
             "provider": variant.model.provider,
             "model": variant.model.model,
+        }
+    if isinstance(variant, KnowledgeVariant):
+        return {
+            "kind": variant.kind.value,
+            "knowledge_base_ids": [str(key) for key in variant.knowledge_base_ids],
+            "name": variant.name,
+            "method": variant.method,
+            "top_k": variant.top_k,
+            "score_threshold": variant.score_threshold,
         }
     return {
         "kind": variant.kind.value,
@@ -487,6 +566,9 @@ def _variant(stored: Mapping[str, Any]) -> Variant:
     if stored["kind"] == VariantKind.WORKFLOW:
         workflow_id = WorkflowId(UUID(stored["workflow_id"]))
         return WorkflowVariant(workflow_id, stored["name"], stored["version"], stored["question_field"])
+    if stored["kind"] == VariantKind.KNOWLEDGE:
+        bases = tuple(UUID(key) for key in stored["knowledge_base_ids"])
+        return KnowledgeVariant(bases, stored["name"], stored["method"], stored["top_k"], stored["score_threshold"])
     model = ModelChoice(stored["provider"], stored["model"])
     return AgentVariant(AppId(UUID(stored["app_id"])), stored["name"], stored["prompt"], model)
 
@@ -500,6 +582,7 @@ def _claimed(row: EvaluationAnswer) -> ClaimedAnswer:
         row.criterion,
         workflow_run_id=row.workflow_run_id,
         asked_at=row.asked_at,
+        expectations=expectations_of(row.expectations),
     )
 
 

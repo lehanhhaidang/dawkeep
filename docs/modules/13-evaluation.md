@@ -2,7 +2,7 @@
 
 ## What it does
 
-Measures how good answers are, and which way of answering is better. Up to four **variants** answer the same questions, and another model, the **judge**, scores the answers. A variant is an agent, with its own or another prompt and model, or a workflow in any version.
+Measures how good answers are, and which way of answering is better. Up to four **variants** answer the same questions, and another model, the **judge**, scores the answers. A variant is an agent, with its own or another prompt and model, a workflow in any version, or a search of knowledge bases on its own.
 
 **One evaluation:** choose questions and variants → see the estimated number of calls → run in the background → read averages, single answers, and how each variant did against the first one, the baseline.
 
@@ -12,6 +12,10 @@ Measures how good answers are, and which way of answering is better. Up to four 
 | Answer scores | Faithfulness, answer relevancy, answer correctness, semantic similarity |
 | Search scores | Context precision, context recall, context relevance |
 | Own criteria | A plain sentence, judged as pass or fail with a reason |
+| Checks without a judge | Contains or does not contain a text, contains the question's texts, is the expected answer, is JSON, is fast or short enough. Free, and always the same result |
+| Which part went wrong | A search on its own, whether the right documents were found, and whether a workflow step gave the right label |
+| Repeats | Each question asked 1, 3, 5, or 10 times: how steady are the answers? |
+| Clear or chance | Each difference from the baseline says whether chance alone could explain it |
 | Usage | Tokens and time of every answer, compared with the baseline |
 | Results | Shown on the page, or downloaded as a spreadsheet |
 
@@ -19,7 +23,7 @@ An agent's tools really run during an evaluation, unless they are turned off for
 
 **A workflow** gets each question as a chat message, or in one text field of its Start step. Its answer is what its Reply steps say, or what its End step names. Replies are not sent to anyone. Other steps that change something outside really run, so the admin confirms them first. A workflow that waits for a person is refused.
 
-**Not supported yet:** scoring single steps of a workflow, checks without a judge, asking each question several times, scoring live conversations, and sending traces to an outside service.
+**Not supported yet:** regular expressions as checks, checking which tools were called, scoring live conversations, and sending traces to an outside service.
 
 ## Technology and techniques
 
@@ -29,6 +33,9 @@ An agent's tools really run during an evaluation, unless they are turned off for
 | Judge | A model the admin chooses, through the workspace's providers | Its key and the outbound rules stay the usual ones |
 | Fair comparison | Only questions that both variants answered are counted | One failure does not change the result |
 | Own criteria | Pass or fail instead of a scale | Judges agree with themselves more often |
+| Checks | Our own comparisons; `jsonschema` for JSON | Each is one line. Texts are compared after Unicode NFC, without case |
+| Repeats | Averaged per question first | Every question weighs the same, however often it was answered |
+| Is a difference real | `scipy`: a bootstrap interval for scores, an exact sign test for passes | Statistics are easy to get wrong by hand |
 | Long runs | A few answers per task, then the next task | Chats are not blocked, and a stopped run can continue |
 | Generated questions | One call writes a question, a second call checks it | Weak questions are dropped before a person sees them |
 | Review | Generated questions must be accepted first | Models also write wrong questions and answers |
@@ -55,6 +62,9 @@ An agent's tools really run during an evaluation, unless they are turned off for
 | Workflow tools of an agent never run, and calls that need approval are refused | `services/evaluation/agent_answers.py` |
 | A workflow run of an evaluation is a trial: no Reply is sent, no error workflow starts, no item counts as seen, and no schedule skips because of it | `TRIALS` in `enums/workflows.py`, `has_open` in `run_repository.py` |
 | Steps that write run only after the admin confirmed them by name; a workflow that waits for a person is refused | `EvaluationRunService.start` |
+| A check that does not apply to an answer has no result, never a fail | `services/evaluation/checks.py` |
+| A search variant is never judged as an answer | `_scoring_of_searches` in `services/evaluation/worker.py` |
+| SciPy is imported only in the worker, when an evaluation ends; the result is stored | `adapters/evaluation/statistics.py`, `evaluation_runs.certainty` |
 | No worker waits for a workflow run | `Progress.WAITING` in `services/evaluation/worker.py` |
 | The id of a workflow run is stored before the run exists, so a dead worker's runs are found, not started twice | `claim` in `evaluation_repository.py` |
 | Generated questions cannot be used before a person accepts them | `services/evaluation/question_generation.py` |
@@ -65,6 +75,8 @@ An agent's tools really run during an evaluation, unless they are turned off for
 | When you | Also change |
 |---|---|
 | Add a score | `MetricName`, its description in `services/evaluation/contracts.py`, its fields in `orchestration.py`, its Ragas class in `wrappers.py`, the estimated calls, and the texts |
+| Add a check | `CheckKind`, `RULES` and `_setting` in `services/evaluation/checks.py`, `EXPECTED_BY` in `runs.py` when it reads the question, `check-draft.ts`, `checks-fields.tsx`, and the texts |
+| Add something a question expects | `Expectations`, `repositories/evaluation/expectations.py`, the columns in `question_files.py`, and `question-fields.tsx` |
 | Upgrade Ragas | Count the calls per score again, and score a few rows with a real model |
 | Change the question file | The template, the reader, the result file, and the guide |
 | Add a step type to workflows that answers, finds knowledge, or waits for a person | `_gather` and `_waits` in `services/workflows/evaluation.py` |
@@ -89,6 +101,8 @@ These tests use fake judges. A check with a real model costs money, so agree on 
 |---|---|
 | Generating questions with Ragas | Refused. It makes about four calls per passage before the first question |
 | Scales from 1 to 5 for own criteria | Refused. Pass or fail is steadier |
+| Regular expressions as checks | Refused for now. A bad one can block a worker for minutes |
+| Ragas to compare document names | Not used. It is one set comparison, and its older interface needs an adapter |
 | A separate worker for evaluations | Not needed. Short tasks leave room for chats |
 | Versions of question sets | Not needed. Old results keep their own copy |
 | Sending traces to Langfuse | Put off |

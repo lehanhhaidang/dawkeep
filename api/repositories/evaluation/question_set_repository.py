@@ -11,6 +11,7 @@ from enums.evaluation import QuestionKind, QuestionSetStatus
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import EvaluationDataset, EvaluationDatasetRow
+from repositories.evaluation.expectations import expectations_json, expectations_of
 from services.evaluation.contracts import JudgeUsage
 from services.evaluation.run_contracts import (
     GenerationProgress,
@@ -67,6 +68,7 @@ class SqlQuestionSetStore:
                         question=item.question,
                         expected_answer=item.expected_answer,
                         criterion=item.criterion,
+                        expectations=expectations_json(item.expectations),
                     )
                     for position, item in enumerate(questions, start=1)
                 )
@@ -109,6 +111,7 @@ class SqlQuestionSetStore:
                 question=question.question,
                 expected_answer=question.expected_answer,
                 criterion=question.criterion,
+                expectations=expectations_json(question.expectations),
             )
             session.add(row)
             session.flush()
@@ -131,6 +134,7 @@ class SqlQuestionSetStore:
                 raise QuestionNotFoundError
             row.question, row.expected_answer = question.question, question.expected_answer
             row.criterion = question.criterion
+            row.expectations = expectations_json(question.expectations)
             row.updated_at = utcnow()
             return _question(row)
 
@@ -185,7 +189,8 @@ def _counted(workspace_id: WorkspaceId) -> Select[EvaluationDataset, int, int, i
 def _question(row: EvaluationDatasetRow) -> StoredQuestion:
     data = row.source
     source = QuestionSource(QuestionKind(data["kind"]), data["document_name"], data["passage"]) if data else None
-    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer, source, row.criterion)
+    wanted = expectations_of(row.expectations)
+    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer, source, row.criterion, wanted)
 
 
 def _record(row: EvaluationDataset, questions: int, with_expected_answer: int, with_criterion: int) -> QuestionSet:

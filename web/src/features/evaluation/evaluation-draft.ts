@@ -7,6 +7,8 @@ import type {
   WorkflowFactsResponse,
 } from "@/shared/api";
 
+import { checkBody, type CheckDraft } from "./check-draft";
+
 export type AgentDraft = {
   kind: "agent";
   appId: string | null;
@@ -22,8 +24,16 @@ export type WorkflowDraft = {
   /** Null lets the API take the only field there is, or a chat message. */
   questionField: string | null;
 };
+export type KnowledgeDraft = {
+  kind: "knowledge";
+  baseIds: string[];
+  method: "hybrid" | "vector" | "full_text";
+  /** As typed. */
+  topK: string;
+  threshold: string;
+};
 /** `id` keeps the fields of a variant with it when another one is removed. */
-export type VariantDraft = { id: number } & (AgentDraft | WorkflowDraft);
+export type VariantDraft = { id: number } & (AgentDraft | WorkflowDraft | KnowledgeDraft);
 
 /** What the admin has filled in so far. */
 export type EvaluationDraft = {
@@ -33,6 +43,8 @@ export type EvaluationDraft = {
   metrics: MetricName[];
   /** As typed: blank ones are left out when the evaluation starts. */
   criteria: string[];
+  checks: CheckDraft[];
+  repeats: number;
   judge: EvaluationModelBody | null;
   embedding: EvaluationModelBody | null;
   useTools: boolean;
@@ -48,11 +60,21 @@ export const EMPTY_WORKFLOW: WorkflowDraft = {
   questionField: null,
 };
 
+export const EMPTY_KNOWLEDGE: KnowledgeDraft = {
+  kind: "knowledge",
+  baseIds: [],
+  method: "hybrid",
+  topK: "5",
+  threshold: "",
+};
+
 export const EMPTY_DRAFT: EvaluationDraft = {
   setId: null,
   variants: [{ id: 0, ...EMPTY_AGENT }],
   metrics: [],
   criteria: [],
+  checks: [],
+  repeats: 1,
   judge: null,
   embedding: null,
   useTools: true,
@@ -63,7 +85,7 @@ export const EMPTY_DRAFT: EvaluationDraft = {
 export function withAnother(variants: readonly VariantDraft[]): VariantDraft[] {
   const last = variants.at(-1);
   const id = Math.max(-1, ...variants.map((variant) => variant.id)) + 1;
-  if (last?.kind === "workflow") return [...variants, { ...last, id }];
+  if (last && last.kind !== "agent") return [...variants, { ...last, id }];
   return [...variants, { ...EMPTY_AGENT, id, appId: last?.appId ?? null }];
 }
 
@@ -84,6 +106,7 @@ export function usableMetrics(
 export const MAX_CRITERIA = 5;
 export const MAX_CRITERION = 500;
 export const MAX_VARIANTS = 4;
+export const REPEATS = [1, 3, 5, 10] as const;
 
 export function writtenCriteria(draft: EvaluationDraft): string[] {
   return draft.criteria.map((text) => text.trim().replace(/\s+/g, " ")).filter(Boolean);
@@ -102,7 +125,13 @@ export function needsJudge(
   );
 }
 
-export type EvaluationCost = { answers: number; judgeCalls: number; workflowRuns: number };
+export type EvaluationCost = {
+  answers: number;
+  judgeCalls: number;
+  workflowRuns: number;
+  /** Of the answers, how many only search. */
+  searches: number;
+};
 
 /** How many answers and, roughly, how many judge calls the evaluation takes. What a workflow run calls is not known. */
 export function costOf(
@@ -112,13 +141,21 @@ export function costOf(
 ): EvaluationCost {
   const calls = (metric: MetricResponse) =>
     metric.judge_calls * (metric.needs_expected_answer ? set.with_expected_answer : set.questions);
+  const sum = (some: readonly MetricResponse[]) =>
+    some.reduce((total, metric) => total + calls(metric), 0);
   const criteria = writtenCriteria(draft).length * set.questions + set.with_criterion;
-  const perVariant = metrics.reduce((sum, metric) => sum + calls(metric), criteria);
-  const workflows = draft.variants.filter((variant) => variant.kind === "workflow").length;
+  const written = sum(metrics) + criteria;
+  // A search has no answer to judge, only passages.
+  const searched = sum(metrics.filter((metric) => metric.group === "retrieval"));
+  const count = (kind: VariantDraft["kind"]) =>
+    draft.variants.filter((variant) => variant.kind === kind).length;
+  const searches = count("knowledge");
   return {
-    answers: set.questions * draft.variants.length,
-    judgeCalls: perVariant * draft.variants.length,
-    workflowRuns: set.questions * workflows,
+    answers: set.questions * draft.variants.length * draft.repeats,
+    judgeCalls:
+      (written * (draft.variants.length - searches) + searched * searches) * draft.repeats,
+    workflowRuns: set.questions * count("workflow") * draft.repeats,
+    searches: set.questions * searches * draft.repeats,
   };
 }
 
@@ -144,6 +181,21 @@ function bodyOf(variant: VariantDraft): VariantBody | null {
     const { appId, prompt, model } = variant;
     return appId ? { kind: "agent", app_id: appId, prompt, model } : null;
   }
+  if (variant.kind === "knowledge") {
+    const topK = Number(variant.topK);
+    const threshold = variant.threshold.trim() === "" ? null : Number(variant.threshold);
+    if (variant.baseIds.length === 0 || !Number.isInteger(topK) || topK < 1 || topK > 20) {
+      return null;
+    }
+    if (threshold !== null && !(threshold >= 0 && threshold <= 1)) return null;
+    return {
+      kind: "knowledge",
+      knowledge_base_ids: variant.baseIds,
+      method: variant.method,
+      top_k: topK,
+      score_threshold: threshold,
+    };
+  }
   const { workflowId, version, questionField } = variant;
   return workflowId
     ? { kind: "workflow", workflow_id: workflowId, version, question_field: questionField }
@@ -160,6 +212,8 @@ export type DraftGap =
   | "questionField"
   | "confirm"
   | "metrics"
+  | "checks"
+  | "sameChecks"
   | "sameCriteria"
   | "judge"
   | "embedding";
@@ -199,7 +253,12 @@ export function requestOf(
   if (gap) return { gap };
   const criteria = writtenCriteria(draft);
   const judged = needsJudge(draft, metrics, set);
-  if (metrics.length === 0 && !judged) return { gap: "metrics" };
+  const checks = draft.checks.map(checkBody);
+  if (metrics.length === 0 && !judged && checks.length === 0) return { gap: "metrics" };
+  if (checks.includes(null)) return { gap: "checks" };
+  if (new Set(checks.map((check) => JSON.stringify(check))).size < checks.length) {
+    return { gap: "sameChecks" };
+  }
   if (new Set(criteria.map((text) => text.toLowerCase())).size < criteria.length) {
     return { gap: "sameCriteria" };
   }
@@ -212,6 +271,8 @@ export function requestOf(
       variants: draft.variants.map(bodyOf).filter((body) => body !== null),
       metrics: metrics.map((metric) => metric.name),
       criteria,
+      checks: checks.filter((check) => check !== null),
+      repeats: draft.repeats,
       judge: judged ? draft.judge : null,
       embedding: needsEmbedding ? draft.embedding : null,
       use_tools: draft.useTools,

@@ -1,13 +1,14 @@
 """Question sets and evaluations as admins use them (spec P7-02)."""
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from enums.evaluation import ACTIVE_EVALUATIONS, EvaluationStatus, QuestionSetStatus
+from enums.evaluation import ACTIVE_EVALUATIONS, CheckKind, EvaluationStatus, QuestionSetStatus
 from libs.caller import AdminCaller, WorkspaceId
 from services.chat.contracts import ChatConfigSource, ChatNotConfiguredError, ModelCredentials
+from services.evaluation.checks import checked_checks
 from services.evaluation.contracts import METRICS, ModelChoice, ScoringRequest, Verdict
 from services.evaluation.question_files import Workbooks, checked_question, read_questions, template
 from services.evaluation.run_contracts import (
@@ -16,9 +17,12 @@ from services.evaluation.run_contracts import (
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
     MAX_VARIANTS,
+    REPEATS,
     ActionsNotConfirmedError,
     AgentInput,
     AgentVariant,
+    Check,
+    CheckResult,
     Evaluation,
     EvaluationAgentNotReadyError,
     EvaluationId,
@@ -26,6 +30,9 @@ from services.evaluation.run_contracts import (
     EvaluationQueue,
     EvaluationStore,
     InvalidEvaluationError,
+    KnowledgeInput,
+    KnowledgeVariant,
+    MissingExpectationsError,
     MissingExpectedAnswersError,
     NewEvaluation,
     Page,
@@ -57,6 +64,13 @@ from services.workflows.contracts import WorkflowId
 
 MAX_LISTED = 100
 VARIANT_LETTERS = "ABCD"
+EXPECTED_BY: Mapping[CheckKind, tuple[str, Callable[[StoredQuestion], object]]] = {
+    CheckKind.MUST_CONTAIN: ("must_contain", lambda q: q.expectations.must_contain),
+    CheckKind.FOUND_DOCUMENTS: ("expected_documents", lambda q: q.expectations.documents),
+    CheckKind.STEP_GIVES: ("expected_label", lambda q: q.expectations.label),
+    CheckKind.EQUALS_EXPECTED: ("expected_answer", lambda q: q.expected_answer),
+}
+"""The column of a question set each check reads."""
 _UNWRITABLE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 """Control characters a spreadsheet cannot hold."""
 MAX_CELL_LENGTH = 32_767
@@ -135,18 +149,22 @@ class EvaluationRunService:
         workspace_id = caller.workspace_id
         if not 1 <= len(wanted.variants) <= MAX_VARIANTS:
             raise InvalidEvaluationError(f"Choose between 1 and {MAX_VARIANTS} variants.")
-        criteria = _criteria(wanted.criteria)
+        if wanted.repeats not in REPEATS:
+            raise InvalidEvaluationError(f"Ask each question {', '.join(map(str, REPEATS))} times.")
+        criteria, checks = _criteria(wanted.criteria), checked_checks(wanted.checks)
         questions = self.question_sets.get(workspace_id, wanted.question_set_id)
         scoring = ScoringRequest(
             wanted.metrics, wanted.judge, wanted.embedding, criteria, own_criteria=questions.with_criterion > 0
         )
-        metrics, judge, _ = self.scoring.check(workspace_id, scoring)
+        only_checks = bool(checks) and not wanted.metrics and not criteria and not questions.with_criterion
+        metrics, judge, _ = ([], None, None) if only_checks else self.scoring.check(workspace_id, scoring)
         if questions.status is not QuestionSetStatus.READY:
             raise QuestionSetNotReadyError
         if not questions.questions:
             raise QuestionSetEmptyError
         if any(METRICS[m].needs_expected_answer for m in metrics) and not questions.with_expected_answer:
             raise MissingExpectedAnswersError
+        self._require_expectations(workspace_id, questions, checks)
         chosen = [self._variant(workspace_id, variant) for variant in wanted.variants]
         variants = tuple(variant for variant, _ in chosen)
         if len(set(variants)) != len(variants):
@@ -157,6 +175,7 @@ class EvaluationRunService:
         writes = _steps([c.facts for c in copies], lambda facts: facts.writes)
         if writes and not wanted.confirm_actions:
             raise ActionsNotConfirmedError(writes)
+        _require_steps(checks, [c.facts for c in copies])
         new = NewEvaluation(
             question_set=questions,
             variants=variants,
@@ -166,6 +185,8 @@ class EvaluationRunService:
             embedding=wanted.embedding if any(METRICS[m].needs_embedding for m in metrics) else None,
             use_tools=wanted.use_tools,
             criteria=criteria,
+            checks=checks,
+            repeats=wanted.repeats,
         )
         evaluation_id = self.store.create(workspace_id, new, max_active=self.max_active())
         self.queue.enqueue(workspace_id, evaluation_id)
@@ -181,6 +202,8 @@ class EvaluationRunService:
             copy = self.workflows.copy(workspace_id, wanted.workflow_id, wanted.version)
             question_field = _question_field(copy.facts, wanted.question_field)
             return WorkflowVariant(wanted.workflow_id, copy.facts.name, wanted.version, question_field), copy
+        if isinstance(wanted, KnowledgeInput):
+            return self._search(workspace_id, wanted), None
         owner, name = self.store.channel(workspace_id, wanted.app_id)
         try:
             config = self.agents.resolve(owner)
@@ -193,10 +216,30 @@ class EvaluationRunService:
             raise InvalidEvaluationError(f"Configure the {model.provider} provider first.") from error
         return AgentVariant(wanted.app_id, name, prompt, model), None
 
+    def _search(self, workspace_id: WorkspaceId, wanted: KnowledgeInput) -> KnowledgeVariant:
+        ids = tuple(dict.fromkeys(wanted.knowledge_base_ids))
+        found = {base["id"]: base["name"] for base in self.snapshots.knowledge_bases(workspace_id, ids)}
+        if not ids or len(found) != len(ids):
+            raise InvalidEvaluationError("Choose knowledge bases that exist.")
+        name = ", ".join(found[str(key)] for key in ids)[:MAX_NAME_LENGTH]
+        return KnowledgeVariant(ids, name, wanted.method, wanted.top_k, wanted.score_threshold)
+
+    def _require_expectations(self, workspace_id: WorkspaceId, chosen: QuestionSet, checks: Sequence[Check]) -> None:
+        """A check that no question can fail or pass would only look as if it had worked."""
+        wanted = [EXPECTED_BY[check.kind] for check in checks if check.kind in EXPECTED_BY]
+        if not wanted:
+            return
+        questions = self.question_sets.questions(workspace_id, chosen.id)
+        for column, has in wanted:
+            if not any(has(question) for question in questions):
+                raise MissingExpectationsError(column)
+
     def _snapshot(self, workspace_id: WorkspaceId, variant: Variant, copy: WorkflowCopy | None) -> dict[str, Any]:
         """What the variant runs with and reads. The graph is what runs; the rest is only a record."""
         if isinstance(variant, AgentVariant):
             return {"agent": self.snapshots.agent(workspace_id, variant.app_id)}
+        if isinstance(variant, KnowledgeVariant):
+            return {"knowledge_bases": self.snapshots.knowledge_bases(workspace_id, variant.knowledge_base_ids)}
         assert copy is not None
         return {
             "graph": dict(copy.graph),
@@ -212,7 +255,7 @@ class EvaluationRunService:
     def get(self, caller: AdminCaller, evaluation_id: EvaluationId) -> tuple[Evaluation, EvaluationSummary]:
         evaluation = self.store.get(caller.workspace_id, evaluation_id)
         answers = self.store.scores(caller.workspace_id, evaluation_id)
-        return evaluation, summarize(answers, evaluation.metrics, len(evaluation.criteria), len(evaluation.variants))
+        return evaluation, summarize(evaluation, answers)
 
     def answers(self, caller: AdminCaller, evaluation_id: EvaluationId, page: Page) -> list[StoredAnswer]:
         self.store.get(caller.workspace_id, evaluation_id)
@@ -249,6 +292,8 @@ class EvaluationRunService:
                 *metrics,
                 *(name for text in evaluation.criteria for name in (text, f"{text} (reason)")),
                 *(("criterion", "criterion_result", "criterion_reason") if own else ()),
+                *(name for title in map(_check_title, evaluation.checks) for name in (title, f"{title} (detail)")),
+                *("repeat", "documents"),
                 *("tools", "error", "approach", "kind", "version", "input_tokens", "output_tokens", "latency_ms"),
             ]
         ]
@@ -266,6 +311,9 @@ class EvaluationRunService:
                     *(scores.get(metric) for metric in metrics),
                     *(cell for index in shared for cell in _verdict_cells(result.verdicts, index)),
                     *((answer.criterion or "", *_verdict_cells(result.verdicts, None)) if own else ()),
+                    *(cell for index in range(len(evaluation.checks)) for cell in _check_cells(result.checks, index)),
+                    answer.repeat,
+                    "; ".join(dict.fromkeys(result.documents)),
                     ", ".join(result.tools),
                     result.error_code or "",
                     variant.name,
@@ -305,6 +353,17 @@ def _verdict_cells(verdicts: Sequence[Verdict], criterion: int | None) -> tuple[
     return "pass" if found.passed else "fail", found.reason
 
 
+def _check_title(check: Check) -> str:
+    settings = (check.text, check.number, check.step and f"{check.step}.{check.path}")
+    return " ".join([check.kind.value, *(str(value) for value in settings if value is not None)])
+
+
+def _check_cells(results: Sequence[CheckResult], check: int) -> tuple[str, str]:
+    """Pass or fail, empty when it does not apply, and what was missing or found instead."""
+    found = next((result for result in results if result.check == check), None)
+    return ("", "") if found is None else ("pass" if found.passed else "fail", found.detail)
+
+
 def _tried(wanted: AgentInput, prompt: str, model: ModelChoice) -> tuple[str, ModelChoice]:
     """The agent's own `prompt` and `model`, or what to try instead."""
     prompt = prompt if wanted.prompt is None else wanted.prompt
@@ -330,13 +389,22 @@ def _question_field(facts: WorkflowFacts, wanted: str | None) -> str | None:
     return chosen
 
 
+def _require_steps(checks: Sequence[Check], workflows: Sequence[WorkflowFacts]) -> None:
+    known = {step.key for facts in workflows for step in facts.steps}
+    for check in checks:
+        if check.kind is CheckKind.STEP_GIVES and check.step not in known:
+            raise InvalidEvaluationError(
+                f"No chosen workflow has a step {check.step} that gives one value; a step inside a For each gives many."
+            )
+
+
 def _steps(workflows: Sequence[WorkflowFacts], named: Callable[[WorkflowFacts], Sequence[str]]) -> list[str]:
     """Step names, with the workflow's in front."""
     return list(dict.fromkeys(f"{facts.name}: {step}" for facts in workflows for step in named(facts)))
 
 
 def _version_text(variant: Variant) -> str:
-    if isinstance(variant, AgentVariant):
+    if not isinstance(variant, WorkflowVariant):
         return ""
     return "draft" if variant.version is None else str(variant.version)
 

@@ -5,7 +5,7 @@ trial (`TRIALS`): its Reply steps give their text without sending it, and it lea
 that write on purpose, which `WorkflowFacts.writes` names before anything starts.
 """
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from math import inf
 from typing import Any
@@ -13,7 +13,9 @@ from uuid import UUID
 
 from domain.workflows.checks import publish_problems
 from domain.workflows.graph import Graph, GraphShapeError, Node, dump, parse
-from domain.workflows.nodes import effect_of
+from domain.workflows.nodes import effect_of, outputs_of
+from domain.workflows.values import VariableMissingError, as_text, lookup
+from domain.workflows.variables import Reference
 from enums.workflows import Effect, NodeRunStatus, NodeType, WorkflowRunStatus
 from libs.caller import WorkspaceId
 from services.chat.contracts import RunId, RunStore
@@ -22,6 +24,7 @@ from services.evaluation.run_contracts import (
     AnswerResult,
     AnswerRunMissingError,
     ClaimedAnswer,
+    StepFact,
     WorkflowCopy,
     WorkflowFacts,
     WorkflowVariant,
@@ -60,10 +63,15 @@ class _Gathered:
     """What the steps of a run and of its sub-workflows gave, in the order they started."""
 
     replies: list[str] = field(default_factory=list)
-    contexts: dict[str, None] = field(default_factory=dict)
+    contexts: dict[str, str] = field(default_factory=dict)
+    """Passages, each once, with the document it was first found in."""
     tools: list[str] = field(default_factory=list)
     input_tokens: int = 0
     output_tokens: int = 0
+
+    def add(self, passages: Iterable[tuple[str, str]]) -> None:
+        for text, document in passages:
+            self.contexts.setdefault(text, document)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,6 +96,11 @@ class WorkflowTrials:
             required_fields=tuple(schema.get("required", ())),
             writes=_unique(name for name, node in named if _writes(node)),
             waits=_unique(name for name, node in named if _waits(node)),
+            steps=tuple(
+                StepFact(node.key, _name(node), paths)
+                for node in graph.nodes
+                if node.parent is None and not node.disabled and (paths := _paths(node))
+            ),
         )
         return WorkflowCopy(
             facts=facts,
@@ -137,7 +150,7 @@ class WorkflowTrials:
     def stop(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
         self.runs.stop_for_agent(workspace_id, run_id)
 
-    def result(self, workspace_id: WorkspaceId, run_id: UUID) -> AnswerResult | None:
+    def result(self, workspace_id: WorkspaceId, run_id: UUID, values: Sequence[str] = ()) -> AnswerResult | None:
         run = self.runs.runs.load(WorkflowRunId(run_id))
         if run is None or run.workspace_id != workspace_id:
             raise AnswerRunMissingError
@@ -149,6 +162,8 @@ class WorkflowTrials:
         return AnswerResult(
             answer=answer,
             contexts=tuple(gathered.contexts),
+            documents=tuple(gathered.contexts.values()),
+            steps=_values(run, steps, values),
             tools=tuple(gathered.tools),
             error_code=_error(run, answer),
             input_tokens=gathered.input_tokens,
@@ -172,7 +187,7 @@ class WorkflowTrials:
             if kind is NodeType.REPLY:
                 found.replies.append(str(step.outputs.get("message", "")).strip())
             elif kind is NodeType.KNOWLEDGE:
-                found.contexts.update(dict.fromkeys(p["text"] for p in step.outputs.get("passages", [])))
+                found.add((p["text"], p["document"]) for p in step.outputs.get("passages", []))
             elif kind is NodeType.TOOL:
                 found.tools.append(titles[key])
             elif kind is NodeType.AGENT:
@@ -190,7 +205,7 @@ class WorkflowTrials:
         for chat_run in dict.fromkeys(row["chat_run_id"] for row in rows if row.get("chat_run_id")):
             asked = self.chats.load(RunId(UUID(str(chat_run))))
             if asked is not None:
-                found.contexts.update(dict.fromkeys(source.content for source in asked.sources))
+                found.add((source.content, source.document_name) for source in asked.sources)
                 found.tools.extend(call.tool for call in asked.tool_calls)
 
 
@@ -218,6 +233,36 @@ def _steps(graph: Graph) -> Iterator[Node]:
 
 def _name(node: Node) -> str:
     return node.title or node.key
+
+
+def _paths(node: Node) -> tuple[str, ...]:
+    """The single values a step gives, those of a result with a fixed shape by their own names."""
+    if node.type in {NodeType.START, NodeType.END, NodeType.REPLY}:
+        return ()
+    shape = (node.settings.get("structured") or {}).get("output_schema") or {}
+    named = [
+        f"structured.{name}"
+        for name, schema in shape.get("properties", {}).items()
+        if schema.get("type") not in {"object", "array"}
+    ]
+    return (*named, *sorted(outputs_of(node) - {"items", "structured", "passages", "results"}))
+
+
+def _values(run: RunRecord, steps: Sequence[NodeRun], wanted: Sequence[str]) -> dict[str, str | None]:
+    """`step.path` of the workflow's own steps. None when the step did not run or has no such value; a step the
+    workflow does not have is left out."""
+    known = {node["key"] for node in run.graph.get("nodes", [])}
+    scope = {step.key: step.outputs for step in steps if step.status is NodeRunStatus.SUCCEEDED}
+    found: dict[str, str | None] = {}
+    for name in wanted:
+        key, *path = name.split(".")
+        if key not in known:
+            continue
+        try:
+            found[name] = as_text(lookup(scope, Reference(key, tuple(path))))
+        except VariableMissingError:
+            found[name] = None
+    return found
 
 
 def _writes(node: Node) -> bool:

@@ -8,6 +8,7 @@ import type {
   EvaluationAnswerResponse,
   EvaluationDetailResponse,
   EvaluationRowResponse,
+  VerdictCountResponse,
 } from "@/shared/api";
 import { createI18n } from "@/shared/i18n";
 import { TooltipProvider } from "@/shared/ui";
@@ -32,10 +33,11 @@ const FLOW: ApproachResponse = {
 const variant = (model: string, mean: number) => ({
   approach: approach(model),
   prompt: `Prompt of ${model}` as string | null,
-  means: [{ metric: "faithfulness" as const, mean, scored: 2 }],
+  means: [{ metric: "faithfulness" as const, mean, scored: 2, spread: null as number | null }],
+  checks: [] as VerdictCountResponse[],
   verdicts: [
-    { criterion: 0, passed: model === "large" ? 2 : 1, judged: 2 },
-    { criterion: null, passed: 0, judged: 0 },
+    { criterion: 0, passed: model === "large" ? 2 : 1, judged: 2, steady: null },
+    { criterion: null, passed: 0, judged: 0, steady: null },
   ],
   answered: 2,
   failed: 0,
@@ -43,6 +45,8 @@ const variant = (model: string, mean: number) => ({
   output_tokens: 20,
   mean_latency_ms: 1500,
 });
+
+const CHANCE = { clear: false, low: null, high: null };
 
 const DETAIL: EvaluationDetailResponse = {
   id: "ev",
@@ -52,10 +56,21 @@ const DETAIL: EvaluationDetailResponse = {
   metrics: ["faithfulness"],
   criteria: ["Is polite."],
   criteria_comparison: [
-    { variant: 1, criterion: 0, compared: 2, better: 1, worse: 0, same: 1 },
-    { variant: 1, criterion: null, compared: 0, better: 0, worse: 0, same: 0 },
+    { variant: 1, criterion: 0, compared: 2, better: 1, worse: 0, same: 1, certainty: CHANCE },
+    {
+      variant: 1,
+      criterion: null,
+      compared: 0,
+      better: 0,
+      worse: 0,
+      same: 0,
+      certainty: CHANCE,
+    },
   ],
   failed_criteria: 1,
+  checks: [],
+  checks_comparison: [],
+  repeats: 1,
   approaches: [approach("small"), approach("large")],
   answers: 4,
   done: 4,
@@ -78,13 +93,18 @@ const DETAIL: EvaluationDetailResponse = {
       better: 1,
       worse: 0,
       same: 1,
+      certainty: { clear: true, low: 0.1, high: 0.4 },
     },
   ],
 };
 
 const answer = (change: Partial<EvaluationAnswerResponse>): EvaluationAnswerResponse => ({
+  variant: 0,
+  repeat: 1,
   answer: "Within 30 days.",
   contexts: [],
+  documents: [],
+  checks: [],
   error_code: null,
   input_tokens: 300,
   output_tokens: 20,
@@ -104,6 +124,9 @@ const ROWS: EvaluationRowResponse[] = [
     question: "How long do refunds take?",
     expected_answer: "30 days",
     criterion: "Names the number of days.",
+    must_contain: [],
+    expected_documents: [],
+    expected_label: null,
     answers: [
       answer({
         scores: {},
@@ -113,7 +136,7 @@ const ROWS: EvaluationRowResponse[] = [
           { criterion: null, passed: null, reason: "", problem: "judge_failed" },
         ],
       }),
-      answer({ answer: "", scores: {}, status: "failed", error_code: "rate_limited" }),
+      answer({ variant: 1, answer: "", scores: {}, status: "failed", error_code: "rate_limited" }),
     ],
   },
 ];
@@ -211,13 +234,13 @@ it("says how many answers met each criterion, and why one did not", () => {
 
 it("shows only the questions that failed a criterion", () => {
   show();
-  fireEvent.click(screen.getByRole("switch", { name: /failed a criterion \(1\)/ }));
+  fireEvent.click(screen.getByRole("switch", { name: /failed a criterion or check \(1\)/ }));
   expect(state.asked).toEqual({ page: 0, failedCriteria: true, active: false });
 });
 
 it("compares a workflow with an agent, and leads to the run behind an answer", () => {
   const flow = { ...variant("large", 0.75), approach: FLOW, prompt: null, output_tokens: 140 };
-  ROWS[0]!.answers[1] = answer({ workflow_run_id: "run" });
+  ROWS[0]!.answers[1] = answer({ variant: 1, workflow_run_id: "run" });
   show({ approaches: [approach("small"), FLOW], variants: [variant("small", 0.5), flow] });
 
   const table = within(screen.getAllByRole("table")[0]!);
@@ -246,4 +269,42 @@ it("shows every variant against the first", () => {
     "+0.25",
     "-0.10",
   ]);
+});
+
+it("shows checks, how steady they are, and whether a difference is clear", () => {
+  const count = (passed: number, steady: number) => [{ criterion: 0, passed, judged: 6, steady }];
+  ROWS[0]!.answers = [
+    answer({ checks: [{ check: 0, passed: false, detail: "8%" }] }),
+    answer({ repeat: 2, checks: [{ check: 0, passed: true, detail: "" }] }),
+    answer({ variant: 1, contexts: ["Text"], documents: ["Law.pdf"] }),
+    answer({ variant: 1, repeat: 2 }),
+  ];
+  show({
+    repeats: 2,
+    answers: 8,
+    checks: [{ kind: "must_contain" }],
+    variants: [
+      { ...variant("small", 0.5), checks: count(3, 0.5) },
+      { ...variant("large", 0.75), checks: count(6, 1) },
+    ],
+    checks_comparison: [
+      {
+        variant: 1,
+        criterion: 0,
+        compared: 3,
+        better: 2,
+        worse: 0,
+        same: 1,
+        certainty: CHANCE,
+      },
+    ],
+  });
+
+  const row = screen.getByRole("row", { name: /Contains the question's texts/ });
+  expect(row.textContent).toContain("3 of 6 passed50% of questions steady");
+  expect(row.textContent).toContain("2 better, 0 worse, 1 sameCould be chance");
+  expect(screen.getByRole("row", { name: /Faithfulness/ }).textContent).toContain("Clear");
+  expect(document.body.textContent).toContain("Missing: 8%");
+  expect(document.body.textContent).toContain("A 2 · Support");
+  expect(document.body.textContent).toContain("Law.pdf");
 });

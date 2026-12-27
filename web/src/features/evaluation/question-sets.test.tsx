@@ -32,6 +32,9 @@ const QUESTION = {
   question: "Opening hours?",
   expected_answer: "9 to 17",
   criterion: "Names the days.",
+  must_contain: [],
+  expected_documents: [],
+  expected_label: null,
   source: null,
 };
 
@@ -171,7 +174,14 @@ it("edits a question, and an emptied expected answer is removed", async () => {
     {
       method: "PATCH",
       path: `/${SET.id}/questions/${QUESTION.id}`,
-      body: { question: "When do you open?", expected_answer: null, criterion: "Names the days." },
+      body: {
+        question: "When do you open?",
+        expected_answer: null,
+        criterion: "Names the days.",
+        must_contain: [],
+        expected_documents: [],
+        expected_label: null,
+      },
     },
   ]);
 });
@@ -206,7 +216,14 @@ it("keeps a real question with the agent's answer to correct", async () => {
       {
         method: "POST",
         path: `/${SET.id}/questions`,
-        body: { question: "Are you open on Sunday?", expected_answer: "Closed.", criterion: null },
+        body: {
+          question: "Are you open on Sunday?",
+          expected_answer: "Closed.",
+          criterion: null,
+          must_contain: [],
+          expected_documents: [],
+          expected_label: null,
+        },
       },
     ]),
   );

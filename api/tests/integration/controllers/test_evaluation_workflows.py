@@ -16,7 +16,7 @@ from openpyxl import load_workbook
 from sqlalchemy import Engine, text
 
 from services.evaluation.worker import EvaluationWorker, Progress
-from services.workflows.run_contracts import WorkflowRunId
+from services.workflows.run_contracts import Passage, WorkflowRunId
 from tests.integration.controllers import test_evaluation
 from tests.integration.controllers.test_evaluation import URL
 from tests.integration.controllers.test_workflow_chats import Held
@@ -342,3 +342,104 @@ def test_what_the_variants_read_is_recorded(world: World) -> None:
     [law] = recorded["knowledge_bases"]
     assert (law["name"], law["ready_documents"], law["external"]) == ("Law", 0, False)
     assert {"chunk_mode", "chunk_settings", "splitter_version", "embedding_model"} <= law.keys()
+
+
+CHECKED = (
+    "question,expected_answer,must_contain,expected_label\n"
+    "One?,Hi One?,hi; one,law\n"
+    "Two?,Hello,bye,contract\n"
+    "Three?,,,\n"
+)
+
+
+def test_checks_alone_need_no_judge(world: World) -> None:
+    """Examples 1 to 3 and 6."""
+    kind = node("kind", "template", text="law")
+    workflow = world.save([CHAT, kind, node("reply", "reply", message="Hi {{start.message.text}}")])
+    checks = [
+        {"kind": "must_contain"},
+        {"kind": "equals_expected"},
+        {"kind": "step_gives", "step": "kind", "path": "text"},
+        {"kind": "max_seconds", "number": 60},
+    ]
+    alone = {"metrics": [], "judge": None, "questions": CHECKED}
+
+    refused = world.begin(flow(workflow), checks=[*checks[:2], {**checks[2], "step": "gone"}], **alone)
+    assert refused.json()["code"] == "invalid_evaluation"
+    empty = world.begin(flow(workflow), checks=[{"kind": "found_documents"}], **alone)
+    assert empty.json()["code"] == "missing_expectations"
+    started = world.begin(flow(workflow), {}, checks=checks, **alone)
+    assert started.status_code == 201, started.text
+    run = started.json()
+    world.finish()
+
+    detail = world.detail(run["id"])
+    assert (detail["status"], detail["judge_requests"], world.judge.rows) == ("completed", 0, [])
+    counts = [[(c["passed"], c["judged"]) for c in v["checks"]] for v in detail["variants"]]
+    assert counts == [[(1, 2), (1, 2), (1, 2), (3, 3)], [(0, 2), (0, 2), (0, 0), (3, 3)]]
+    assert detail["failed_criteria"] == 2
+    assert [c["certainty"]["clear"] for c in detail["checks_comparison"]] == [False] * 4
+    second = world.answers(run["id"])[1]
+    assert [(c["check"], c["passed"], c["detail"]) for c in second["checks"]][:3] == [
+        (0, False, "bye"),
+        (1, False, ""),
+        (2, False, "law"),
+    ]
+    rows = world.client.get(f"{URL}/runs/{run['id']}/rows", params={"failed_criteria": True}).json()
+    assert [row["position"] for row in rows] == [1, 2]
+
+    cells = world.client.get(f"{URL}/runs/{run['id']}/result")
+    header, first, *_ = load_workbook(BytesIO(cells.content)).worksheets[0].iter_rows(values_only=True)
+    assert first[header.index("must_contain")] == "pass"
+    assert first[header.index("step_gives kind.text (detail)")] == "law"
+
+
+def test_every_question_can_be_asked_several_times(world: World) -> None:
+    """Example 8."""
+    workflow = world.save(replying("Hi"))
+    assert world.begin(flow(workflow), repeats=2).json()["code"] == "invalid_evaluation"
+    run = world.begin(flow(workflow), {}, repeats=3, criteria=["Hi"]).json()
+    assert run["answers"] == 12
+    world.finish()
+
+    detail = world.detail(run["id"])
+    assert (detail["done"], detail["repeats"]) == (12, 3)
+    assert detail["variants"][0]["verdicts"][0] == {"criterion": 0, "passed": 6, "judged": 6, "steady": 1.0}
+    assert detail["variants"][0]["means"][0]["spread"] == 0
+    [row, _] = world.client.get(f"{URL}/runs/{run['id']}/rows").json()
+    assert [(a["variant"], a["repeat"]) for a in row["answers"]] == [(v, r) for v in (0, 1) for r in (1, 2, 3)]
+
+
+def test_a_search_is_tested_without_an_answer(world: World) -> None:
+    """Example 5, with a base that only knows keywords, so nothing is embedded."""
+    base = {"name": "Law", "description": "", "retrieval": {}}
+    kb = world.client.post("/console/api/knowledge-bases", json=base, headers=world.csrf).json()["id"]
+    search = {"kind": "knowledge", "knowledge_base_ids": [kb], "top_k": 3}
+    library = SimpleNamespace(search=lambda _, wanted: [Passage("Law.pdf", f"About {wanted.query}", 0.9)])
+    searches = replace(world.worker.searches, knowledge=library)
+    world.worker = replace(world.worker, searches=searches)
+    questions = "question,expected_documents\nOne?,law\nTwo?,Contract\n"
+
+    gone = {**search, "knowledge_base_ids": [str(UUID(int=1))]}
+    assert world.begin(gone, questions=questions).json()["code"] == "invalid_evaluation"
+    started = world.begin(
+        search,
+        questions=questions,
+        checks=[{"kind": "found_documents"}],
+        criteria=["Polite."],
+        metrics=["faithfulness", "context_relevance"],
+    )
+    assert started.status_code == 201, started.text
+    run = started.json()
+    assert [(a["kind"], a["name"], a["top_k"]) for a in run["approaches"]] == [("knowledge", "Law", 3)]
+    world.finish()
+
+    assert world.agent.requests == []
+    detail = world.detail(run["id"])
+    [variant] = detail["variants"]
+    assert [(m["metric"], m["scored"]) for m in variant["means"]] == [("faithfulness", 0), ("context_relevance", 2)]
+    assert [(c["passed"], c["judged"]) for c in variant["checks"]] == [(1, 2)]
+    assert variant["verdicts"] == [{"criterion": 0, "passed": 0, "judged": 0, "steady": None}]
+    first = world.answers(run["id"])[0]
+    assert (first["contexts"], first["documents"]) == (["About One?"], ["Law.pdf"])
+    assert first["problems"] == [{"metric": "faithfulness", "problem": "no_answer"}]

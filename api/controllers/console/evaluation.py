@@ -11,6 +11,7 @@ from controllers.body_limits import UPLOAD_BODY_BYTES
 from controllers.console.admission import AdminDep
 from enums.evaluation import (
     AnswerStatus,
+    CheckKind,
     EvaluationStatus,
     MetricGroup,
     MetricName,
@@ -19,23 +20,32 @@ from enums.evaluation import (
     ScoreProblem,
     VariantKind,
 )
+from enums.knowledge import RetrievalMethod
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.chat.service import MAX_QUESTION_LENGTH
+from services.evaluation.checks import MAX_CHECK_TEXT, MAX_CHECKS
 from services.evaluation.contracts import ModelChoice
 from services.evaluation.generation_contracts import GenerationInput
 from services.evaluation.question_files import MAX_ANSWER_LENGTH, MAX_FILE_BYTES
 from services.evaluation.run_contracts import (
     MAX_CRITERIA,
     MAX_CRITERION_LENGTH,
+    MAX_EXPECTATIONS,
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
     MAX_VARIANTS,
+    REPEATS,
     AgentInput,
     AgentVariant,
+    Certainty,
+    Check,
     Evaluation,
     EvaluationId,
     EvaluationInput,
+    Expectations,
+    KnowledgeInput,
+    KnowledgeVariant,
     Page,
     Question,
     QuestionId,
@@ -47,15 +57,19 @@ from services.evaluation.run_contracts import (
     WorkflowInput,
     WorkflowVariant,
 )
-from services.evaluation.summary import EvaluationSummary
+from services.evaluation.summary import EvaluationSummary, VerdictComparison, VerdictCount
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
+from services.knowledge.validation import MAX_TOP_K
 from services.workflows.contracts import WorkflowId
 
 router = APIRouter(prefix="/console/api/evaluation", tags=["evaluation"])
 
 MAX_CHOSEN_DOCUMENTS = 200
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+type ExpectedText = Annotated[str, Field(max_length=MAX_CRITERION_LENGTH)]
 
 
 class EvaluationModelBody(BaseModel):
@@ -115,9 +129,19 @@ class QuestionBody(BaseModel):
     criterion: str | None = Field(
         default=None, max_length=MAX_CRITERION_LENGTH, description="What the answer has to meet, in one sentence."
     )
+    must_contain: list[ExpectedText] = Field(
+        default=[], max_length=MAX_EXPECTATIONS, description="Texts the answer has to contain."
+    )
+    expected_documents: list[ExpectedText] = Field(
+        default=[], max_length=MAX_EXPECTATIONS, description="Names of documents a search has to find."
+    )
+    expected_label: str | None = Field(
+        default=None, max_length=MAX_CRITERION_LENGTH, description="What a chosen step of a workflow has to give."
+    )
 
     def question_text(self) -> Question:
-        return Question(self.question, self.expected_answer, self.criterion)
+        wanted = Expectations(tuple(self.must_contain), tuple(self.expected_documents), self.expected_label)
+        return Question(self.question, self.expected_answer, self.criterion, wanted)
 
 
 class GenerateQuestionsBody(BaseModel):
@@ -143,6 +167,9 @@ class QuestionResponse(BaseModel):
     question: str
     expected_answer: str | None
     criterion: str | None
+    must_contain: list[str]
+    expected_documents: list[str]
+    expected_label: str | None
     source: QuestionSourceResponse | None = Field(description="What a generated question was written from.")
 
     @classmethod
@@ -157,6 +184,7 @@ class QuestionResponse(BaseModel):
             question=record.question,
             expected_answer=record.expected_answer,
             criterion=record.criterion,
+            **_expectations(record.expectations),
             source=source,
         )
 
@@ -189,16 +217,52 @@ class WorkflowVariantBody(BaseModel):
         return WorkflowInput(WorkflowId(self.workflow_id), self.version, self.question_field)
 
 
+class KnowledgeVariantBody(BaseModel):
+    """Search on its own: no answer is written."""
+
+    kind: Literal[VariantKind.KNOWLEDGE]
+    knowledge_base_ids: list[UUID] = Field(min_length=1, max_length=MAX_KNOWLEDGE_BASES_PER_APP)
+    method: RetrievalMethod = RetrievalMethod.HYBRID
+    top_k: int = Field(default=5, ge=1, le=MAX_TOP_K)
+    score_threshold: float | None = Field(default=None, ge=0, le=1)
+
+    def wanted(self) -> KnowledgeInput:
+        return KnowledgeInput(tuple(self.knowledge_base_ids), self.method.value, self.top_k, self.score_threshold)
+
+
+class CheckBody(BaseModel):
+    """A rule for every answer, without a judge. Only what its kind uses counts."""
+
+    kind: CheckKind
+    text: str | None = Field(default=None, max_length=MAX_CHECK_TEXT, description="For `contains`, `not_contains`.")
+    number: float | None = Field(default=None, gt=0, description="For `max_seconds`, `max_tokens`.")
+    json_schema: dict[str, Any] | None = Field(default=None, description="For `json`. None accepts any JSON.")
+    step: str | None = Field(default=None, max_length=40, description="For `step_gives`: the step's key.")
+    path: str | None = Field(default=None, max_length=MAX_CHECK_TEXT, description="For `step_gives`: its value.")
+
+    def check(self) -> Check:
+        return Check(self.kind, self.text, self.number, self.json_schema, self.step, self.path)
+
+    @classmethod
+    def of(cls, check: Check) -> Self:
+        schema = dict(check.schema) if check.schema is not None else None
+        return cls(
+            kind=check.kind, text=check.text, number=check.number, json_schema=schema, step=check.step, path=check.path
+        )
+
+
 class StartEvaluationBody(BaseModel):
     question_set_id: UUID
-    variants: list[Annotated[AgentVariantBody | WorkflowVariantBody, Field(discriminator="kind")]] = Field(
-        min_length=1, max_length=MAX_VARIANTS, description="The first is the baseline of the comparison."
-    )
-    metrics: list[MetricName] = Field(description="May be empty when there is a criterion to check.")
+    variants: list[
+        Annotated[AgentVariantBody | WorkflowVariantBody | KnowledgeVariantBody, Field(discriminator="kind")]
+    ] = Field(min_length=1, max_length=MAX_VARIANTS, description="The first is the baseline of the comparison.")
+    metrics: list[MetricName] = Field(description="May be empty when there is a criterion or a check.")
     criteria: list[str] = Field(
         default=[],
         description=f"Checked on every answer: up to {MAX_CRITERIA}, of {MAX_CRITERION_LENGTH} characters at most.",
     )
+    checks: list[CheckBody] = Field(default=[], max_length=MAX_CHECKS)
+    repeats: int = Field(default=1, description=f"How often each question is asked: {REPEATS}.")
     judge: EvaluationModelBody | None = None
     embedding: EvaluationModelBody | None = None
     use_tools: bool = Field(
@@ -207,6 +271,12 @@ class StartEvaluationBody(BaseModel):
     confirm_actions: bool = Field(
         default=False, description="The writing steps of the workflows really run, once per question."
     )
+
+
+class StepFactResponse(BaseModel):
+    key: str
+    name: str
+    paths: list[str] = Field(description="Its values that a check can look at.")
 
 
 class WorkflowFactsResponse(BaseModel):
@@ -218,16 +288,19 @@ class WorkflowFactsResponse(BaseModel):
     required_fields: list[str]
     writes: list[str] = Field(description="Steps that change something outside, once per question.")
     waits: list[str] = Field(description="Steps that wait for a person. With any, it cannot be evaluated.")
+    steps: list[StepFactResponse] = Field(description="Steps that run at most once in a run.")
 
 
 class ApproachResponse(BaseModel):
-    """What a variant asks. Its agent or workflow may be deleted by now."""
+    """What a variant asks. Its agent, workflow, or knowledge bases may be deleted by now."""
 
     kind: VariantKind
-    id: UUID
+    id: UUID | None = Field(description="Null for a search, which may cover several knowledge bases.")
     name: str
     version: int | None = Field(description="Of a workflow; null for its draft and for an agent.")
     model: EvaluationModelBody | None = Field(description="Of an agent.")
+    method: RetrievalMethod | None = Field(default=None, description="Of a search.")
+    top_k: int | None = Field(default=None, description="Of a search.")
 
 
 class EvaluationResponse(BaseModel):
@@ -248,12 +321,30 @@ class MetricMeanResponse(BaseModel):
     metric: MetricName
     mean: float | None
     scored: int
+    spread: float | None = Field(description="Mean standard deviation between repeats of a question.")
 
 
 class VerdictCountResponse(BaseModel):
-    criterion: int | None = Field(description="Index into `criteria`; null sums the criteria of single questions.")
+    criterion: int | None = Field(
+        description="Index into `criteria` or `checks`; null sums the criteria of single questions."
+    )
     passed: int
     judged: int
+    steady: float | None = Field(description="Share of questions whose repeats all passed or all failed.")
+
+    @classmethod
+    def of(cls, count: VerdictCount) -> Self:
+        return cls(criterion=count.criterion, passed=count.passed, judged=count.judged, steady=count.steady)
+
+
+class CertaintyResponse(BaseModel):
+    clear: bool = Field(description="False when the difference could be chance.")
+    low: float | None = Field(description="Of the 95% interval of a score's mean difference.")
+    high: float | None
+
+    @classmethod
+    def of(cls, found: Certainty | None) -> Self | None:
+        return None if found is None else cls(clear=found.clear, low=found.low, high=found.high)
 
 
 class VariantSummaryResponse(BaseModel):
@@ -261,6 +352,7 @@ class VariantSummaryResponse(BaseModel):
     prompt: str | None = Field(description="Of an agent.")
     means: list[MetricMeanResponse]
     verdicts: list[VerdictCountResponse]
+    checks: list[VerdictCountResponse] = Field(description="One per check, in order.")
     answered: int
     failed: int
     input_tokens: int
@@ -278,17 +370,34 @@ class MetricComparisonResponse(BaseModel):
     better: int
     worse: int
     same: int
+    certainty: CertaintyResponse | None = Field(description="Null until every answer was made.")
 
 
 class VerdictComparisonResponse(BaseModel):
-    """A variant against the first, over questions judged for both."""
+    """A variant against the first, over questions judged for both. With repeats, a question is better when more of
+    its answers passed."""
 
     variant: int = Field(description="Index into `variants`.")
-    criterion: int | None = Field(description="Index into `criteria`; null sums the criteria of single questions.")
+    criterion: int | None = Field(
+        description="Index into `criteria` or `checks`; null sums the criteria of single questions."
+    )
     compared: int
-    better: int = Field(description="Only this variant passed.")
-    worse: int = Field(description="Only the first variant passed.")
+    better: int
+    worse: int
     same: int
+    certainty: CertaintyResponse | None = Field(description="Null until every answer was made.")
+
+    @classmethod
+    def of(cls, found: VerdictComparison) -> Self:
+        return cls(
+            variant=found.variant,
+            criterion=found.criterion,
+            compared=found.compared,
+            better=found.better,
+            worse=found.worse,
+            same=found.same,
+            certainty=CertaintyResponse.of(found.certainty),
+        )
 
 
 class EvaluationDetailResponse(EvaluationResponse):
@@ -296,7 +405,10 @@ class EvaluationDetailResponse(EvaluationResponse):
     variants: list[VariantSummaryResponse]
     comparison: list[MetricComparisonResponse]
     criteria_comparison: list[VerdictComparisonResponse]
-    failed_criteria: int = Field(description="Questions where an answer failed a criterion.")
+    checks: list[CheckBody]
+    checks_comparison: list[VerdictComparisonResponse]
+    repeats: int
+    failed_criteria: int = Field(description="Questions where an answer failed a criterion or a check.")
     judge: EvaluationModelBody | None
     embedding: EvaluationModelBody | None
     use_tools: bool
@@ -317,14 +429,24 @@ class VerdictResponse(BaseModel):
     problem: ScoreProblem | None
 
 
+class CheckResultResponse(BaseModel):
+    check: int = Field(description="Index into the evaluation's `checks`.")
+    passed: bool
+    detail: str = Field(description="What was missing, or what was found instead.")
+
+
 class EvaluationAnswerResponse(BaseModel):
+    variant: int
+    repeat: int = Field(description="Which time the question was asked, from 1.")
     status: AnswerStatus
     answer: str
     contexts: list[str]
+    documents: list[str] = Field(description="The document of each passage; empty for old evaluations.")
     tools: list[str]
     scores: dict[MetricName, float]
     problems: list[MetricProblemResponse]
     verdicts: list[VerdictResponse]
+    checks: list[CheckResultResponse] = Field(description="Without those that do not apply to this answer.")
     error_code: str | None
     input_tokens: int
     output_tokens: int
@@ -345,7 +467,10 @@ class EvaluationRowResponse(BaseModel):
     question: str
     expected_answer: str | None
     criterion: str | None
-    answers: list[EvaluationAnswerResponse] = Field(description="One per variant, in order.")
+    must_contain: list[str]
+    expected_documents: list[str]
+    expected_label: str | None
+    answers: list[EvaluationAnswerResponse] = Field(description="By variant, then by repeat.")
 
 
 @router.get("/metrics", response_model=list[MetricResponse])
@@ -487,6 +612,8 @@ def start_evaluation(body: StartEvaluationBody, caller: AdminDep, services: Serv
         use_tools=body.use_tools,
         criteria=tuple(body.criteria),
         confirm_actions=body.confirm_actions,
+        checks=tuple(check.check() for check in body.checks),
+        repeats=body.repeats,
     )
     return EvaluationResponse(**_evaluation(services.evaluation_runs.start(caller, wanted)))
 
@@ -507,6 +634,7 @@ def check_evaluation_workflow(
         required_fields=list(facts.required_fields),
         writes=list(facts.writes),
         waits=list(facts.waits),
+        steps=[StepFactResponse(key=s.key, name=s.name, paths=list(s.paths)) for s in facts.steps],
     )
 
 
@@ -534,6 +662,7 @@ def list_evaluation_rows(
                 question=item.question,
                 expected_answer=item.expected_answer,
                 criterion=item.criterion,
+                **_expectations(item.expectations),
                 answers=[],
             ),
         )
@@ -561,6 +690,14 @@ def delete_evaluation(evaluation_id: UUID, caller: AdminDep, services: ServicesD
 @router.get("/runs/{evaluation_id}/result", response_class=Response)
 def download_evaluation_result(evaluation_id: UUID, caller: AdminDep, services: ServicesDep) -> Response:
     return _workbook(services.evaluation_runs.export(caller, EvaluationId(evaluation_id)), "evaluation.xlsx")
+
+
+def _expectations(wanted: Expectations) -> dict[str, Any]:
+    return {
+        "must_contain": list(wanted.must_contain),
+        "expected_documents": list(wanted.documents),
+        "expected_label": wanted.label,
+    }
 
 
 def _workbook(content: bytes, filename: str) -> Response:
@@ -607,6 +744,16 @@ def _evaluation(record: Evaluation) -> dict[str, Any]:
 
 
 def _approach(variant: Variant) -> ApproachResponse:
+    if isinstance(variant, KnowledgeVariant):
+        return ApproachResponse(
+            kind=variant.kind,
+            id=None,
+            name=variant.name,
+            version=None,
+            model=None,
+            method=RetrievalMethod(variant.method),
+            top_k=variant.top_k,
+        )
     if isinstance(variant, WorkflowVariant):
         return ApproachResponse(
             kind=variant.kind, id=variant.workflow_id, name=variant.name, version=variant.version, model=None
@@ -623,11 +770,12 @@ def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailR
             VariantSummaryResponse(
                 approach=_approach(variant),
                 prompt=variant.prompt if isinstance(variant, AgentVariant) else None,
-                means=[MetricMeanResponse(metric=m.metric, mean=m.mean, scored=m.scored) for m in found.means],
-                verdicts=[
-                    VerdictCountResponse(criterion=v.criterion, passed=v.passed, judged=v.judged)
-                    for v in found.verdicts
+                means=[
+                    MetricMeanResponse(metric=m.metric, mean=m.mean, scored=m.scored, spread=m.spread)
+                    for m in found.means
                 ],
+                verdicts=[VerdictCountResponse.of(count) for count in found.verdicts],
+                checks=[VerdictCountResponse.of(count) for count in found.checks],
                 answered=found.answered,
                 failed=found.failed,
                 input_tokens=found.input_tokens,
@@ -645,20 +793,14 @@ def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailR
                 better=c.better,
                 worse=c.worse,
                 same=c.same,
+                certainty=CertaintyResponse.of(c.certainty),
             )
             for c in summary.comparison
         ],
-        criteria_comparison=[
-            VerdictComparisonResponse(
-                variant=c.variant,
-                criterion=c.criterion,
-                compared=c.compared,
-                better=c.better,
-                worse=c.worse,
-                same=c.same,
-            )
-            for c in summary.criteria_comparison
-        ],
+        criteria_comparison=[VerdictComparisonResponse.of(c) for c in summary.criteria_comparison],
+        checks=[CheckBody.of(check) for check in record.checks],
+        checks_comparison=[VerdictComparisonResponse.of(c) for c in summary.checks_comparison],
+        repeats=record.repeats,
         failed_criteria=summary.failed_criteria,
         judge=EvaluationModelBody.of(record.judge),
         embedding=EvaluationModelBody.of(record.embedding),
@@ -672,9 +814,13 @@ def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailR
 def _answer(item: StoredAnswer) -> EvaluationAnswerResponse:
     result = item.result
     return EvaluationAnswerResponse(
+        variant=item.variant,
+        repeat=item.repeat,
         status=item.status,
         answer=result.answer,
         contexts=list(result.contexts),
+        documents=list(result.documents),
+        checks=[CheckResultResponse(check=c.check, passed=c.passed, detail=c.detail) for c in result.checks],
         tools=list(result.tools),
         scores=dict(result.scores or {}),
         problems=[MetricProblemResponse(metric=p.metric, problem=p.problem) for p in result.problems],

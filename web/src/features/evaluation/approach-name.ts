@@ -9,6 +9,12 @@ export function useApproachDetail() {
   const { t } = useTranslation();
   return (approach: ApproachResponse) => {
     if (approach.kind === "agent") return approach.model?.model ?? "";
+    if (approach.kind === "knowledge") {
+      return t("evaluation.searchDetail", {
+        method: t(`evaluation.new.methods.${approach.method ?? "hybrid"}`),
+        count: approach.top_k ?? 0,
+      });
+    }
     return approach.version === null
       ? t("evaluation.draftVersion")
       : t("workflows.version", { version: approach.version });

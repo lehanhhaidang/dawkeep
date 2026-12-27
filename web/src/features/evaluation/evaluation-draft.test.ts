@@ -2,11 +2,13 @@ import { expect, it } from "vitest";
 
 import type { MetricResponse, QuestionSetResponse, WorkflowFactsResponse } from "@/shared/api";
 
+import { checkBody, type CheckDraft, EMPTY_CHECK } from "./check-draft";
 import {
   type AgentDraft,
   costOf,
   EMPTY_AGENT,
   EMPTY_DRAFT,
+  EMPTY_KNOWLEDGE,
   EMPTY_WORKFLOW,
   type EvaluationDraft,
   requestOf,
@@ -63,6 +65,7 @@ const FACTS: WorkflowFactsResponse = {
   required_fields: [],
   writes: [],
   waits: [],
+  steps: [],
 };
 const READY: EvaluationDraft = {
   ...EMPTY_DRAFT,
@@ -79,6 +82,7 @@ it("counts answers per variant, and judge calls only where a metric can score", 
     answers: 20,
     judgeCalls: (10 * 2 + 4 * 3) * 2,
     workflowRuns: 0,
+    searches: 0,
   });
 });
 
@@ -106,6 +110,8 @@ it("sends only the models the chosen metrics use", () => {
       variants: [{ kind: "agent", app_id: "app", prompt: null, model: null }],
       metrics: ["faithfulness"],
       criteria: [],
+      checks: [],
+      repeats: 1,
       judge: JUDGE,
       embedding: null,
       use_tools: true,
@@ -125,6 +131,7 @@ it("counts one judge call per criterion and answer", () => {
     answers: 20,
     judgeCalls: (10 + 3) * 2,
     workflowRuns: 0,
+    searches: 0,
   });
 });
 
@@ -202,4 +209,92 @@ it.each([
 it("adds a variant like the last one, under an id of its own", () => {
   expect(withAnother([agent(0, { prompt: "Mine" })])[1]).toEqual(agent(1));
   expect(withAnother([agent(4), flow(2)])[2]).toEqual(flow(5));
+});
+
+const check = (change: Partial<CheckDraft>): CheckDraft => ({ ...EMPTY_CHECK, id: 0, ...change });
+
+it.each([
+  [{}, { kind: "must_contain" }],
+  [
+    { kind: "contains", text: " 8% ", number: "3" },
+    { kind: "contains", text: "8%" },
+  ],
+  [{ kind: "contains", text: " " }, null],
+  [
+    { kind: "max_seconds", number: "2.5" },
+    { kind: "max_seconds", number: 2.5 },
+  ],
+  [{ kind: "max_tokens", number: "0" }, null],
+  [{ kind: "json" }, { kind: "json" }],
+  [
+    { kind: "json", schema: '{"type":"object"}' },
+    { kind: "json", json_schema: { type: "object" } },
+  ],
+  [{ kind: "json", schema: "[1]" }, null],
+  [{ kind: "step_gives", step: "kind" }, null],
+  [
+    { kind: "step_gives", step: "kind", path: "text" },
+    { kind: "step_gives", step: "kind", path: "text" },
+  ],
+] as [Partial<CheckDraft>, object | null][])(
+  "sends a check with its setting: %o",
+  (typed, body) => {
+    expect(checkBody(check(typed))).toEqual(body);
+  },
+);
+
+it("needs neither a score nor a judge with a check", () => {
+  const draft = { ...READY, metrics: [], judge: null, checks: [check({})] };
+  expect(requestOf(draft, [], SET)).toMatchObject({
+    body: { metrics: [], judge: null, checks: [{ kind: "must_contain" }] },
+  });
+  expect(requestOf({ ...draft, checks: [check({ kind: "contains" })] }, [], SET)).toEqual({
+    gap: "checks",
+  });
+  expect(requestOf({ ...draft, checks: [check({}), check({ id: 1 })] }, [], SET)).toEqual({
+    gap: "sameChecks",
+  });
+});
+
+it("counts repeats, and judges only the passages of a search", () => {
+  const search: VariantDraft = { ...EMPTY_KNOWLEDGE, id: 1, baseIds: ["kb"] };
+  const retrieval: MetricResponse = {
+    ...FAITHFULNESS,
+    name: "context_relevance",
+    group: "retrieval",
+  };
+  const draft = { ...READY, repeats: 3, variants: [agent(0), search] };
+  expect(costOf(draft, [FAITHFULNESS, retrieval], SET)).toEqual({
+    answers: 60,
+    judgeCalls: (10 * 4 + 10 * 2) * 3,
+    workflowRuns: 0,
+    searches: 30,
+  });
+});
+
+it("sends a search with its settings, and names what is wrong with them", () => {
+  const search = (change: object): VariantDraft => ({
+    ...EMPTY_KNOWLEDGE,
+    id: 0,
+    baseIds: ["kb"],
+    ...change,
+  });
+  const sent = (change: object) =>
+    requestOf({ ...READY, variants: [search(change)] }, METRICS, SET);
+  expect(sent({ topK: "10", threshold: "0.3" })).toMatchObject({
+    body: {
+      variants: [
+        {
+          kind: "knowledge",
+          knowledge_base_ids: ["kb"],
+          method: "hybrid",
+          top_k: 10,
+          score_threshold: 0.3,
+        },
+      ],
+    },
+  });
+  for (const wrong of [{ baseIds: [] }, { topK: "0" }, { topK: "" }, { threshold: "2" }]) {
+    expect(sent(wrong)).toEqual({ gap: "approach" });
+  }
 });

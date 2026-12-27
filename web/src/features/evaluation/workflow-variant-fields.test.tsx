@@ -18,6 +18,7 @@ const FACTS: WorkflowFactsResponse = {
   required_fields: [],
   writes: [],
   waits: [],
+  steps: [],
 };
 
 afterEach(cleanup);

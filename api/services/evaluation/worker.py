@@ -16,12 +16,29 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from enums.evaluation import ACTIVE_EVALUATIONS, EvaluationStatus
+from enums.evaluation import (
+    ACTIVE_EVALUATIONS,
+    CheckKind,
+    EvaluationStatus,
+    MetricGroup,
+    ScoreProblem,
+    VariantKind,
+)
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from services.chat.contracts import Owner
 from services.evaluation.agent_answers import AgentAnswers
-from services.evaluation.contracts import EvaluationRow, InvalidEvaluationRequestError, JudgeUsage, ScoringRequest
+from services.evaluation.certainty import Statistics, certainties
+from services.evaluation.checks import Subject, run_checks
+from services.evaluation.contracts import (
+    METRICS,
+    EvaluationRow,
+    InvalidEvaluationRequestError,
+    JudgeUsage,
+    MetricProblem,
+    ScoringRequest,
+)
+from services.evaluation.knowledge_answers import KnowledgeAnswers
 from services.evaluation.run_contracts import (
     AgentVariant,
     AnswerId,
@@ -36,6 +53,7 @@ from services.evaluation.run_contracts import (
     EvaluationNotFoundError,
     EvaluationQueue,
     EvaluationStore,
+    KnowledgeVariant,
     WorkflowAnswers,
     WorkflowVariant,
     conversation_scope,
@@ -69,6 +87,8 @@ class EvaluationWorker:
     parallel: int
     """Answers in the making at once, those of workflow runs included."""
     workflows: WorkflowAnswers
+    searches: KnowledgeAnswers
+    statistics: Statistics
     workflow_timeout: timedelta
     clock: Callable[[], datetime] = utcnow
 
@@ -101,16 +121,20 @@ class EvaluationWorker:
             if refused := self._begin(workspace_id, evaluation, item):
                 answered[item] = refused
         self._stop_when_over(workspace_id, evaluation_id, begun)
-        answered |= self._ask_agents(workspace_id, evaluation, [i for i in claimed if i.workflow_run_id is None])
+        answered |= self._ask_here(workspace_id, evaluation, [i for i in claimed if i.workflow_run_id is None])
         if answered:
             return self._keep(workspace_id, evaluation, answered)
         if waiting or begun:
             return Progress.WAITING
+        found = certainties(evaluation, self.store.scores(workspace_id, evaluation_id), self.statistics)
+        self.store.keep_certainty(workspace_id, evaluation_id, found)
         self.store.finish(workspace_id, evaluation_id, EvaluationStatus.COMPLETED)
         return Progress.DONE
 
     def _scorable(self, workspace_id: WorkspaceId, evaluation: Evaluation) -> bool:
         """False, with the evaluation failed, when a scoring model is gone."""
+        if not _needs_scoring(evaluation):
+            return True
         try:
             self.scoring.check(workspace_id, _scoring(evaluation))
         except InvalidEvaluationRequestError as error:
@@ -136,7 +160,7 @@ class EvaluationWorker:
         """What the run of an `asked` answer gave; None while it runs."""
         assert item.workflow_run_id is not None
         try:
-            result = self.workflows.result(workspace_id, item.workflow_run_id)
+            result = self.workflows.result(workspace_id, item.workflow_run_id, _step_values(evaluation))
         except AnswerRunMissingError:
             # The worker that chose the id died before it started the run, or the run went with its workflow.
             result = self._begin(workspace_id, evaluation, item)
@@ -159,9 +183,9 @@ class EvaluationWorker:
             if item.workflow_run_id is not None:
                 self.workflows.stop(workspace_id, item.workflow_run_id)
 
-    # ---------- agents ----------
+    # ---------- agents and searches ----------
 
-    def _ask_agents(
+    def _ask_here(
         self, workspace_id: WorkspaceId, evaluation: Evaluation, claimed: Sequence[ClaimedAnswer]
     ) -> dict[ClaimedAnswer, AnswerResult]:
         if not claimed:
@@ -170,6 +194,8 @@ class EvaluationWorker:
 
         def ask(item: ClaimedAnswer) -> AnswerResult:
             variant, owner = evaluation.variants[item.variant], owners[item.variant]
+            if isinstance(variant, KnowledgeVariant):
+                return self.searches.ask(workspace_id, variant, item.question)
             if owner is None or not isinstance(variant, AgentVariant):
                 return AnswerResult(error_code=AGENT_DELETED)
             scope = conversation_scope(evaluation.id)
@@ -208,30 +234,90 @@ class EvaluationWorker:
         claimed: Sequence[ClaimedAnswer],
         answered: dict[AnswerId, AnswerResult],
     ) -> tuple[dict[AnswerId, AnswerResult], JudgeUsage]:
-        """The results with their scores. Failed answers are kept as they are and cost no judge call."""
+        """The results with their checks and scores. Failed answers are kept as they are and cost no judge call."""
         good = [item for item in claimed if answered[item.id].error_code is None]
+        results = {**answered, **{item.id: _checked(evaluation, item, answered[item.id]) for item in good}}
+        usage = JudgeUsage()
+        if not _needs_scoring(evaluation):
+            return results, usage
+        searched = [i for i in good if evaluation.variants[i.variant].kind is VariantKind.KNOWLEDGE]
+        written = [i for i in good if evaluation.variants[i.variant].kind is not VariantKind.KNOWLEDGE]
+        for items, wanted in ((written, _scoring(evaluation)), (searched, _scoring_of_searches(evaluation))):
+            if not items or (not wanted.metrics and not wanted.own_criteria):
+                continue
+            scored = self._score_group(workspace_id, evaluation, items, results, wanted)
+            usage = JudgeUsage(
+                usage.requests + scored.requests,
+                usage.input_tokens + scored.input_tokens,
+                usage.output_tokens + scored.output_tokens,
+            )
+        about_answers = [m for m in evaluation.metrics if METRICS[m].group is MetricGroup.ANSWER]
+        unscored = tuple(MetricProblem(metric, ScoreProblem.NO_ANSWER) for metric in about_answers)
+        for item in searched:
+            results[item.id] = replace(results[item.id], problems=(*unscored, *results[item.id].problems))
+        return results, usage
+
+    def _score_group(
+        self,
+        workspace_id: WorkspaceId,
+        evaluation: Evaluation,
+        items: Sequence[ClaimedAnswer],
+        results: dict[AnswerId, AnswerResult],
+        wanted: ScoringRequest,
+    ) -> JudgeUsage:
+        """Adds the scores to `results`."""
         rows = [
             EvaluationRow(
                 question=item.question,
-                answer=answered[item.id].answer,
-                contexts=answered[item.id].contexts,
+                answer=results[item.id].answer,
+                contexts=results[item.id].contexts,
                 expected_answer=item.expected_answer,
-                tools=answered[item.id].tools,
-                criterion=item.criterion,
+                tools=results[item.id].tools,
+                criterion=item.criterion if wanted.own_criteria else None,
             )
-            for item in good
+            for item in items
         ]
         try:
-            scored = self.scoring.score(workspace_id, rows, _scoring(evaluation))
+            scored = self.scoring.score(workspace_id, rows, wanted)
         except Exception:
             logger.exception("scoring answers of evaluation %s failed", evaluation.id)
-            failed = {item.id: replace(answered[item.id], error_code=SCORING_FAILED) for item in good}
-            return {**answered, **failed}, JudgeUsage()
-        with_scores = {
-            item.id: replace(answered[item.id], scores=row.scores, problems=row.problems, verdicts=row.verdicts)
-            for item, row in zip(good, scored.rows, strict=True)
-        }
-        return {**answered, **with_scores}, scored.judge_usage
+            for item in items:
+                results[item.id] = replace(results[item.id], error_code=SCORING_FAILED)
+            return JudgeUsage()
+        for item, row in zip(items, scored.rows, strict=True):
+            results[item.id] = replace(
+                results[item.id], scores=row.scores, problems=row.problems, verdicts=row.verdicts
+            )
+        return scored.judge_usage
+
+
+def _needs_scoring(evaluation: Evaluation) -> bool:
+    """False when only checks were chosen: no model is needed at all."""
+    return bool(evaluation.metrics) or evaluation.judge is not None
+
+
+def _step_values(evaluation: Evaluation) -> list[str]:
+    return [f"{check.step}.{check.path}" for check in evaluation.checks if check.kind is CheckKind.STEP_GIVES]
+
+
+def _checked(evaluation: Evaluation, item: ClaimedAnswer, result: AnswerResult) -> AnswerResult:
+    searched = evaluation.variants[item.variant].kind is VariantKind.KNOWLEDGE
+    subject = Subject(
+        answer=None if searched else result.answer,
+        expected_answer=item.expected_answer,
+        expectations=item.expectations,
+        documents=result.documents,
+        steps=result.steps or {},
+        seconds=result.latency_ms / 1000,
+        tokens=result.input_tokens + result.output_tokens,
+    )
+    return replace(result, checks=run_checks(evaluation.checks, subject))
+
+
+def _scoring_of_searches(evaluation: Evaluation) -> ScoringRequest:
+    """Only what can be said about passages without an answer."""
+    metrics = [metric for metric in evaluation.metrics if METRICS[metric].group is MetricGroup.RETRIEVAL]
+    return ScoringRequest(metrics, evaluation.judge)
 
 
 def _scoring(evaluation: Evaluation) -> ScoringRequest:

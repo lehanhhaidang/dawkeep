@@ -73,6 +73,10 @@ export function useAgentPrompt(appId: string | null) {
   });
 }
 
+export function useSearchableBases() {
+  return useQuery(listKnowledgeBasesOptions());
+}
+
 export function useAskableWorkflows() {
   return useQuery(listWorkflowsOptions());
 }

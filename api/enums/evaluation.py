@@ -25,6 +25,8 @@ class ScoreProblem(StrEnum):
     MISSING_EXPECTED_ANSWER = "missing_expected_answer"
     JUDGE_FAILED = "judge_failed"
     EMBEDDING_FAILED = "embedding_failed"
+    NO_ANSWER = "no_answer"
+    """The variant only searches, so there is no answer to score."""
     NO_SCORE = "no_score"
     """The library returned no finite score, for example when no statements were found."""
 
@@ -43,9 +45,36 @@ class EvaluationStatus(StrEnum):
 ACTIVE_EVALUATIONS = (EvaluationStatus.PENDING, EvaluationStatus.RUNNING)
 
 
+class CheckKind(StrEnum):
+    """Rules that pass or fail an answer without a judge (specs EV-02 and EV-03)."""
+
+    MUST_CONTAIN = "must_contain"
+    """Every text of the question's own list."""
+    CONTAINS = "contains"
+    NOT_CONTAINS = "not_contains"
+    EQUALS_EXPECTED = "equals_expected"
+    JSON = "json"
+    MAX_SECONDS = "max_seconds"
+    MAX_TOKENS = "max_tokens"
+    FOUND_DOCUMENTS = "found_documents"
+    """Every document the question expects is among the passages found."""
+    STEP_GIVES = "step_gives"
+    """A step of a workflow gives the question's expected label."""
+
+
+class Compared(StrEnum):
+    """What a comparison of two variants is about."""
+
+    METRIC = "metric"
+    CRITERION = "criterion"
+    CHECK = "check"
+
+
 class VariantKind(StrEnum):
     AGENT = "agent"
     WORKFLOW = "workflow"
+    KNOWLEDGE = "knowledge"
+    """Only searches; it writes no answer."""
 
 
 class AnswerStatus(StrEnum):

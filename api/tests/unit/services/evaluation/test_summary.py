@@ -1,5 +1,8 @@
 """Means per variant and the comparison of two variants (spec P7-02, item 6)."""
 
+from collections.abc import Sequence
+from types import SimpleNamespace
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -7,9 +10,19 @@ import pytest
 from enums.evaluation import AnswerStatus, MetricName, ScoreProblem
 from services.evaluation.contracts import Verdict
 from services.evaluation.run_contracts import AnswerId, AnswerResult, StoredAnswer
-from services.evaluation.summary import VerdictComparison, VerdictCount, summarize
+from services.evaluation.summary import EvaluationSummary, VerdictComparison, VerdictCount
+from services.evaluation.summary import summarize as summarize_evaluation
 
 METRIC = MetricName.ANSWER_CORRECTNESS
+
+
+def summarize(
+    answers: Sequence[StoredAnswer], metrics: Sequence[MetricName], criteria: int, variants: int
+) -> EvaluationSummary:
+    evaluation = SimpleNamespace(
+        metrics=metrics, criteria=("x",) * criteria, checks=(), variants=(None,) * variants, certainty=()
+    )
+    return summarize_evaluation(cast(Any, evaluation), answers)
 
 
 def answer(position: int, variant: int, score: float | None, *, failed: bool = False) -> StoredAnswer:

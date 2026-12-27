@@ -681,6 +681,7 @@ dev = [
 ]
 evaluation = [
     { name = "ragas" },
+    { name = "scipy" },
 ]
 
 [package.metadata]
@@ -742,7 +743,10 @@ dev = [
     { name = "types-openpyxl", specifier = ">=3.1.5.20261122" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261206" },
 ]
-evaluation = [{ name = "ragas", specifier = "==0.4.4" }]
+evaluation = [
+    { name = "ragas", specifier = "==0.4.4" },
+    { name = "scipy", specifier = ">=1.18" },
+]
 
 [[package]]
 name = "defusedxml"

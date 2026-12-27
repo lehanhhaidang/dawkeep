@@ -10,6 +10,7 @@ import type {
 import { useFormat } from "@/shared/i18n";
 import { cx, ListCard } from "@/shared/ui";
 
+import { CertaintyText } from "./certainty-text";
 import { scoreText } from "./evaluation-style";
 import { VariantHeading } from "./variant-heading";
 
@@ -76,6 +77,13 @@ export function ScoreTable({ evaluation }: { evaluation: EvaluationDetailRespons
                       <span className="ml-2 text-xs text-muted">
                         {t("evaluation.result.scored", { count: mean?.scored ?? 0 })}
                       </span>
+                      {mean?.spread != null ? (
+                        <div className="text-xs text-muted">
+                          {t("evaluation.result.spread", {
+                            value: scoreText(mean.spread, i18n.language),
+                          })}
+                        </div>
+                      ) : null}
                       {against ? <Against comparison={against} /> : null}
                     </td>
                   );
@@ -121,6 +129,7 @@ function Against({ comparison }: { comparison: MetricComparisonResponse }) {
       </span>
       {" · "}
       {t("evaluation.result.counts", { better, worse, same })}
+      {difference == null ? null : <CertaintyText certainty={comparison.certainty} />}
     </div>
   );
 }

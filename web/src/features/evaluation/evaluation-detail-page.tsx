@@ -20,6 +20,7 @@ import {
 
 import { AnswerRows } from "./answer-rows";
 import { approachNames, useApproachDetail } from "./approach-name";
+import { ChecksTable } from "./checks-table";
 import { CriteriaTable } from "./criteria-table";
 import {
   isActive,
@@ -81,6 +82,9 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
         }
         description={[
           t("evaluation.progress", { done: evaluation.done, total: evaluation.answers }),
+          evaluation.repeats > 1
+            ? t("evaluation.result.repeated", { count: evaluation.repeats })
+            : null,
           evaluation.failed > 0 ? t("evaluation.failed", { count: evaluation.failed }) : null,
           evaluation.judge
             ? t("evaluation.judgeUse", {
@@ -136,6 +140,7 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
         {evaluation.status === "failed" ? <FailureText code={evaluation.error_code} /> : null}
       </FormError>
       <ScoreTable evaluation={evaluation} />
+      <ChecksTable evaluation={evaluation} />
       <CriteriaTable evaluation={evaluation} />
       <Prompts evaluation={evaluation} />
       <AnswerRows evaluation={evaluation} />
@@ -172,14 +177,15 @@ function Prompts({ evaluation }: { evaluation: EvaluationDetailResponse }) {
             </span>
             {variant.approach.kind === "agent" ? (
               <p className="break-words whitespace-pre-wrap">{variant.prompt}</p>
-            ) : (
+            ) : null}
+            {variant.approach.kind === "workflow" && variant.approach.id ? (
               <Link
                 href={ROUTES.workflow(variant.approach.id)}
                 className="w-fit text-primary hover:underline"
               >
                 {t("evaluation.result.openWorkflow")}
               </Link>
-            )}
+            ) : null}
           </div>
         ))}
       </div>

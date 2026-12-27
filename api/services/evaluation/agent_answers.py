@@ -85,6 +85,7 @@ def _result(run: RunRecord) -> AnswerResult:
     return AnswerResult(
         answer=without_citations(run.answer, run.sources),
         contexts=tuple(source.content for source in run.sources),
+        documents=tuple(source.document_name for source in run.sources),
         tools=tuple(call.tool for call in run.tool_calls),
         error_code=(run.error_code or UNEXPECTED) if failed else None,
         input_tokens=run.usage.input_tokens,

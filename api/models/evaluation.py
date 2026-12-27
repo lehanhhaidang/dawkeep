@@ -41,6 +41,8 @@ class EvaluationDatasetRow(IdMixin, TimestampMixin, TypeBase):
     expected_answer: Mapped[str | None] = mapped_column(LongText, default=None)
     criterion: Mapped[str | None] = mapped_column(LongText, default=None)
     """What the answer to this question has to meet (spec P7-10)."""
+    expectations: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """`{must_contain, documents, label}`, for checks without a judge; what is empty is left out."""
     source: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
     """The kind and the passage a generated question comes from; None for others. The passage is a copy."""
 
@@ -58,8 +60,9 @@ class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
     )
     dataset_name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     variants: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn)
-    """`{kind: agent, app_id, name, prompt, provider, model}` or `{kind: workflow, workflow_id, name, version,
-    question_field}`. The ids may be those of something deleted since."""
+    """`{kind: agent, app_id, name, prompt, provider, model}`, `{kind: workflow, workflow_id, name, version,
+    question_field}`, or `{kind: knowledge, knowledge_base_ids, name, method, top_k, score_threshold}`. The
+    ids may be those of something deleted since."""
     metrics: Mapped[list[str]] = mapped_column(JSONColumn)
     judge_provider: Mapped[str | None] = mapped_column(String(CODE_LENGTH))
     judge_model: Mapped[str | None] = mapped_column(String(MODEL_LENGTH))
@@ -68,6 +71,13 @@ class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
     use_tools: Mapped[bool] = mapped_column(Boolean)
     criteria: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
     """Checked on every answer; an answer's verdicts point here by index."""
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """`{kind, text, number, schema, step, path}`; an answer's check results point here by index."""
+    repeats: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+    certainty: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, default_factory=list, server_default=text("'[]'")
+    )
+    """`{variant, of, key, clear, low, high}`, written when every answer was made."""
     snapshots: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONColumn, default_factory=list, server_default=text("'[]'"), deferred=True
     )
@@ -85,22 +95,28 @@ class EvaluationAnswer(IdMixin, TimestampMixin, TypeBase):
     """The answer of one variant to one question, with its scores."""
 
     __tablename__ = "evaluation_answers"
-    __table_args__ = (UniqueConstraint("run_id", "position", "variant"),)
+    __table_args__ = (UniqueConstraint("run_id", "position", "variant", "repeat"),)
 
     workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
     run_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("evaluation_runs.id", ondelete="CASCADE"))
     position: Mapped[int] = mapped_column(Integer)
     variant: Mapped[int] = mapped_column(Integer)
     """Index into the evaluation's `variants`."""
+    repeat: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"), kw_only=True)
+    """Which time the question is asked, from 1."""
     question: Mapped[str] = mapped_column(LongText)
     expected_answer: Mapped[str | None] = mapped_column(LongText)
     criterion: Mapped[str | None] = mapped_column(LongText, default=None)
     """The question's own, copied when the evaluation started."""
+    expectations: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """The question's own, copied like its criterion."""
     status: Mapped[AnswerStatus] = mapped_column(EnumText(AnswerStatus), default=AnswerStatus.PENDING)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     """Workers that took it since it was last pending on purpose."""
     answer: Mapped[str] = mapped_column(LongText, default="")
     contexts: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
+    documents: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """The document of each passage; empty for answers from before it was kept."""
     tools: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list)
     scores: Mapped[dict[str, float]] = mapped_column(JSONColumn, default_factory=dict)
     problems: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list)
@@ -108,6 +124,8 @@ class EvaluationAnswer(IdMixin, TimestampMixin, TypeBase):
         JSONColumn, default_factory=list, server_default=text("'[]'")
     )
     """`{criterion, passed, reason, problem}`; `criterion` is None for the question's own."""
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """`{check, passed, detail}`; one that does not apply to this answer is left out."""
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)

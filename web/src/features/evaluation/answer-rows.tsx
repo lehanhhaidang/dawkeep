@@ -6,6 +6,9 @@ import { useTranslation } from "react-i18next";
 
 import {
   type ApproachResponse,
+  type CheckBody,
+  type CheckKind,
+  type CheckResultResponse,
   type EvaluationAnswerResponse,
   type EvaluationDetailResponse,
   type EvaluationRowResponse,
@@ -27,8 +30,16 @@ import {
   Switch,
 } from "@/shared/ui";
 
+import { useCheckName } from "./checks-table";
 import { isActive, ROWS_PER_PAGE, useEvaluationRows } from "./evaluation-queries";
 import { scoreText, VARIANT_NAMES } from "./evaluation-style";
+
+/** How the detail of a check reads: what was missing, or what was there. */
+const DETAILS: Partial<Record<CheckKind, "missing" | "problem">> = {
+  must_contain: "missing",
+  found_documents: "missing",
+  json: "problem",
+};
 
 /** Each question with the answers it got; opening one shows the answers side by side and why they scored so. */
 export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailResponse }) {
@@ -38,7 +49,7 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
   const [failedCriteria, setFailedCriteria] = useState(false);
   const questions = failedCriteria
     ? evaluation.failed_criteria
-    : evaluation.answers / evaluation.variants.length;
+    : evaluation.answers / evaluation.variants.length / evaluation.repeats;
   const last = Math.max(0, Math.ceil(questions / ROWS_PER_PAGE) - 1);
   // Fewer questions can be left once answers are made again.
   const page = Math.min(wantedPage, last);
@@ -75,6 +86,7 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
               key={row.position}
               row={row}
               criteria={evaluation.criteria}
+              checks={evaluation.checks}
               approaches={evaluation.approaches}
             />
           ))}
@@ -110,14 +122,19 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
 function AnswerRow({
   row,
   criteria,
+  checks,
   approaches,
 }: {
   row: EvaluationRowResponse;
   criteria: string[];
+  checks: CheckBody[];
   approaches: ApproachResponse[];
 }) {
   const { t, i18n } = useTranslation();
   const compares = row.answers.length > 1;
+  const repeats = row.answers.some((answer) => answer.repeat > 1);
+  const nameOf = ({ variant, repeat }: EvaluationAnswerResponse) =>
+    `${VARIANT_NAMES[variant]}${repeats ? ` ${repeat}` : ""}`;
   return (
     <div className="px-4 pb-3 [&>div]:border-t-0">
       <Disclosure
@@ -128,7 +145,7 @@ function AnswerRow({
           </span>
         }
         description={row.answers
-          .map((answer, index) => {
+          .map((answer) => {
             const scores = Object.values(answer.scores);
             const judged = answer.verdicts.filter((verdict) => verdict.passed !== null);
             const found = scores.map((score) => scoreText(score, i18n.language));
@@ -140,11 +157,19 @@ function AnswerRow({
                 }),
               );
             }
+            if (answer.checks.length > 0) {
+              found.push(
+                t("evaluation.checks.met", {
+                  passed: answer.checks.filter((check) => check.passed).length,
+                  checked: answer.checks.length,
+                }),
+              );
+            }
             const text =
               answer.status === "done" && found.length > 0
                 ? found.join(" · ")
                 : t(`evaluation.answerStatus.${answer.status}`);
-            return compares ? `${VARIANT_NAMES[index]}: ${text}` : text;
+            return compares ? `${nameOf(answer)}: ${text}` : text;
           })
           .join(" | ")}
       >
@@ -156,11 +181,12 @@ function AnswerRow({
             <Answer
               key={index}
               answer={answer}
-              approach={approaches[index]}
+              checks={checks}
+              approach={approaches[answer.variant]}
               criterionOf={({ criterion }) =>
                 (criterion === null ? row.criterion : criteria[criterion]) ?? "–"
               }
-              name={compares ? VARIANT_NAMES[index] : undefined}
+              name={compares ? nameOf(answer) : undefined}
             />
           ))}
         </div>
@@ -171,11 +197,13 @@ function AnswerRow({
 
 function Answer({
   answer,
+  checks,
   approach,
   criterionOf,
   name,
 }: {
   answer: EvaluationAnswerResponse;
+  checks: CheckBody[];
   approach: ApproachResponse | undefined;
   criterionOf: (verdict: VerdictResponse) => string;
   name?: string;
@@ -196,7 +224,10 @@ function Answer({
       ) : null}
       <Block
         title={name ? `${name} · ${approach?.name ?? ""}` : t("evaluation.result.answer")}
-        text={answer.answer || "–"}
+        text={
+          answer.answer ||
+          (approach?.kind === "knowledge" ? t("evaluation.result.onlySearch") : "–")
+        }
       />
       <div className="flex flex-wrap gap-1.5">
         {Object.entries(answer.scores).map(([metric, score]) => (
@@ -211,6 +242,7 @@ function Answer({
           </Badge>
         ))}
       </div>
+      {answer.checks.length > 0 ? <CheckResults results={answer.checks} checks={checks} /> : null}
       {answer.verdicts.length > 0 ? (
         <ul className="flex flex-col gap-3 text-sm">
           {answer.verdicts.map((verdict, index) => (
@@ -231,7 +263,7 @@ function Answer({
             tokens: format.number(answer.input_tokens + answer.output_tokens),
           })}
         </span>
-        {approach?.kind === "workflow" && answer.workflow_run_id ? (
+        {approach?.kind === "workflow" && approach.id && answer.workflow_run_id ? (
           <Link
             href={ROUTES.workflowRuns(approach.id, answer.workflow_run_id)}
             className="text-primary hover:underline"
@@ -253,6 +285,11 @@ function Answer({
           <ol className="flex flex-col gap-3 text-xs text-muted">
             {answer.contexts.map((context, index) => (
               <li key={index} className="break-words whitespace-pre-wrap">
+                {answer.documents[index] ? (
+                  <span className="block font-medium text-foreground">
+                    {answer.documents[index]}
+                  </span>
+                ) : null}
                 {index + 1}. {context}
               </li>
             ))}
@@ -260,6 +297,36 @@ function Answer({
         </Disclosure>
       ) : null}
     </Panel>
+  );
+}
+
+function CheckResults({
+  results,
+  checks,
+}: {
+  results: CheckResultResponse[];
+  checks: CheckBody[];
+}) {
+  const { t } = useTranslation();
+  const nameOf = useCheckName();
+  return (
+    <ul className="flex flex-col gap-2 text-sm">
+      {results.map(({ check, passed, detail }) => {
+        const chosen = checks[check];
+        if (!chosen) return null;
+        return (
+          <li key={check} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Verdict passed={passed} />
+            <span className="font-medium break-words">{nameOf(chosen)}</span>
+            {detail ? (
+              <span className="text-xs break-words text-muted">
+                {t(`evaluation.checks.details.${DETAILS[chosen.kind] ?? "found"}`, { detail })}
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

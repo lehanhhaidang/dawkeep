@@ -21,6 +21,7 @@ import {
   Switch,
 } from "@/shared/ui";
 
+import { ChecksFields } from "./checks-fields";
 import { CriteriaFields } from "./criteria-fields";
 import {
   costOf,
@@ -28,6 +29,7 @@ import {
   type EvaluationDraft,
   MAX_VARIANTS,
   needsJudge,
+  REPEATS,
   requestOf,
   usableMetrics,
   type VariantDraft,
@@ -124,6 +126,16 @@ function SubjectPanel({
           label: `${set.name} (${t("evaluation.sets.size", { count: set.questions })})`,
         }))}
       />
+      <SelectField
+        label={t("evaluation.new.repeats")}
+        description={t("evaluation.new.repeatsHint")}
+        value={String(draft.repeats)}
+        onValueChange={(repeats) => onChange({ repeats: Number(repeats) })}
+        options={REPEATS.map((count) => ({
+          value: String(count),
+          label: t("evaluation.new.times", { count }),
+        }))}
+      />
       {draft.variants.some((variant) => variant.kind === "agent") ? (
         <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm transition-colors hover-fill has-checked:border-primary/45 has-checked:bg-primary/5">
           <Switch
@@ -203,6 +215,12 @@ function ScoringPanel({
   const { t } = useTranslation();
   const embeddings = useEmbeddingProviders();
   const usable = usableMetrics(draft, metrics, set);
+  const facts = useFactsOfVariants(draft.variants);
+  const steps = [
+    ...new Map(
+      [...facts.values()].flatMap((found) => found.steps).map((step) => [step.key, step]),
+    ).values(),
+  ];
   return (
     <Panel
       layout="split"
@@ -219,6 +237,11 @@ function ScoringPanel({
         criteria={draft.criteria}
         ofQuestions={set?.with_criterion ?? 0}
         onChange={(criteria) => onChange({ criteria })}
+      />
+      <ChecksFields
+        checks={draft.checks}
+        steps={steps}
+        onChange={(checks) => onChange({ checks })}
       />
       {needsJudge(draft, usable, set) ? (
         <fieldset className="flex min-w-0 flex-col gap-2.5">
@@ -306,6 +329,9 @@ function StartPanel({
               })}
           {!("gap" in request) && cost && cost.workflowRuns > 0
             ? ` ${t("evaluation.new.costWorkflows", { runs: format.number(cost.workflowRuns) })}`
+            : null}
+          {!("gap" in request) && cost && cost.searches > 0
+            ? ` ${t("evaluation.new.costSearches", { searches: format.number(cost.searches) })}`
             : null}
         </p>
         <Button

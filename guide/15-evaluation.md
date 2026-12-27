@@ -10,6 +10,14 @@ Open **Evaluation** in the sidebar.
 2. Fill in one question per row in the column `question`. In the column `expected_answer`, write the answer you want. It may stay empty, but then the scores that compare against it cannot be used. In the column `criteria`, you can write one sentence the answer to that question has to meet, for example "Mentions project X".
 3. Click **Upload questions**, choose the file, and give the set a name.
 
+Three more columns are only for [checks without a judge](#checks-without-a-judge). Separate several texts in one cell with `;`.
+
+| Column | Write | Example |
+|---|---|---|
+| `must_contain` | Texts the answer has to contain | `Article 301; 8%` |
+| `expected_documents` | Documents a search has to find, by name | `Commercial law` |
+| `expected_label` | What a step of a workflow has to give | `law` |
+
 Both `.xlsx` and `.csv` (UTF-8) work, up to 5 MB and 500 questions. Other columns are ignored.
 
 You can also write questions here, without a file: click **New question set** and give it a name. Click a set to open it, then add, edit, or remove questions, or rename the set. Evaluations you already ran keep the questions they started with.
@@ -53,6 +61,14 @@ An evaluation asks each question alone. If a question only makes sense after the
 5. Choose the scores, write your own criteria, or both, then choose the judge model. Some scores also need an embedding model.
 6. Read the cost line above **Start**: it says how many answers are made and about how many times the judge is called. How many model calls a workflow makes is not known beforehand. All of them use your own provider keys. Then click **Start**.
 
+### Asking more than once
+
+A model does not always give the same answer. Under **Ask each question** choose 3, 5, or 10 times to see how steady the answers are. It costs as many times more.
+
+### Testing a search alone
+
+Choose the kind **Search only** to test knowledge bases without an answer: pick the bases, the search method, and how many passages. No chat model is called, so it is cheap. Compare two bases that hold the same documents but split or embed them differently. Scores about the answer do not apply, those about the knowledge found do.
+
 ### Testing a workflow
 
 - **How it gets the question:** as a chat message when its Start step takes chat messages. Otherwise in a text field of the Start step; with several text fields, choose which one. A workflow with neither, or with other required fields, cannot be tested.
@@ -82,6 +98,22 @@ Low scores for the knowledge found point at the documents or the search settings
 
 A judge is a model too, and it makes mistakes. Use a strong one, above all for languages other than English, and read some answers yourself before trusting an average. Small differences between two variants, or differences on a few questions, may be chance.
 
+## Checks without a judge
+
+A check follows a rule. It costs nothing and always decides the same way, so use one wherever a rule is enough. An evaluation can use checks alone, without any judge.
+
+| Check | Passes when |
+|---|---|
+| Contains the question's texts | Every text in the question's **Must contain** is in the answer |
+| Finds the right documents | Every document in the question's **Documents to find** is among the passages found. The file type in the name does not matter |
+| A step gives the right label | The chosen value of a workflow step is the question's **Label**. Shows whether a classification went wrong, even when the answer happens to be right |
+| Contains, or does not contain, a text | The answer does, or does not |
+| Is the expected answer | Word for word |
+| Is JSON | The whole answer is JSON, and fits the JSON Schema if you give one |
+| Is fast enough, uses few tokens | One answer stays within your limit |
+
+Upper and lower case and extra spaces never matter. A question without what a check reads is left out: it is neither a pass nor a fail.
+
 ## Your own criteria
 
 Scores are general. A criterion says what matters for your agent, in one sentence: "Politely declines questions outside its scope", "Answers in at most three sentences". The judge says for every answer whether it passes or fails, and why.
@@ -97,9 +129,13 @@ Write one thing per criterion, and write it so that two people would decide the 
 
 The page shows the average of each score for every variant. Under each variant after the first you see how it did against variant A: the difference, and on how many questions it was better, worse, or the same. Only questions that both answered count. **Tokens per answer** and **Average time** are compared in percent. The time is what a person would have waited, so a busy server makes it longer.
 
-For your own criteria, a second table shows how many answers passed, and on how many questions only one of the two passed. An answer the judge could not decide on is "not judged" and counts neither as a pass nor as a fail.
+Below a difference stands **Clear** or **Could be chance**. "Clear" means that chance alone would rarely make such a difference. With fewer than 6 questions it is never clear. Do not choose a variant because of a difference that could be chance: add questions first.
 
-Under **Questions**, open a question to see the answers, the knowledge that was found, the tools that were used, the reason for each pass or fail, and why a score is missing. **Open the run** shows every step of a workflow's answer, until old runs are deleted. **Only questions that failed a criterion** hides the others.
+With repeats you also see how many questions were **steady**, that is, passed every time or failed every time, and how far scores moved between repeats.
+
+For your own criteria, and for checks, more tables show how many answers passed, and on how many questions only one of the two passed. An answer the judge could not decide on is "not judged" and counts neither as a pass nor as a fail.
+
+Under **Questions**, open a question to see the answers, the knowledge that was found, the tools that were used, the reason for each pass or fail, and why a score is missing. **Open the run** shows every step of a workflow's answer, until old runs are deleted. **Only questions that failed a criterion or check** hides the others.
 
 - **Stop** ends a running evaluation and keeps the answers it already has. Workflow runs in progress are stopped too.
 - **Continue** answers the questions that are missing or failed. Finished answers are kept.

@@ -10,6 +10,8 @@ from enums.evaluation import QuestionFileProblem
 from services.chat.service import MAX_QUESTION_LENGTH
 from services.evaluation.run_contracts import (
     MAX_CRITERION_LENGTH,
+    MAX_EXPECTATIONS,
+    Expectations,
     InvalidEvaluationError,
     InvalidQuestionFileError,
     Question,
@@ -19,16 +21,20 @@ from services.files.contracts import FileUnpacksTooLargeError
 from services.workflows.run_contracts import NodeFailedError
 
 QUESTION, EXPECTED_ANSWER, CRITERIA = "question", "expected_answer", "criteria"
-HEADERS = (QUESTION, EXPECTED_ANSWER, CRITERIA)
+MUST_CONTAIN, DOCUMENTS, LABEL = "must_contain", "expected_documents", "expected_label"
+HEADERS = (QUESTION, EXPECTED_ANSWER, CRITERIA, MUST_CONTAIN, DOCUMENTS, LABEL)
+SEPARATOR = ";"
+"""Between the texts of one cell."""
 EXAMPLES = (
-    ("What are your opening hours?", "Monday to Friday, 9:00 to 17:00.", ""),
-    ("Who can approve a refund?", "", "Says whom to contact, without promising a refund."),
+    ("What are your opening hours?", "Monday to Friday, 9:00 to 17:00.", "", "9:00; 17:00", "Handbook", ""),
+    ("Who can approve a refund?", "", "Says whom to contact, without promising a refund.", "", "", "refund"),
 )
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_ANSWER_LENGTH = 20_000
 LENGTH_LIMITS = (
     f"A question may have {MAX_QUESTION_LENGTH} characters, an expected answer {MAX_ANSWER_LENGTH}, "
-    f"and a criterion {MAX_CRITERION_LENGTH}."
+    f"and a criterion {MAX_CRITERION_LENGTH}. What it must contain, and its documents, may be {MAX_EXPECTATIONS} texts "
+    f"of {MAX_CRITERION_LENGTH}, and a label {MAX_CRITERION_LENGTH}."
 )
 
 
@@ -46,7 +52,13 @@ def template(workbooks: Workbooks) -> bytes:
 
 def checked_question(written: Question) -> Question:
     """A question typed by hand, held to the limits of an uploaded one. Raises `InvalidEvaluationError`."""
-    clean = _question(written.question, written.expected_answer, written.criterion)
+    wanted = written.expectations
+    clean = _question(
+        written.question,
+        written.expected_answer,
+        written.criterion,
+        Expectations(_texts(wanted.must_contain), _texts(wanted.documents), _text(wanted.label) or None),
+    )
     if not clean.question:
         raise InvalidEvaluationError("Write a question.")
     if _too_long(clean):
@@ -72,7 +84,17 @@ def read_questions(
         )
     questions: list[Question] = []
     for number, row in enumerate(rows, start=2):
-        question = _question(*(_cell(row, columns.get(name)) for name in HEADERS))
+        cells = {name: _cell(row, columns.get(name)) for name in HEADERS}
+        question = _question(
+            cells[QUESTION],
+            cells[EXPECTED_ANSWER],
+            cells[CRITERIA],
+            Expectations(
+                _texts(cells[MUST_CONTAIN].split(SEPARATOR)),
+                _texts(cells[DOCUMENTS].split(SEPARATOR)),
+                cells[LABEL] or None,
+            ),
+        )
         if not question.question:
             if any(_text(cell) for cell in row):
                 raise InvalidQuestionFileError(
@@ -148,11 +170,22 @@ def _unreadable() -> InvalidQuestionFileError:
     return InvalidQuestionFileError(QuestionFileProblem.UNREADABLE, "The file is damaged or is not what its name says.")
 
 
-def _question(question: Any, expected_answer: Any, criterion: Any) -> Question:
-    return Question(_text(question), _text(expected_answer) or None, _text(criterion) or None)
+def _question(question: Any, expected_answer: Any, criterion: Any, expectations: Expectations) -> Question:
+    return Question(_text(question), _text(expected_answer) or None, _text(criterion) or None, expectations)
+
+
+def _texts(values: Iterable[Any]) -> tuple[str, ...]:
+    """Without empty and repeated ones."""
+    return tuple(dict.fromkeys(text for value in values if (text := _text(value))))
 
 
 def _too_long(question: Question) -> bool:
+    wanted = question.expectations
+    lists = (wanted.must_contain, wanted.documents)
+    if any(len(texts) > MAX_EXPECTATIONS for texts in lists):
+        return True
+    if any(len(text) > MAX_CRITERION_LENGTH for text in (*wanted.must_contain, *wanted.documents, wanted.label or "")):
+        return True
     return (
         len(question.question) > MAX_QUESTION_LENGTH
         or len(question.expected_answer or "") > MAX_ANSWER_LENGTH

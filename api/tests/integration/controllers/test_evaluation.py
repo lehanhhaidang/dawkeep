@@ -37,6 +37,7 @@ from tests.integration.controllers.test_playground import _signed_in_app
 
 URL = "/console/api/evaluation"
 CSV = "question,expected_answer\nOne?,1\nTwo?,2\nThree?,\n"
+CHANCE = {"clear": False, "low": None, "high": None}
 JUDGE = {"provider": "openai", "model": "gpt-judge"}
 
 
@@ -191,6 +192,7 @@ def test_two_variants_are_answered_scored_and_compared(world: World, migrated_en
         "better": 3,
         "worse": 0,
         "same": 0,
+        "certainty": {"clear": False, "low": None, "high": None},
     }
     assert {r.model for r in world.agent.requests} == {"gpt-test", "gpt-other"}
     assert all(r.history == [] and not r.can_pause for r in world.agent.requests)
@@ -357,6 +359,9 @@ def test_a_set_is_written_by_hand(world: World) -> None:
         "question": "Uno?",
         "expected_answer": None,
         "criterion": None,
+        "must_contain": [],
+        "expected_documents": [],
+        "expected_label": None,
         "source": None,
     }
     assert world.edit("DELETE", f"{set_id}/questions/{second['id']}").status_code == 204
@@ -439,13 +444,15 @@ def test_criteria_are_judged_compared_and_exported(world: World) -> None:
 
     detail = world.detail(run["id"])
     assert (detail["status"], detail["criteria"], detail["comparison"]) == ("completed", ["Better."], [])
-    assert [v["verdicts"] for v in detail["variants"]] == [
-        [{"criterion": 0, "passed": 0, "judged": 3}, {"criterion": None, "passed": 1, "judged": 2}],
-        [{"criterion": 0, "passed": 3, "judged": 3}, {"criterion": None, "passed": 2, "judged": 2}],
+    assert [
+        [(v["criterion"], v["passed"], v["judged"]) for v in found["verdicts"]] for found in detail["variants"]
+    ] == [
+        [(0, 0, 3), (None, 1, 2)],
+        [(0, 3, 3), (None, 2, 2)],
     ]
     assert detail["criteria_comparison"] == [
-        {"variant": 1, "criterion": 0, "compared": 3, "better": 3, "worse": 0, "same": 0},
-        {"variant": 1, "criterion": None, "compared": 2, "better": 1, "worse": 0, "same": 1},
+        {"variant": 1, "criterion": 0, "compared": 3, "better": 3, "worse": 0, "same": 0, "certainty": CHANCE},
+        {"variant": 1, "criterion": None, "compared": 2, "better": 1, "worse": 0, "same": 1, "certainty": CHANCE},
     ]
     assert detail["failed_criteria"] == 3
 

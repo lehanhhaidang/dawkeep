@@ -612,14 +612,20 @@ export type AppUseResponse = {
 /**
  * ApproachResponse
  *
- * What a variant asks. Its agent or workflow may be deleted by now.
+ * What a variant asks. Its agent, workflow, or knowledge bases may be deleted by now.
  */
 export type ApproachResponse = {
     /**
      * Id
+     *
+     * Null for a search, which may cover several knowledge bases.
      */
-    id: string;
+    id: string | null;
     kind: VariantKind;
+    /**
+     * Of a search.
+     */
+    method?: RetrievalMethod | null;
     /**
      * Of an agent.
      */
@@ -628,6 +634,12 @@ export type ApproachResponse = {
      * Name
      */
     name: string;
+    /**
+     * Top K
+     *
+     * Of a search.
+     */
+    top_k?: number | null;
     /**
      * Version
      *
@@ -1193,6 +1205,28 @@ export type CallerResponse = {
 };
 
 /**
+ * CertaintyResponse
+ */
+export type CertaintyResponse = {
+    /**
+     * Clear
+     *
+     * False when the difference could be chance.
+     */
+    clear: boolean;
+    /**
+     * High
+     */
+    high: number | null;
+    /**
+     * Low
+     *
+     * Of the 95% interval of a score's mean difference.
+     */
+    low: number | null;
+};
+
+/**
  * ChangePasswordRequest
  */
 export type ChangePasswordRequest = {
@@ -1415,6 +1449,47 @@ export type ChatResponse = {
 };
 
 /**
+ * CheckBody
+ *
+ * A rule for every answer, without a judge. Only what its kind uses counts.
+ */
+export type CheckBody = {
+    /**
+     * Json Schema
+     *
+     * For `json`. None accepts any JSON.
+     */
+    json_schema?: {
+        [key: string]: unknown;
+    } | null;
+    kind: CheckKind;
+    /**
+     * Number
+     *
+     * For `max_seconds`, `max_tokens`.
+     */
+    number?: number | null;
+    /**
+     * Path
+     *
+     * For `step_gives`: its value.
+     */
+    path?: string | null;
+    /**
+     * Step
+     *
+     * For `step_gives`: the step's key.
+     */
+    step?: string | null;
+    /**
+     * Text
+     *
+     * For `contains`, `not_contains`.
+     */
+    text?: string | null;
+};
+
+/**
  * CheckCodeSandboxRequest
  */
 export type CheckCodeSandboxRequest = {
@@ -1430,6 +1505,35 @@ export type CheckCodeSandboxRequest = {
      * Provider
      */
     provider: string;
+};
+
+/**
+ * CheckKind
+ *
+ * Rules that pass or fail an answer without a judge (specs EV-02 and EV-03).
+ */
+export type CheckKind = 'must_contain' | 'contains' | 'not_contains' | 'equals_expected' | 'json' | 'max_seconds' | 'max_tokens' | 'found_documents' | 'step_gives';
+
+/**
+ * CheckResultResponse
+ */
+export type CheckResultResponse = {
+    /**
+     * Check
+     *
+     * Index into the evaluation's `checks`.
+     */
+    check: number;
+    /**
+     * Detail
+     *
+     * What was missing, or what was found instead.
+     */
+    detail: string;
+    /**
+     * Passed
+     */
+    passed: boolean;
 };
 
 /**
@@ -2812,9 +2916,21 @@ export type EvaluationAnswerResponse = {
      */
     answer: string;
     /**
+     * Checks
+     *
+     * Without those that do not apply to this answer.
+     */
+    checks: Array<CheckResultResponse>;
+    /**
      * Contexts
      */
     contexts: Array<string>;
+    /**
+     * Documents
+     *
+     * The document of each passage; empty for old evaluations.
+     */
+    documents: Array<string>;
     /**
      * Error Code
      */
@@ -2836,6 +2952,12 @@ export type EvaluationAnswerResponse = {
      */
     problems: Array<MetricProblemResponse>;
     /**
+     * Repeat
+     *
+     * Which time the question was asked, from 1.
+     */
+    repeat: number;
+    /**
      * Scores
      */
     scores: {
@@ -2846,6 +2968,10 @@ export type EvaluationAnswerResponse = {
      * Tools
      */
     tools: Array<string>;
+    /**
+     * Variant
+     */
+    variant: number;
     /**
      * Verdicts
      */
@@ -2872,6 +2998,14 @@ export type EvaluationDetailResponse = {
      * One per variant, in order.
      */
     approaches: Array<ApproachResponse>;
+    /**
+     * Checks
+     */
+    checks: Array<CheckBody>;
+    /**
+     * Checks Comparison
+     */
+    checks_comparison: Array<VerdictComparisonResponse>;
     /**
      * Comparison
      */
@@ -2904,7 +3038,7 @@ export type EvaluationDetailResponse = {
     /**
      * Failed Criteria
      *
-     * Questions where an answer failed a criterion.
+     * Questions where an answer failed a criterion or a check.
      */
     failed_criteria: number;
     /**
@@ -2936,6 +3070,10 @@ export type EvaluationDetailResponse = {
      * Question Set Name
      */
     question_set_name: string;
+    /**
+     * Repeats
+     */
+    repeats: number;
     status: EvaluationStatus;
     /**
      * Use Tools
@@ -3017,7 +3155,7 @@ export type EvaluationRowResponse = {
     /**
      * Answers
      *
-     * One per variant, in order.
+     * By variant, then by repeat.
      */
     answers: Array<EvaluationAnswerResponse>;
     /**
@@ -3028,6 +3166,18 @@ export type EvaluationRowResponse = {
      * Expected Answer
      */
     expected_answer: string | null;
+    /**
+     * Expected Documents
+     */
+    expected_documents: Array<string>;
+    /**
+     * Expected Label
+     */
+    expected_label: string | null;
+    /**
+     * Must Contain
+     */
+    must_contain: Array<string>;
     /**
      * Position
      */
@@ -3045,6 +3195,8 @@ export type EvaluationRowResponse = {
  * pending.
  */
 export type EvaluationStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
+
+export type ExpectedText = string;
 
 /**
  * ExternalApiBody
@@ -3956,6 +4108,31 @@ export type KnowledgeRelationResponse = {
 };
 
 /**
+ * KnowledgeVariantBody
+ *
+ * Search on its own: no answer is written.
+ */
+export type KnowledgeVariantBody = {
+    /**
+     * Kind
+     */
+    kind: 'knowledge';
+    /**
+     * Knowledge Base Ids
+     */
+    knowledge_base_ids: Array<string>;
+    method?: RetrievalMethod;
+    /**
+     * Score Threshold
+     */
+    score_threshold?: number | null;
+    /**
+     * Top K
+     */
+    top_k?: number;
+};
+
+/**
  * LastRunResponse
  */
 export type LastRunResponse = {
@@ -4485,6 +4662,10 @@ export type MetricComparisonResponse = {
      */
     better: number;
     /**
+     * Null until every answer was made.
+     */
+    certainty: CertaintyResponse | null;
+    /**
      * Compared
      */
     compared: number;
@@ -4527,6 +4708,12 @@ export type MetricMeanResponse = {
      * Scored
      */
     scored: number;
+    /**
+     * Spread
+     *
+     * Mean standard deviation between repeats of a question.
+     */
+    spread: number | null;
 };
 
 /**
@@ -5451,6 +5638,24 @@ export type QuestionBody = {
      */
     expected_answer?: string | null;
     /**
+     * Expected Documents
+     *
+     * Names of documents a search has to find.
+     */
+    expected_documents?: Array<ExpectedText>;
+    /**
+     * Expected Label
+     *
+     * What a chosen step of a workflow has to give.
+     */
+    expected_label?: string | null;
+    /**
+     * Must Contain
+     *
+     * Texts the answer has to contain.
+     */
+    must_contain?: Array<ExpectedText>;
+    /**
      * Question
      */
     question: string;
@@ -5474,9 +5679,21 @@ export type QuestionResponse = {
      */
     expected_answer: string | null;
     /**
+     * Expected Documents
+     */
+    expected_documents: Array<string>;
+    /**
+     * Expected Label
+     */
+    expected_label: string | null;
+    /**
      * Id
      */
     id: string;
+    /**
+     * Must Contain
+     */
+    must_contain: Array<string>;
     /**
      * Question
      */
@@ -6392,7 +6609,7 @@ export type SaveImportRequest = {
  *
  * Why one metric of one row has no value. The row's other metrics are unaffected.
  */
-export type ScoreProblem = 'missing_contexts' | 'missing_expected_answer' | 'judge_failed' | 'embedding_failed' | 'no_score';
+export type ScoreProblem = 'missing_contexts' | 'missing_expected_answer' | 'judge_failed' | 'embedding_failed' | 'no_answer' | 'no_score';
 
 /**
  * SearchMode
@@ -6868,6 +7085,10 @@ export type StandaloneSettingsResponse = {
  */
 export type StartEvaluationBody = {
     /**
+     * Checks
+     */
+    checks?: Array<CheckBody>;
+    /**
      * Confirm Actions
      *
      * The writing steps of the workflows really run, once per question.
@@ -6884,13 +7105,19 @@ export type StartEvaluationBody = {
     /**
      * Metrics
      *
-     * May be empty when there is a criterion to check.
+     * May be empty when there is a criterion or a check.
      */
     metrics: Array<MetricName>;
     /**
      * Question Set Id
      */
     question_set_id: string;
+    /**
+     * Repeats
+     *
+     * How often each question is asked: (1, 3, 5, 10).
+     */
+    repeats?: number;
     /**
      * Use Tools
      *
@@ -6902,7 +7129,7 @@ export type StartEvaluationBody = {
      *
      * The first is the baseline of the comparison.
      */
-    variants: Array<AgentVariantBody | WorkflowVariantBody>;
+    variants: Array<AgentVariantBody | WorkflowVariantBody | KnowledgeVariantBody>;
 };
 
 /**
@@ -6923,6 +7150,26 @@ export type StartSignInResponse = {
      * Authorization Url
      */
     authorization_url: string;
+};
+
+/**
+ * StepFactResponse
+ */
+export type StepFactResponse = {
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Paths
+     *
+     * Its values that a check can look at.
+     */
+    paths: Array<string>;
 };
 
 /**
@@ -8007,7 +8254,7 @@ export type Values = {
 /**
  * VariantKind
  */
-export type VariantKind = 'agent' | 'workflow';
+export type VariantKind = 'agent' | 'workflow' | 'knowledge';
 
 /**
  * VariantSummaryResponse
@@ -8018,6 +8265,12 @@ export type VariantSummaryResponse = {
      */
     answered: number;
     approach: ApproachResponse;
+    /**
+     * Checks
+     *
+     * One per check, in order.
+     */
+    checks: Array<VerdictCountResponse>;
     /**
      * Failed
      */
@@ -8053,15 +8306,18 @@ export type VariantSummaryResponse = {
 /**
  * VerdictComparisonResponse
  *
- * A variant against the first, over questions judged for both.
+ * A variant against the first, over questions judged for both. With repeats, a question is better when more of
+ * its answers passed.
  */
 export type VerdictComparisonResponse = {
     /**
      * Better
-     *
-     * Only this variant passed.
      */
     better: number;
+    /**
+     * Null until every answer was made.
+     */
+    certainty: CertaintyResponse | null;
     /**
      * Compared
      */
@@ -8069,7 +8325,7 @@ export type VerdictComparisonResponse = {
     /**
      * Criterion
      *
-     * Index into `criteria`; null sums the criteria of single questions.
+     * Index into `criteria` or `checks`; null sums the criteria of single questions.
      */
     criterion: number | null;
     /**
@@ -8084,8 +8340,6 @@ export type VerdictComparisonResponse = {
     variant: number;
     /**
      * Worse
-     *
-     * Only the first variant passed.
      */
     worse: number;
 };
@@ -8097,7 +8351,7 @@ export type VerdictCountResponse = {
     /**
      * Criterion
      *
-     * Index into `criteria`; null sums the criteria of single questions.
+     * Index into `criteria` or `checks`; null sums the criteria of single questions.
      */
     criterion: number | null;
     /**
@@ -8108,6 +8362,12 @@ export type VerdictCountResponse = {
      * Passed
      */
     passed: number;
+    /**
+     * Steady
+     *
+     * Share of questions whose repeats all passed or all failed.
+     */
+    steady: number | null;
 };
 
 /**
@@ -8365,6 +8625,12 @@ export type WorkflowFactsResponse = {
      * Required Fields
      */
     required_fields: Array<string>;
+    /**
+     * Steps
+     *
+     * Steps that run at most once in a run.
+     */
+    steps: Array<StepFactResponse>;
     /**
      * Takes Chat
      *

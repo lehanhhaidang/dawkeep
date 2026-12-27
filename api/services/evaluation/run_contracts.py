@@ -9,6 +9,8 @@ from uuid import UUID
 
 from enums.evaluation import (
     AnswerStatus,
+    CheckKind,
+    Compared,
     EvaluationStatus,
     MetricName,
     QuestionFileProblem,
@@ -30,6 +32,9 @@ MAX_VARIANTS = 4
 MAX_NAME_LENGTH = 200
 MAX_PROMPT_LENGTH = 100_000
 MAX_CRITERIA = 5
+REPEATS = (1, 3, 5, 10)
+"""How often each question may be asked."""
+MAX_EXPECTATIONS = 20
 MAX_CRITERION_LENGTH = 500
 
 
@@ -42,11 +47,23 @@ def conversation_scope(evaluation_id: EvaluationId) -> str:
 
 
 @dataclass(frozen=True, slots=True)
+class Expectations:
+    """What checks without a judge look for in the answer to one question."""
+
+    must_contain: tuple[str, ...] = ()
+    documents: tuple[str, ...] = ()
+    """Names of documents a search has to find."""
+    label: str | None = None
+    """What a chosen step of a workflow has to give."""
+
+
+@dataclass(frozen=True, slots=True)
 class Question:
     question: str
     expected_answer: str | None = None
     criterion: str | None = None
     """What the answer to this question has to meet, in one sentence."""
+    expectations: Expectations = Expectations()
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,6 +82,7 @@ class StoredQuestion:
     expected_answer: str | None
     source: QuestionSource | None = None
     criterion: str | None = None
+    expectations: Expectations = Expectations()
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,7 +126,17 @@ class WorkflowInput:
     """The Start field that takes the question. None lets Dawkeep choose when there is only one way."""
 
 
-type VariantInput = AgentInput | WorkflowInput
+@dataclass(frozen=True, slots=True)
+class KnowledgeInput:
+    """Search on its own, with the settings of a workflow's Knowledge step."""
+
+    knowledge_base_ids: tuple[UUID, ...]
+    method: str = "hybrid"
+    top_k: int = 5
+    score_threshold: float | None = None
+
+
+type VariantInput = AgentInput | WorkflowInput | KnowledgeInput
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,7 +169,57 @@ class WorkflowVariant:
         return VariantKind.WORKFLOW
 
 
-type Variant = AgentVariant | WorkflowVariant
+@dataclass(frozen=True, slots=True)
+class KnowledgeVariant:
+    knowledge_base_ids: tuple[UUID, ...]
+    name: str
+    """The names of its bases."""
+    method: str
+    top_k: int
+    score_threshold: float | None
+
+    @property
+    def kind(self) -> VariantKind:
+        return VariantKind.KNOWLEDGE
+
+
+type Variant = AgentVariant | WorkflowVariant | KnowledgeVariant
+
+
+@dataclass(frozen=True, slots=True)
+class Check:
+    """A rule for every answer. Only what its kind uses is set; `services/evaluation/checks.py` says what that is."""
+
+    kind: CheckKind
+    text: str | None = None
+    number: float | None = None
+    schema: Mapping[str, Any] | None = None
+    step: str | None = None
+    path: str | None = None
+    """Within the step's outputs, such as `structured.label`."""
+
+
+@dataclass(frozen=True, slots=True)
+class CheckResult:
+    check: int
+    """Index into the evaluation's checks."""
+    passed: bool
+    detail: str = ""
+    """What was missing, or what was found instead."""
+
+
+@dataclass(frozen=True, slots=True)
+class Certainty:
+    """Whether a variant's difference from the first one is clear or could be chance."""
+
+    variant: int
+    of: Compared
+    key: str | int | None
+    """The metric's name, or the index of the criterion or check; None for the criteria of single questions."""
+    clear: bool
+    low: float | None = None
+    high: float | None = None
+    """The 95% interval of a score's mean difference."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -156,6 +234,8 @@ class EvaluationInput:
     """Only for agents."""
     criteria: tuple[str, ...] = ()
     """Checked on every answer, besides the criterion a question has of its own."""
+    checks: tuple[Check, ...] = ()
+    repeats: int = 1
     confirm_actions: bool = False
     """The admin knows that the workflows' writing steps really run, once per question."""
 
@@ -171,6 +251,8 @@ class NewEvaluation:
     embedding: ModelChoice | None
     use_tools: bool
     criteria: tuple[str, ...] = ()
+    checks: tuple[Check, ...] = ()
+    repeats: int = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -202,6 +284,10 @@ class Evaluation:
     judge_usage: JudgeUsage
     created_at: datetime
     finished_at: datetime | None
+    checks: tuple[Check, ...] = ()
+    repeats: int = 1
+    certainty: tuple[Certainty, ...] = ()
+    """Empty until every answer was made."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -217,6 +303,7 @@ class ClaimedAnswer:
     """The run that answers it, for a workflow. Chosen before the run exists, so a worker that dies in between leaves
     an id the next one can start."""
     asked_at: datetime | None = None
+    expectations: Expectations = Expectations()
 
 
 @dataclass(frozen=True, slots=True)
@@ -225,8 +312,13 @@ class AnswerResult:
 
     answer: str = ""
     contexts: tuple[str, ...] = ()
+    documents: tuple[str, ...] = ()
+    """The document of each passage in `contexts`."""
+    steps: Mapping[str, str | None] | None = None
+    """Values of workflow steps that a check looks at, by `step.path`; None for a step that did not run."""
     tools: tuple[str, ...] = ()
     """Names of the tools the agent called, in order."""
+    checks: tuple[CheckResult, ...] = ()
     scores: Mapping[MetricName, float] | None = None
     problems: tuple[MetricProblem, ...] = ()
     verdicts: tuple[Verdict, ...] = ()
@@ -248,6 +340,18 @@ class StoredAnswer:
     result: AnswerResult
     criterion: str | None = None
     workflow_run_id: UUID | None = None
+    repeat: int = 1
+    """Which time the question was asked, from 1."""
+    expectations: Expectations = Expectations()
+
+
+@dataclass(frozen=True, slots=True)
+class StepFact:
+    """A step whose values a check may look at: it runs at most once in a run."""
+
+    key: str
+    name: str
+    paths: tuple[str, ...]
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,6 +369,7 @@ class WorkflowFacts:
     nothing in an evaluation."""
     waits: tuple[str, ...]
     """Names of steps that wait for a person."""
+    steps: tuple[StepFact, ...] = ()
 
     @property
     def default_field(self) -> str | None:
@@ -290,7 +395,7 @@ class Page:
     offset: int
     limit: int
     failed_criteria: bool = False
-    """Only questions where an answer failed a criterion; `offset` and `limit` count those."""
+    """Only questions where an answer failed a criterion or a check; `offset` and `limit` count those."""
 
 
 # ---------- errors ----------
@@ -408,6 +513,12 @@ class InvalidEvaluationError(EvaluationsError):
 
 class MissingExpectedAnswersError(EvaluationsError):
     message = "The chosen metrics compare with an expected answer, and this question set has none."
+
+
+class MissingExpectationsError(EvaluationsError):
+    def __init__(self, column: str) -> None:
+        super().__init__(f"A chosen check reads the column {column}, and no question of this set has it.")
+        self.column = column
 
 
 class TooManyEvaluationsError(EvaluationsError):
@@ -528,6 +639,10 @@ class EvaluationStore(Protocol):
         """Set `asked` answers, these or all, back to pending; returns the ids of their runs."""
         ...
 
+    def keep_certainty(
+        self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, found: Sequence[Certainty]
+    ) -> None: ...
+
     def snapshot(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, variant: int) -> Mapping[str, Any]:
         """Raises `EvaluationNotFoundError`."""
         ...
@@ -587,8 +702,8 @@ class WorkflowAnswers(Protocol):
         full, so the question has to wait. Raises `AnswerNotStartedError`."""
         ...
 
-    def result(self, workspace_id: WorkspaceId, run_id: UUID) -> AnswerResult | None:
-        """None while it runs. Raises `AnswerRunMissingError`."""
+    def result(self, workspace_id: WorkspaceId, run_id: UUID, values: Sequence[str] = ()) -> AnswerResult | None:
+        """None while it runs. `values` are the `step.path` to report. Raises `AnswerRunMissingError`."""
         ...
 
     def stop(self, workspace_id: WorkspaceId, run_id: UUID) -> None:

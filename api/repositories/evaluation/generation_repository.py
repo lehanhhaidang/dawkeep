@@ -13,15 +13,18 @@ from enums.evaluation import QuestionKind, QuestionSetStatus
 from libs.caller import AppId, WorkspaceId
 from libs.clock import utcnow
 from models import EvaluationDataset, EvaluationDatasetRow
+from repositories.evaluation.expectations import expectations_json
 from repositories.evaluation.question_set_repository import SqlQuestionSetStore
 from repositories.evaluation.room import check_room
 from services.evaluation.contracts import ModelChoice
 from services.evaluation.generation_contracts import GenerationJob, NewGeneration, PlannedQuestion, Tried
 from services.evaluation.run_contracts import (
+    Expectations,
     QuestionSet,
     QuestionSetId,
     QuestionSetNameTakenError,
     QuestionSetNotFoundError,
+    QuestionSource,
 )
 from services.knowledge.contracts import SegmentId
 
@@ -105,6 +108,7 @@ class SqlQuestionGenerationStore:
                         position=position,
                         question=item.question.question,
                         expected_answer=item.question.expected_answer,
+                        expectations=expectations_json(_expected(item.source)),
                         source={
                             "kind": item.source.kind.value,
                             "document_name": item.source.document_name,
@@ -146,3 +150,10 @@ def _load(
 
 def _rows(workspace_id: WorkspaceId, set_id: QuestionSetId) -> tuple[ColumnElement[bool], ...]:
     return (EvaluationDatasetRow.workspace_id == workspace_id, EvaluationDatasetRow.dataset_id == set_id)
+
+
+def _expected(source: QuestionSource) -> Expectations:
+    """A question written from a document should find that document, unless its answer is in none."""
+    if source.kind is QuestionKind.OUT_OF_SCOPE:
+        return Expectations()
+    return Expectations(documents=(source.document_name,))

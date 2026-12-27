@@ -226,7 +226,8 @@
     "question_field_needed": "Choose the field of the workflow that takes the question.",
     "workflow_needs_other_inputs": "This workflow has other required fields, which an evaluation cannot fill in.",
     "workflow_waits_for_person": "This workflow waits for a person, and nobody answers during an evaluation.",
-    "confirmation_required": "Confirm first that the steps of the workflows really run."
+    "confirmation_required": "Confirm first that the steps of the workflows really run.",
+    "missing_expectations": "A chosen check reads something that no question of this set has. Add it to the questions, or remove the check."
   },
   "nav": {
     "label": "Main",
@@ -2735,7 +2736,8 @@
       "missing_expected_answer": "no expected answer",
       "judge_failed": "the judge failed",
       "embedding_failed": "the embedding model failed",
-      "no_score": "the judge gave no score"
+      "no_score": "the judge gave no score",
+      "no_answer": "no answer, only a search"
     },
     "groups": {
       "answer": "The answer",
@@ -2773,7 +2775,7 @@
     },
     "sets": {
       "title": "Question sets",
-      "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer” and “criteria”.",
+      "description": "An Excel or CSV file with a column “question”. Optional columns are in the template.",
       "empty": "No question sets yet. Upload a file, write a new set, or generate one from documents.",
       "template": "Download template",
       "upload": "Upload questions",
@@ -2821,7 +2823,14 @@
       },
       "withCriterion": "{{count}} with a criterion",
       "criterion": "Criterion of this question (optional)",
-      "criterionHint": "One sentence the answer has to meet, for example: Mentions project X."
+      "criterionHint": "One sentence the answer has to meet, for example: Mentions project X.",
+      "forChecks": "For checks without a judge (optional)",
+      "forChecksHint": "Only used when an evaluation chooses such a check.",
+      "mustContain": "Must contain",
+      "documents": "Documents to find",
+      "onePerLine": "One per line.",
+      "label": "Label",
+      "labelHint": "What a chosen step of a workflow has to give, for example: contract."
     },
     "new": {
       "title": "New evaluation",
@@ -2856,15 +2865,17 @@
         "questions": "Choose a question set.",
         "prompt": "Write the prompt to try.",
         "sameVariants": "Two variants are the same. Change one of them.",
-        "metrics": "Choose at least one score or write a criterion.",
+        "metrics": "Choose at least one score, criterion, or check.",
         "judge": "Choose the judge model.",
         "embedding": "Choose the embedding model.",
         "sameCriteria": "Two criteria are the same. Change or remove one.",
-        "approach": "Choose what each variant asks.",
+        "approach": "Choose what each variant asks, and how it searches.",
         "checking": "Checking the workflow…",
         "workflow": "One of the workflows cannot be asked like this.",
         "confirm": "Confirm that the steps of the workflows really run.",
-        "questionField": "Choose the field of the workflow that takes the question."
+        "questionField": "Choose the field of the workflow that takes the question.",
+        "checks": "Fill in the setting of each check.",
+        "sameChecks": "Two checks are the same. Change or remove one."
       },
       "criteria": "Your own criteria",
       "criteriaHint": "One sentence each. The judge says for every answer whether it meets them, and why.",
@@ -2888,7 +2899,24 @@
         "waits": "Nobody answers a workflow during an evaluation, but these steps wait for a person: {{steps}}.",
         "noQuestion": "This workflow takes neither chat messages nor a text field, so it cannot be asked a question.",
         "otherInputs": "This workflow has other required fields, which an evaluation cannot fill in."
-      }
+      },
+      "knowledge": "Search only",
+      "knowledgeBases": "Knowledge bases",
+      "noKnowledgeBases": "No knowledge base yet.",
+      "searchHint": "Only searches: no answer is written and no chat model is called. Compare bases with other chunking or embedding this way.",
+      "method": "Search method",
+      "methods": {
+        "hybrid": "Hybrid",
+        "vector": "Vector",
+        "full_text": "Keywords"
+      },
+      "topK": "Passages (Top K)",
+      "threshold": "Score threshold (optional)",
+      "repeats": "Ask each question",
+      "repeatsHint": "Models do not always answer the same. More times show how steady they are, and cost as many times more.",
+      "times_one": "Once",
+      "times_other": "{{count}} times",
+      "costSearches": "{{searches}} of them only search; each embeds the question once."
     },
     "result": {
       "metric": "Average score",
@@ -2915,14 +2943,21 @@
       "passed": "{{passed}} of {{judged}} passed",
       "verdictCounts": "{{better}} only {{name}} passed, {{worse}} only A passed, {{same}} same",
       "criteriaMet": "{{passed}} of {{judged}} criteria met",
-      "onlyFailed": "Only questions that failed a criterion ({{count}})",
+      "onlyFailed": "Only questions that failed a criterion or check ({{count}})",
       "pass": "Pass",
       "fail": "Fail",
       "notJudged": "Not judged",
-      "baseline": "Differences are against A, only over questions both answered. Tokens and time compare the averages.",
+      "baseline": "Differences are against A, only over questions both answered. “Clear” means that chance alone would rarely make such a difference; with fewer than 6 questions nothing is clear. Tokens and time compare the averages.",
       "openWorkflow": "Open the workflow",
       "openRun": "Open the run",
-      "usageOfAnswer": "{{seconds}} s · {{tokens}} tokens"
+      "usageOfAnswer": "{{seconds}} s · {{tokens}} tokens",
+      "clear": "Clear",
+      "chance": "Could be chance",
+      "steady": "{{share}} of questions steady",
+      "spread": "±{{value}} between repeats",
+      "repeated_one": "asked once",
+      "repeated_other": "asked {{count}} times each",
+      "onlySearch": "Only searched, no answer."
     },
     "generate": {
       "title": "Generate from documents",
@@ -2980,7 +3015,68 @@
         "internal_error": "It stopped because of an unexpected error."
       }
     },
-    "draftVersion": "Draft"
+    "draftVersion": "Draft",
+    "searchDetail": "{{method}}, {{count}} passages",
+    "checks": {
+      "title": "Checks without a judge",
+      "hint": "Rules that cost nothing and always decide the same way. A question without what a check reads is left out.",
+      "check": "Check {{number}}",
+      "add": "Add check",
+      "remove": "Remove check {{number}}",
+      "text": "Text",
+      "seconds": "Seconds",
+      "tokens": "Tokens",
+      "schema": "JSON Schema (optional)",
+      "schemaHint": "An object. Empty accepts any JSON.",
+      "step": "Step",
+      "chooseStep": "Choose a step",
+      "noSteps": "Choose a workflow first.",
+      "path": "Value",
+      "met": "{{passed}} of {{checked}} checks passed",
+      "kinds": {
+        "must_contain": {
+          "name": "Contains the question's texts",
+          "hint": "Every text in the question's “Must contain”."
+        },
+        "contains": {
+          "name": "Contains a text",
+          "hint": "Upper and lower case do not matter."
+        },
+        "not_contains": {
+          "name": "Does not contain a text",
+          "hint": "Upper and lower case do not matter."
+        },
+        "equals_expected": {
+          "name": "Is the expected answer",
+          "hint": "Word for word, except for case and spaces."
+        },
+        "json": {
+          "name": "Is JSON",
+          "hint": "The whole answer, and nothing around it."
+        },
+        "max_seconds": {
+          "name": "Is fast enough",
+          "hint": "The time a person would have waited."
+        },
+        "max_tokens": {
+          "name": "Uses few tokens",
+          "hint": "What went into the models and came out, for one answer."
+        },
+        "found_documents": {
+          "name": "Finds the right documents",
+          "hint": "Every document in the question's “Documents to find”."
+        },
+        "step_gives": {
+          "name": "A step gives the right label",
+          "hint": "A step of a workflow gives the question's “Label”, for example of a classification."
+        }
+      },
+      "details": {
+        "missing": "Missing: {{detail}}",
+        "problem": "{{detail}}",
+        "found": "Was: {{detail}}"
+      }
+    }
   },
   "signUp": {
     "title": "Create your account",

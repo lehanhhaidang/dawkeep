@@ -112,6 +112,7 @@ def test_a_chat_workflow_answers_with_what_its_replies_say(lab: Lab) -> None:
 
     assert (result.answer, result.error_code) == ("IS IT LEGAL?\n\nAsk a lawyer.", None)
     assert result.contexts == ("About Is it legal?", "Shared")
+    assert result.documents == ("Law", "Law")
     assert (result.input_tokens, result.output_tokens) == (3, 2)
     assert result.latency_ms >= 0
 
@@ -286,3 +287,45 @@ def test_waiting_for_an_agent_is_part_of_the_time(lab: Lab) -> None:
     assert timedelta(milliseconds=result.latency_ms) <= run.summary.finished_at - first.started_at + timedelta(
         seconds=1
     )
+
+
+LABELLED = {
+    "output_schema": {
+        "type": "object",
+        "properties": {"kind": {"type": "string"}, "more": {"type": "array", "items": {"type": "string"}}},
+    }
+}
+
+
+def test_the_values_of_steps_are_reported_for_checks(lab: Lab) -> None:
+    gate = node("gate", "condition", match="all", rules=[{"left": "a", "operator": "equals", "right": "a"}])
+    nodes, edges = chain(CHAT, node("note", "template", text="luat"), gate)
+    nodes += [node("reply", "reply", message="Hi"), node("other", "template", text="x")]
+    edges += [
+        {"source": "gate", "handle": "true", "target": "reply"},
+        {"source": "gate", "handle": "false", "target": "other"},
+    ]
+    run_id = lab.begin((nodes, edges))
+    lab.bench.service.advance(WorkflowRunId(run_id))
+
+    result = lab.trials.result(lab.bench.workspace_id, run_id, ["note.text", "note.size", "other.text", "gone.text"])
+
+    assert result is not None
+    assert result.steps == {"note.text": "luat", "note.size": None, "other.text": None}
+    assert result.documents == ()
+
+
+def test_steps_that_give_one_value_are_offered(lab: Lab) -> None:
+    each = {**node("each", "for_each", list="{{list.text}}"), "version": 2}
+    inside = {**node("inner", "template", text="{{item}}"), "parent": "each"}
+    kind = node("kind", "llm", model=MODEL, message="Which?", structured=LABELLED)
+    nodes, edges = chain(CHAT, kind, node("list", "template", text="[]"), each)
+    edges.append({"source": "each", "handle": "out", "target": "reply"})
+
+    facts = lab.facts(([*nodes, inside, node("reply", "reply", message="Hi")], edges))
+
+    offered = {step.key: step.paths for step in facts.steps}
+    assert offered["kind"][0] == "structured.kind"
+    assert "structured.more" not in offered["kind"]
+    assert offered["list"] == ("text",)
+    assert not {"inner", "each", "start", "reply"} & offered.keys()

@@ -10,13 +10,17 @@ import { Panel, SelectField, TextareaField } from "@/shared/ui";
 import {
   type AgentDraft,
   EMPTY_AGENT,
+  EMPTY_KNOWLEDGE,
   EMPTY_WORKFLOW,
+  type KnowledgeDraft,
   type VariantDraft,
   type WorkflowDraft,
 } from "./evaluation-draft";
 import { useAgentPrompt } from "./evaluation-queries";
+import { KnowledgeVariantFields } from "./knowledge-variant-fields";
 import { WorkflowVariantFields } from "./workflow-variant-fields";
 
+const EMPTY = { agent: EMPTY_AGENT, workflow: EMPTY_WORKFLOW, knowledge: EMPTY_KNOWLEDGE };
 const MAX_PROMPT_LENGTH = 100_000;
 
 /** What one variant asks: an agent, with its own or another prompt and model, or a workflow. */
@@ -39,12 +43,11 @@ export function VariantFields({
       <SelectField
         label={t("evaluation.new.kind")}
         value={value.kind}
-        onValueChange={(kind) =>
-          onChange({ id: value.id, ...(kind === "workflow" ? EMPTY_WORKFLOW : EMPTY_AGENT) })
-        }
+        onValueChange={(kind) => onChange({ id: value.id, ...EMPTY[kind as VariantDraft["kind"]] })}
         options={[
           { value: "agent", label: t("evaluation.new.agent") },
           { value: "workflow", label: t("evaluation.new.workflow") },
+          { value: "knowledge", label: t("evaluation.new.knowledge") },
         ]}
       />
       {value.kind === "agent" ? (
@@ -52,12 +55,19 @@ export function VariantFields({
           value={value}
           onChange={(change: Partial<AgentDraft>) => onChange({ ...value, ...change })}
         />
-      ) : (
+      ) : null}
+      {value.kind === "workflow" ? (
         <WorkflowVariantFields
           value={value}
           onChange={(change: Partial<WorkflowDraft>) => onChange({ ...value, ...change })}
         />
-      )}
+      ) : null}
+      {value.kind === "knowledge" ? (
+        <KnowledgeVariantFields
+          value={value}
+          onChange={(change: Partial<KnowledgeDraft>) => onChange({ ...value, ...change })}
+        />
+      ) : null}
     </Panel>
   );
 }

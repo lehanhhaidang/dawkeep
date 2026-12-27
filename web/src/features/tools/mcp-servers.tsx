@@ -133,7 +133,7 @@ export function McpServerActions({
         {review ? (
           <Link
             href={`/tools/mcp/${server.id}`}
-            className="inline-flex h-9 items-center rounded-control border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover:border-muted/50 hover:bg-foreground/5"
+            className="inline-flex h-9 items-center rounded-control border border-border bg-surface px-3.5 text-sm font-medium text-foreground transition-colors hover-fill"
           >
             {t("tools.mcp.review")}
           </Link>

@@ -4,7 +4,16 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type SegmentResponse, useApiErrorText } from "@/shared/api";
-import { BackButton, CheckboxField, cx, FormError, Pager, Panel, Skeleton } from "@/shared/ui";
+import {
+  ListProgress,
+  BackButton,
+  CheckboxField,
+  cx,
+  FormError,
+  Pager,
+  Panel,
+  Skeleton,
+} from "@/shared/ui";
 
 import { ChunkHeading } from "../chunk-heading";
 import { DocumentStatusBadge } from "../document-status-badge";
@@ -42,6 +51,7 @@ export function SegmentsPage({ kbId, docId }: { kbId: string; docId: string }) {
         ) : null
       }
     >
+      <ListProgress pending={segments.isPlaceholderData} />
       <FormError>{segments.isError ? errorText(segments.error) : null}</FormError>
       {!segments.data && !segments.isError ? (
         <SegmentsSkeleton label={t("common.loading")} />
@@ -95,7 +105,7 @@ function SegmentItem({
   return (
     <li
       className={cx(
-        "flex flex-col gap-1 rounded-control border border-border p-3 text-sm",
+        "hover-fill flex flex-col gap-1 rounded-control border border-border p-3 text-sm",
         child && "ml-6 bg-background",
         !segment.enabled && "opacity-60",
       )}

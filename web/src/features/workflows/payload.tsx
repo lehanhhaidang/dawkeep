@@ -189,7 +189,7 @@ export function Payload(props: Props) {
             <button
               type="button"
               key={key}
-              className="flex flex-1 items-center justify-center gap-1 rounded-control px-1 py-1.5 text-xs text-muted aria-pressed:bg-surface aria-pressed:text-foreground aria-pressed:shadow-sm"
+              className="flex flex-1 items-center justify-center gap-1 rounded-control px-1 py-1.5 text-xs text-muted hover-fill aria-pressed:bg-surface aria-pressed:text-foreground aria-pressed:shadow-sm"
               aria-pressed={view === key}
               onClick={() => setView(key)}
             >
@@ -222,6 +222,7 @@ export function Payload(props: Props) {
           {rows.length ? (
             <div className="flex items-center gap-2 tabular-nums">
               <button
+                className="rounded hover-fill disabled:opacity-50"
                 type="button"
                 aria-label={t("workflows.editor.previous")}
                 disabled={active <= 0}
@@ -254,6 +255,7 @@ export function Payload(props: Props) {
                 / {rows.length}
               </form>
               <button
+                className="rounded hover-fill disabled:opacity-50"
                 type="button"
                 aria-label={t("workflows.editor.next")}
                 disabled={active >= rows.length - 1}
@@ -343,11 +345,17 @@ export function Payload(props: Props) {
               </table>
               {rows.length > SIZE ? (
                 <div className="flex justify-between p-2 text-xs">
-                  <button type="button" disabled={start === 0} onClick={() => choose(start - SIZE)}>
+                  <button
+                    className="rounded hover-fill disabled:opacity-50"
+                    type="button"
+                    disabled={start === 0}
+                    onClick={() => choose(start - SIZE)}
+                  >
                     {t("workflows.editor.previous")}
                   </button>
                   {start + 1}–{start + page.length}
                   <button
+                    className="rounded hover-fill disabled:opacity-50"
                     type="button"
                     disabled={start + SIZE >= rows.length}
                     onClick={() => choose(start + SIZE)}
@@ -362,7 +370,7 @@ export function Payload(props: Props) {
       )}
       {path && Object.keys(value).some((key) => key !== path[0]) ? (
         <details>
-          <summary className="cursor-pointer text-xs text-muted">
+          <summary className="hover-fill rounded cursor-pointer text-xs text-muted">
             {t("workflows.editor.fields")}
           </summary>
           {tree(Object.fromEntries(Object.entries(value).filter(([key]) => key !== path[0])), [])}
@@ -384,7 +392,7 @@ function Branch({
   const [open, setOpen] = useState(initial);
   return (
     <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary className="cursor-pointer">{header}</summary>
+      <summary className="hover-fill rounded cursor-pointer">{header}</summary>
       {open ? children() : null}
     </details>
   );

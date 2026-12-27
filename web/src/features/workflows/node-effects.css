@@ -69,8 +69,23 @@
 .wf-card {
   border-radius: var(--radius-panel);
   border: 1.5px solid var(--wf-card-border);
-  background: color-mix(in oklch, var(--wf-node-accent) 9%, var(--wf-card-base));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  --wf-card-fill: color-mix(in oklch, var(--wf-node-accent) 9%, var(--wf-card-base));
+  background: var(--wf-card-fill);
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.09);
+  transition:
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out;
+}
+@media (hover: hover) {
+  .wf-node:not([data-container="true"], [data-disabled="true"], [data-selected="true"]):hover
+    .wf-card {
+    background-color: color-mix(
+      in srgb,
+      var(--color-foreground) var(--hover-strength),
+      var(--wf-card-fill)
+    );
+  }
 }
 .wf-node[data-kind="start"] .wf-card,
 .wf-node[data-kind="start"] .wf-fx {

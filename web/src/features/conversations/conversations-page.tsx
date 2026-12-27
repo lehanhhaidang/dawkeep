@@ -17,6 +17,7 @@ import {
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import {
+  ListProgress,
   Badge,
   Button,
   CheckboxField,
@@ -26,6 +27,7 @@ import {
   FormError,
   ListCard,
   PageHeader,
+  Panel,
   SelectField,
   TableSkeleton,
 } from "@/shared/ui";
@@ -56,6 +58,7 @@ function useConversations(appId: string, filters: Filters) {
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => (page.length === PAGE ? page.at(-1)?.id : undefined),
+    placeholderData: (previous, query) => (query?.queryKey[1] === appId ? previous : undefined),
     staleTime: 0,
   });
 }
@@ -93,7 +96,11 @@ export function ConversationsPage({ appId }: { appId: string }) {
         description={t("conversations.description")}
         actions={
           <Button variant="secondary" disabled={list.isFetching} onClick={refresh}>
-            <RefreshCw size={14} aria-hidden="true" />
+            <RefreshCw
+              className={list.isRefetching ? "motion-safe:animate-spin" : undefined}
+              size={14}
+              aria-hidden="true"
+            />
             {t("conversations.refresh")}
           </Button>
         }
@@ -103,11 +110,17 @@ export function ConversationsPage({ appId }: { appId: string }) {
         hidden={Boolean(chosen)}
         onChange={(change) => setFilters((current) => ({ ...current, ...change }))}
       />
-      <div className={cx("grid items-start gap-6", chosen && "lg:grid-cols-[19rem_minmax(0,1fr)]")}>
+      <div
+        className={cx(
+          "grid min-w-0 grid-cols-1 items-start gap-4",
+          chosen && "xl:grid-cols-[minmax(16rem,34%)_minmax(0,1fr)]",
+        )}
+      >
         <section
           aria-label={t("conversations.list")}
-          className={cx("min-w-0 flex-col gap-4", chosen ? "hidden lg:flex" : "flex")}
+          className={cx("min-w-0 flex-col gap-4", chosen ? "hidden xl:flex" : "flex")}
         >
+          <ListProgress pending={list.isPlaceholderData} />
           <FormError>{list.isError ? errorText(list.error) : null}</FormError>
           {!rows && !list.isError ? (
             <ListCard className="px-4">
@@ -115,7 +128,7 @@ export function ConversationsPage({ appId }: { appId: string }) {
             </ListCard>
           ) : null}
           {rows?.length === 0 ? (
-            <p className="text-sm text-muted">
+            <p className="rounded-panel border border-dashed border-border bg-surface px-4 py-8 text-center text-sm text-muted">
               {t(filtered ? "conversations.noMatch" : "conversations.empty")}
             </p>
           ) : null}
@@ -128,7 +141,7 @@ export function ConversationsPage({ appId }: { appId: string }) {
               </ul>
             </ListCard>
           ) : null}
-          {list.hasNextPage ? (
+          {list.hasNextPage && !list.isPlaceholderData ? (
             <Button
               variant="secondary"
               className="self-center"
@@ -159,9 +172,9 @@ function FilterBar({
   const deployments = useQuery(listAppDeploymentsOptions({ path: { app_id: appId } }));
   const search = (value: string) => onChange({ search: value.trim() || undefined });
   return (
-    <div className={cx("flex-col gap-4", hidden ? "hidden lg:flex" : "flex")}>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label={t("conversations.search")}>
+    <Panel className={cx("@container", hidden && "hidden xl:block")}>
+      <div className="grid grid-cols-1 gap-3 @min-[18rem]:grid-cols-2 @min-[44rem]:grid-cols-[minmax(0,1fr)_minmax(9rem,21%)_9.5rem_9.5rem]">
+        <Field className="@max-[31rem]:col-span-full" label={t("conversations.search")}>
           <FieldControl
             type="search"
             maxLength={MAX_SEARCH}
@@ -173,6 +186,7 @@ function FilterBar({
           />
         </Field>
         <SelectField
+          className="min-w-0 @max-[31rem]:col-span-full"
           label={t("conversations.deployment")}
           defaultValue={ALL}
           onValueChange={(value) => onChange({ deployment_id: value === ALL ? undefined : value })}
@@ -184,12 +198,14 @@ function FilterBar({
         <Field label={t("conversations.from")}>
           <FieldControl
             type="date"
+            className="@max-[31rem]:px-2!"
             onChange={(event) => onChange({ since: dayStart(event.target.value) })}
           />
         </Field>
         <Field label={t("conversations.to")}>
           <FieldControl
             type="date"
+            className="@max-[31rem]:px-2!"
             onChange={(event) => onChange({ until: dayEnd(event.target.value) })}
           />
         </Field>
@@ -198,7 +214,7 @@ function FilterBar({
         label={t("conversations.onlyFailed")}
         onCheckedChange={(on) => onChange({ failed: on || undefined })}
       />
-    </div>
+    </Panel>
   );
 }
 
@@ -221,11 +237,11 @@ function Row({
         aria-current={active || undefined}
         className={cx(
           "flex flex-col gap-1 px-4 py-3 text-sm",
-          active ? "bg-primary/8" : "hover:bg-foreground/4",
+          active ? "bg-primary/10" : "hover-fill",
         )}
       >
-        <span className="flex items-center justify-between gap-3">
-          <span className="min-w-0 truncate font-medium">
+        <span className="flex items-start justify-between gap-3">
+          <span className="min-w-0 line-clamp-2 wrap-anywhere font-medium">
             {row.title || t("conversations.untitled")}
           </span>
           {row.failed_count ? (

@@ -32,12 +32,12 @@ export function PromptPage({ appId }: { appId: string }) {
             : t("prompt.version", { version: state.published_version })
         }
       />
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-6 min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]">
         <div className="flex min-w-0 flex-col gap-6">
           <PromptEditor key={edition} state={state} />
           <PromptHistory state={state} onRestored={() => setEdition((current) => current + 1)} />
         </div>
-        <div className="xl:sticky xl:top-16 xl:border-l xl:border-border xl:pl-6">
+        <div className="min-w-0 xl:sticky xl:top-20">
           <PromptPlayground appId={appId} />
         </div>
       </div>
@@ -52,7 +52,7 @@ function PromptSkeleton({ label }: { label: string }) {
         <Skeleton className="h-6 w-40" />
         <Skeleton className="h-4 w-80 max-w-full" />
       </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="grid items-start gap-6 min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(18rem,40%)]">
         <div className="flex flex-col gap-4 rounded-panel border border-border bg-surface p-5">
           <div className="flex items-center justify-between">
             <Skeleton className="h-5 w-32" />

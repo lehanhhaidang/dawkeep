@@ -31,7 +31,7 @@ const TONES: Record<McpToolStatus, BadgeTone> = {
 function cardBorderClass(checked: boolean, status: McpToolStatus): string {
   if (checked) return "border-primary/55 bg-primary/[0.03]";
   if (status === "changed") return "border-danger/50 bg-surface";
-  return "border-border bg-surface hover:border-foreground/20";
+  return "border-border bg-surface hover-fill";
 }
 
 /** One MCP tool in the review grid: checkbox + summary on the card, full description/diff in a dialog. */
@@ -63,7 +63,7 @@ export function McpToolCard({
   return (
     <div
       className={cx(
-        "flex min-h-36 flex-col gap-2.5 rounded-panel border p-4 transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
+        "flex min-h-36 min-w-0 flex-col gap-3 rounded-panel border p-4 shadow-xs transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
         cardBorderClass(checked, tool.status),
       )}
     >

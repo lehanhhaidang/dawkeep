@@ -120,7 +120,7 @@ function UsageContent({ rows }: { rows: DailyUsageResponse[] }) {
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((row) => (
-                <tr key={row.day} className="transition-colors hover:bg-foreground/3">
+                <tr key={row.day} className="transition-colors">
                   <td className="px-4 py-2.5 whitespace-nowrap">{format.day(row.day)}</td>
                   {cells(row)}
                 </tr>

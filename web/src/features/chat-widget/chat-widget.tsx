@@ -38,7 +38,10 @@ export function ChatWidget({ appCode }: { appCode: string }) {
   if (!session.data) return <Connecting />;
 
   const accentStyle = appearance?.accent_color
-    ? ({ "--color-primary": appearance.accent_color } as CSSProperties)
+    ? ({
+        "--color-primary": appearance.accent_color,
+        "--accent-text": appearance.accent_color,
+      } as CSSProperties)
     : undefined;
 
   return (

@@ -128,7 +128,7 @@ function PendingFileList({
   return (
     <ul className="flex flex-col divide-y divide-border text-sm">
       {files.map((file) => (
-        <li key={file.id} className="flex items-center justify-between gap-4 py-2">
+        <li key={file.id} className="hover-fill flex items-center justify-between gap-4 py-2">
           <span className="truncate">{file.name}</span>
           <span className="flex items-center gap-3 text-muted">
             {format.bytes(file.size_bytes)}

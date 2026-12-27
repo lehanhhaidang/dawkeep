@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
@@ -22,7 +23,13 @@ export function CreateAppDialog() {
 
   return (
     <FormDialog
-      label={t("apps.create")}
+      label={
+        <>
+          <Plus size={15} aria-hidden />
+          {t("apps.create")}
+        </>
+      }
+      submitLabel={t("apps.create")}
       title={t("apps.createTitle")}
       description={t("apps.createDescription")}
       cancelLabel={t("common.cancel")}

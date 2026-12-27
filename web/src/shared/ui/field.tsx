@@ -18,11 +18,13 @@ export type FieldProps = Omit<ComponentProps<typeof BaseField.Root>, "className"
  */
 export function Field({ label, description, className, children, ...props }: FieldProps) {
   return (
-    <BaseField.Root className={cx("flex flex-col gap-1.5", className)} {...props}>
+    <BaseField.Root className={cx("flex min-w-0 flex-col gap-1.5", className)} {...props}>
       <BaseField.Label className="text-sm font-medium">{label}</BaseField.Label>
       {children ?? <FieldControl />}
       {description ? (
-        <BaseField.Description className="text-xs text-muted">{description}</BaseField.Description>
+        <BaseField.Description className="text-xs leading-relaxed text-muted">
+          {description}
+        </BaseField.Description>
       ) : null}
       <BaseField.Error className="text-xs text-danger" />
     </BaseField.Root>

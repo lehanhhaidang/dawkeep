@@ -21,7 +21,7 @@ function load({ docked = false } = {}) {
   panelState.forgetSetupAgentChoice();
   render(
     <>
-      {docked ? <SetupAgentButton /> : null}
+      <SetupAgentButton />
       <SetupAgentLauncher docked={docked} />
     </>,
   );

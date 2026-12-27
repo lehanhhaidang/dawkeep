@@ -29,7 +29,10 @@ export function KnowledgeBaseLayout({ kbId, children }: { kbId: string; children
         }
       />
       <KnowledgeBaseTabs kbId={kbId} />
-      <div key={pathname} className="flex flex-col gap-6 animate-tab-in motion-reduce:animate-none">
+      <div
+        key={pathname}
+        className="flex min-w-0 flex-col gap-6 animate-tab-in motion-reduce:animate-none"
+      >
         {children}
       </div>
     </>

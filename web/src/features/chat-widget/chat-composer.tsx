@@ -55,8 +55,8 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
       <form
         onSubmit={send}
         className={cx(
-          "flex items-end gap-2 rounded-xl border border-border bg-surface px-3 py-2",
-          "shadow-[inset_0_1px_2px_rgb(0_0_0/0.08)] transition-[border-color,box-shadow] duration-150",
+          "flex min-w-0 items-end gap-2 rounded-2xl border border-border bg-surface p-2 pl-3.5",
+          "shadow-sm transition-[border-color,box-shadow] duration-150",
           "focus-within:border-primary focus-within:shadow-[0_0_0_3px_color-mix(in_oklch,var(--color-primary)_16%,transparent)]",
         )}
       >
@@ -71,7 +71,7 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
           rows={1}
           maxLength={MAX_QUESTION_LENGTH}
           placeholder={t("widget.placeholder")}
-          className="max-h-28 min-h-8 flex-1 resize-none bg-transparent py-1 text-sm leading-5 placeholder:text-muted focus:outline-none"
+          className="max-h-28 min-h-9 min-w-0 flex-1 resize-none bg-transparent py-1 text-sm leading-5 placeholder:text-muted focus:outline-none"
         />
         {busy ? (
           <button
@@ -81,8 +81,8 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
             disabled={!canStop}
             onClick={onStop}
             className={cx(
-              "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-background text-foreground",
-              "transition-[transform,background-color] duration-150 hover:bg-foreground/6 active:scale-95",
+              "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-foreground",
+              "transition-[scale,background-color] duration-150 hover-fill motion-safe:enabled:active:scale-95",
               "disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none",
             )}
           >
@@ -95,9 +95,9 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
             title={t("widget.send")}
             disabled={!query}
             className={cx(
-              "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary text-primary-foreground",
+              "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground",
               "shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.2)]",
-              "transition-[transform,filter,opacity] duration-150 hover:brightness-110 active:scale-95",
+              "transition-[scale,filter,opacity] duration-150 hover-solid motion-safe:enabled:active:scale-95",
               "disabled:cursor-not-allowed disabled:opacity-40 motion-reduce:transition-none",
             )}
           >

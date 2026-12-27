@@ -54,7 +54,7 @@ export function ConversationDetail({
     <section
       ref={section}
       aria-label={t("conversations.detail")}
-      className="flex min-w-0 scroll-mt-16 flex-col gap-5 rounded-panel border border-border bg-surface p-4 lg:sticky lg:top-16 lg:max-h-[calc(100vh-5rem)] lg:overflow-y-auto"
+      className="flex min-w-0 scroll-mt-16 flex-col gap-5 rounded-panel border border-border bg-surface p-4 xl:sticky xl:top-16 xl:max-h-[calc(100dvh-5rem)] xl:overflow-y-auto"
     >
       <header className="flex items-start gap-2 border-b border-border pb-3">
         <BackButton href={ROUTES.agentConversations(appId)} label={t("conversations.back")} />
@@ -141,7 +141,7 @@ function ToolCall({ call }: { call: LoggedToolCallResponse }) {
   const { t } = useTranslation();
   return (
     <details className="max-w-[85%] min-w-0 rounded-control border border-border text-xs">
-      <summary className="cursor-pointer px-3 py-2">
+      <summary className="cursor-pointer rounded-control px-3 py-2 hover-fill">
         <span className="inline-flex flex-wrap items-center gap-2 align-middle">
           <span className="font-medium">{call.label || call.tool}</span>
           <Badge tone={call.status === "succeeded" ? "success" : "danger"}>
@@ -181,7 +181,7 @@ function Outcome({ message }: { message: LoggedMessageResponse }) {
   const { t } = useTranslation();
   const format = useFormat();
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted tabular-nums">
+    <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs wrap-anywhere text-muted tabular-nums">
       {message.status === "failed" ? (
         <Badge tone="danger">
           {t("conversations.answerFailed")}

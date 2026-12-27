@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 
+import { PendingDestination } from "./pending-destination";
 import { cx } from "./class-names";
 
 export type RouteTabItem = {
@@ -129,9 +130,9 @@ export function RouteTabs({
         className={cx(
           "pointer-events-none absolute top-0 left-0 opacity-0 motion-reduce:transition-none",
           underline
-            ? "h-0.5 bg-primary transition-[transform,width] duration-200 ease-out"
+            ? "h-0.5 bg-primary transition-[transform,width] duration-150 ease-out"
             : cx(
-                "rounded-control transition-[transform,width,height] duration-200 ease-out",
+                "rounded-control transition-[transform,width,height] duration-150 ease-out",
                 pillClassName,
               ),
         )}
@@ -155,14 +156,14 @@ export function RouteTabs({
               "relative z-10 text-sm font-medium transition-colors duration-150 motion-reduce:transition-none",
               underline
                 ? cx(
-                    "-mb-px border-b-2 border-transparent px-3 py-2",
+                    "rounded-t-control -mb-px border-b-2 border-transparent px-3 py-2",
                     active
-                      ? "text-foreground group-not-data-[measured]/tabs:border-primary"
-                      : "text-muted hover:text-foreground",
+                      ? "text-primary dark:text-focus group-not-data-[measured]/tabs:border-primary"
+                      : "text-muted hover-fill hover:text-foreground",
                   )
                 : cx(
                     "flex items-center justify-between gap-2 rounded-control px-3 py-1.5",
-                    active ? "text-foreground" : "text-muted hover:text-foreground",
+                    active ? "text-foreground" : "text-muted hover-fill hover:text-foreground",
                   ),
             )}
           >
@@ -177,6 +178,7 @@ export function RouteTabs({
             ) : null}
             <span>{item.label}</span>
             {item.trailing}
+            <PendingDestination />
           </Link>
         );
       })}

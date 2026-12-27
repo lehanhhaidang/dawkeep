@@ -64,7 +64,7 @@ function VersionList({ workflowId, onRestored }: { workflowId: string; onRestore
     <>
       <ul className="flex max-h-[50vh] flex-col divide-y divide-border overflow-y-auto">
         {versions.data.map((version) => (
-          <li key={version.version} className="flex items-center gap-2 py-2 text-sm">
+          <li key={version.version} className="hover-fill flex items-center gap-2 py-2 text-sm">
             <span className="min-w-0 flex-1">
               {t("workflows.version", { version: version.version })}
               <span className="ml-2 text-xs text-muted">

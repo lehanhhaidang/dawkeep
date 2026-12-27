@@ -46,7 +46,7 @@ export function SigningKeys({ deployment }: { deployment: DeploymentResponse }) 
       ) : (
         <ul className="flex flex-col divide-y divide-border text-sm">
           {deployment.signing_keys.map((key) => (
-            <li key={key.id} className="flex items-center justify-between gap-3 py-2">
+            <li key={key.id} className="hover-fill flex items-center justify-between gap-3 py-2">
               <span className="flex min-w-0 flex-col">
                 <span className="font-medium">{key.label}</span>
                 <span className="font-mono text-xs text-muted">

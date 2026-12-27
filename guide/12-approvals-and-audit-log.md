@@ -17,6 +17,8 @@ Then choose:
 
 ## Approving as an admin
 
+Select a request to review its details before deciding. On a narrow screen, scroll the requests horizontally above the details. If someone else handles the selected request, the open rejection form closes.
+
 A number on the **Approvals** menu item shows how many requests wait. Each request shows:
 
 - the agent and the person who asked;

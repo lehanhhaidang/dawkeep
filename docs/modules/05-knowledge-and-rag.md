@@ -54,6 +54,8 @@ An admin uploads documents to a **knowledge base**. When someone asks a question
 | Hidden instructions | Passages are wrapped in `<source>` tags and described as data | A document may contain false commands |
 | Knowledge graph | LightRAG as a library, stored in PostgreSQL | No extra service to run |
 
+The knowledge index filters the workspace list by name, description and search mode in the browser. This does not run retrieval or change access. External bases omit local document counts.
+
 ## Where the code is
 
 | Part | Folder in `api/` |

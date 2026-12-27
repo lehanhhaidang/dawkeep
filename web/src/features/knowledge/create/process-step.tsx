@@ -40,7 +40,10 @@ export function ProcessStep({ kbId }: { kbId: string }) {
       ) : null}
       <ul className="flex flex-col divide-y divide-border text-sm">
         {documents.data?.map((doc) => (
-          <li key={doc.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+          <li
+            key={doc.id}
+            className="hover-fill flex flex-wrap items-center justify-between gap-2 py-2"
+          >
             <span className="truncate">{doc.name}</span>
             <span className="flex items-center gap-3">
               {doc.error ? <span className="text-danger">{doc.error}</span> : null}

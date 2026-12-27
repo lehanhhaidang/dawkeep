@@ -87,11 +87,11 @@ function ConnectionRow({
   const error = recheck.error ?? remove.error;
 
   return (
-    <li className="flex flex-col gap-2 py-3">
+    <li className="hover-fill flex min-w-0 flex-col gap-2 py-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{connection.name}</span>
+            <span className="font-semibold wrap-anywhere">{connection.name}</span>
             <Badge tone={working ? "success" : "warning"}>
               {t(`connections.status.${connection.status}`)}
             </Badge>
@@ -103,10 +103,10 @@ function ConnectionRow({
             {usedBy ? t("connections.usedBy", { names: usedBy }) : t("connections.unused")}
           </span>
           {!working && connection.last_error ? (
-            <span className="text-xs text-warning">{connection.last_error}</span>
+            <span className="text-xs wrap-anywhere text-warning">{connection.last_error}</span>
           ) : null}
         </span>
-        <span className="flex flex-wrap gap-2">
+        <span className="flex min-w-0 flex-wrap gap-2">
           <Button
             variant="secondary"
             disabled={recheck.isPending}

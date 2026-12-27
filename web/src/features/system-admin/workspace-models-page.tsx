@@ -137,7 +137,7 @@ function ModelRow({
   const inUse = remove.isError && apiErrorCode(remove.error) === "managed_model_in_use";
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+    <li className="hover-fill flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate font-medium">{model.alias}</span>

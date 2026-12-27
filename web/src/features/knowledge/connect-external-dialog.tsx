@@ -26,6 +26,7 @@ export function ConnectExternalDialog() {
 
   return (
     <FormDialog
+      variant="secondary"
       label={t("knowledge.external.connect")}
       title={t("knowledge.external.connectTitle")}
       description={t("knowledge.external.connectHint")}

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
+import { AgentAvatar } from "@/shared/ui";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -29,7 +30,7 @@ export function MyChatsPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 p-6">
+    <main className="mx-auto flex min-h-screen w-full max-w-3xl flex-col gap-6 px-4 py-8 motion-safe:animate-tab-in sm:p-10">
       <PageHeader
         title={t("myChats.title")}
         description={t("myChats.description")}
@@ -50,16 +51,17 @@ export function MyChatsPage() {
             <Link
               key={page.code}
               href={`/s/${page.code}`}
-              className="group flex items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4"
+              className="group flex items-center gap-4 px-5 py-4 transition-colors hover-fill"
             >
-              <div className="min-w-0">
+              <AgentAvatar id={page.code} />
+              <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium text-foreground">{page.app_name}</div>
                 <p className="truncate text-xs text-muted">{page.deployment_name}</p>
               </div>
               <ArrowRight
                 size={15}
                 aria-hidden="true"
-                className="shrink-0 text-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+                className="shrink-0 text-muted transition-transform duration-150 group-hover:text-foreground motion-reduce:transition-none"
               />
             </Link>
           ))}

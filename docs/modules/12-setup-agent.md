@@ -4,6 +4,7 @@
 
 A built-in assistant in the Admin UI. An owner or admin says what they want, for example "make a support chatbot for my shop", and it creates the agent, prompt, knowledge base, and widget step by step. It also answers questions from the user guide.
 
+- The sidebar and mobile header open the same panel. Workflow pages use their own toolbar button and dock the panel beside the editor on wider screens.
 - With no model available, it shows a fixed welcome form to enter a provider key.
 - It asks before it changes something, and always before something reaches real users.
 - Everything it does is in the audit log under the admin's name.

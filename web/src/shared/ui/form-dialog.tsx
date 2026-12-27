@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import { Button, type ButtonProps, type ButtonVariant } from "./button";
@@ -59,6 +60,8 @@ export function FormDialog({
   return (
     <>
       <Button
+        aria-haspopup="dialog"
+        aria-expanded={open}
         variant={variant}
         size={size}
         onClick={() => {
@@ -77,11 +80,12 @@ export function FormDialog({
           <form onSubmit={submit} className="flex flex-col gap-4">
             {children}
             <FormError>{error}</FormError>
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
               <Button variant="secondary" onClick={() => setOpen(false)}>
                 {cancelLabel}
               </Button>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" aria-busy={pending} disabled={pending}>
+                {pending && <Loader2 aria-hidden size={15} className="motion-safe:animate-spin" />}
                 {submitLabel ?? label}
               </Button>
             </div>

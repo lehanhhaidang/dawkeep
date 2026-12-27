@@ -197,7 +197,7 @@ function FilterPill({
         "cursor-pointer rounded-control border px-2.5 py-1 text-xs font-medium transition-colors",
         active
           ? "border-primary/40 bg-primary/10 text-primary"
-          : "border-border bg-surface text-muted hover:text-foreground",
+          : "border-border bg-surface text-muted hover-fill hover:text-foreground",
       )}
     >
       {label}

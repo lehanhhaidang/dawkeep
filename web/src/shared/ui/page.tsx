@@ -17,10 +17,14 @@ export function PageHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight wrap-anywhere md:text-[28px]">
+          {title}
+        </h1>
         {description ? <p className="text-sm text-muted">{description}</p> : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? (
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
+      ) : null}
     </header>
   );
 }
@@ -88,7 +92,7 @@ export function Panel({
       <section
         aria-busy={isSaving || undefined}
         className={cx(
-          "relative grid items-start gap-4 rounded-panel border border-border bg-surface p-5",
+          "relative grid items-start gap-4 rounded-panel border border-border bg-surface p-4 shadow-xs sm:p-5",
           "lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8",
           className,
         )}
@@ -102,7 +106,9 @@ export function Panel({
               ) : null}
             </div>
           ) : null}
-          {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+          {actions ? (
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
+          ) : null}
         </div>
         <div className={contentClassName}>{children}</div>
         {overlay}
@@ -113,13 +119,18 @@ export function Panel({
   return (
     <section
       aria-busy={isSaving || undefined}
-      className={cx("relative rounded-panel border border-border bg-surface p-5", className)}
+      className={cx(
+        "relative rounded-panel border border-border bg-surface p-4 shadow-xs sm:p-5",
+        className,
+      )}
     >
       <div className={contentClassName}>
         {hasHeader ? (
           <div className="flex flex-wrap items-start justify-between gap-4">
             {heading}
-            {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
+            {actions ? (
+              <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>
+            ) : null}
           </div>
         ) : null}
         {children}
@@ -134,7 +145,7 @@ export function ListCard({ className, children }: { className?: string; children
   return (
     <div
       className={cx(
-        "overflow-hidden rounded-panel border border-border bg-surface divide-y divide-border",
+        "overflow-hidden rounded-panel border border-border bg-surface shadow-xs divide-y divide-border",
         className,
       )}
     >
@@ -160,18 +171,18 @@ function PanelCheck() {
 /** A responsive grid of cards: one column on phones, two on tablets, three on wide screens. */
 export function CardGrid({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <div className={cx("grid gap-3 sm:grid-cols-2 xl:grid-cols-3", className)}>{children}</div>
+    <div className={cx("grid gap-4 sm:grid-cols-2 xl:grid-cols-3", className)}>{children}</div>
   );
 }
 
 /** The look of one card in a `CardGrid`; apply it to a link or a button. */
 export const GRID_CARD_CLASS = cx(
-  "group flex min-h-36 flex-col gap-3 rounded-panel border border-border bg-surface p-4 text-left",
-  "transition-[border-color,box-shadow,transform] duration-150",
-  "hover:border-foreground/20 hover:shadow-md focus-visible:outline-2 focus-visible:outline-primary",
-  "motion-safe:hover:-translate-y-0.5 motion-reduce:transition-none",
+  "group flex min-h-36 min-w-0 flex-col gap-3 rounded-panel border border-border bg-surface p-5 text-left shadow-xs",
+  "transition-[background-color,scale] duration-150",
+  "hover-fill focus-visible:outline-2 focus-visible:outline-primary",
+  "motion-safe:active:scale-[0.994] motion-reduce:transition-none",
 );
 
 /** The look of a card in a `CardGrid` that is not itself clickable (it holds its own buttons). */
 export const GRID_PANEL_CLASS =
-  "flex min-h-36 flex-col gap-3 rounded-panel border border-border bg-surface p-4";
+  "flex min-h-36 flex-col gap-3 rounded-panel border border-border bg-surface p-4 hover-fill";

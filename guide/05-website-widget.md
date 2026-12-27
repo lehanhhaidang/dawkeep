@@ -78,6 +78,7 @@ The **Appearance** section of a widget or standalone page changes how the chat l
 
 - **Theme:** Auto (follows the visitor's system), Light, or Dark.
 - **Accent color** and **Corner radius**.
+- The launcher follows the visitor’s reduced motion setting automatically.
 - **Header title** and **Subtitle**.
 - **Welcome message:** the first text visitors see.
 - **Starter prompts:** up to 4 quick questions, one per line, shown while the chat is empty.

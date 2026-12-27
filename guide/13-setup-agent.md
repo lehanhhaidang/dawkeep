@@ -1,6 +1,6 @@
 # The Setup Agent
 
-The Setup Agent is the assistant in the bottom-right corner of the Admin UI. It sets up chatbots with you by chat and answers questions about Dawkeep from this guide. It is built in: every workspace has one, and only owners and admins see it.
+Open the Setup Agent with the sparkle button beside your account in the sidebar or in the top bar on a phone. In the workflow editor, use the sparkle button in its toolbar. It sets up chatbots with you by chat and answers questions about Dawkeep from this guide. It is built in: every workspace has one, and only owners and admins see it.
 
 ## The first time: entering a provider key
 

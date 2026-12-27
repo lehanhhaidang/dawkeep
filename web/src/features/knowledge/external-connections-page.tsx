@@ -96,7 +96,10 @@ function ConnectionList({
   return (
     <ul className="flex flex-col divide-y divide-border text-sm">
       {apis.map((api) => (
-        <li key={api.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+        <li
+          key={api.id}
+          className="hover-fill flex flex-wrap items-center justify-between gap-3 py-3"
+        >
           <span className="flex flex-col">
             <span className="font-medium">{api.name}</span>
             <span className="font-mono text-xs text-muted">{api.endpoint}</span>

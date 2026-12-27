@@ -14,9 +14,9 @@ export const VARIANT_NAMES = ["A", "B"] as const;
 
 /** Links that look like the shared buttons: the main action, and a quieter one. */
 export const LINK_BUTTON_CLASS =
-  "inline-flex h-9 shrink-0 items-center rounded-control bg-primary px-4 text-sm font-medium text-primary-foreground hover:brightness-110";
+  "inline-flex h-9 shrink-0 items-center rounded-control bg-primary px-4 text-sm font-medium text-primary-foreground hover-solid";
 export const QUIET_LINK_BUTTON_CLASS =
-  "inline-flex h-9 shrink-0 items-center rounded-control border border-border bg-surface px-4 text-sm font-medium hover:bg-background";
+  "inline-flex h-9 shrink-0 items-center rounded-control border border-border bg-surface px-4 text-sm font-medium hover-fill";
 
 /** A score from 0 to 1 with two decimals in the reader's language. */
 export function scoreText(value: number, language: string, signed = false): string {

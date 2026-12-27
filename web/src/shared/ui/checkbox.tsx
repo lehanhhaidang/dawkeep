@@ -19,11 +19,11 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
     <BaseCheckbox.Root
       className={cx(
         "inline-flex size-[17px] shrink-0 cursor-pointer items-center justify-center rounded-[5px] border border-muted/45 bg-surface",
-        "shadow-[inset_0_1px_2px_rgb(0_0_0/0.14)] transition-[transform,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none",
+        "shadow-xs transition-[scale,background-color,border-color,box-shadow] duration-150 motion-reduce:transition-none",
         "not-data-disabled:active:scale-90 motion-reduce:active:scale-100",
         "not-data-disabled:hover:border-primary/80 group-hover/checkbox:not-data-disabled:border-primary/80",
-        "data-checked:border-primary data-checked:bg-gradient-to-b data-checked:from-primary/95 data-checked:to-primary data-checked:text-primary-foreground data-checked:shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.16)]",
-        "data-checked:not-data-disabled:hover:brightness-110 group-hover/checkbox:data-checked:not-data-disabled:brightness-110",
+        "data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.16)]",
+        "data-checked:hover-solid group-hover/checkbox:data-checked:not-data-disabled:brightness-105",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}
@@ -31,7 +31,7 @@ export function Checkbox({ className, ...props }: CheckboxProps) {
     >
       <BaseCheckbox.Indicator
         keepMounted
-        className="flex scale-100 items-center justify-center text-current opacity-100 transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.34,1.56,0.64,1)] data-unchecked:scale-50 data-unchecked:opacity-0 motion-reduce:transition-none"
+        className="flex scale-100 items-center justify-center text-current opacity-100 transition-[scale,opacity] duration-150 ease-[cubic-bezier(0.2,0.8,0.2,1)] data-unchecked:scale-50 data-unchecked:opacity-0 motion-reduce:transition-none"
       >
         <CheckIcon />
       </BaseCheckbox.Indicator>

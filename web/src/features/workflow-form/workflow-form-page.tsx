@@ -59,13 +59,13 @@ export function WorkflowFormPage({ token }: { token: string }) {
   if (sent) {
     return (
       <Shell>
-        <h1 className="text-xl font-semibold break-words">{form.data.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{form.data.title}</h1>
         <p role="status" className="text-sm">
           {t("workflowForm.sent")}
         </p>
         <Button
           variant="secondary"
-          className="self-start"
+          className="w-full sm:w-auto sm:self-start"
           onClick={() => {
             setRound((count) => count + 1);
             setSent(false);
@@ -117,7 +117,7 @@ function FormToFill({
   return (
     <form className="flex flex-col gap-5" onSubmit={submit}>
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-xl font-semibold break-words">{form.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight break-words">{form.title}</h1>
         {form.description ? (
           <p className="text-sm break-words whitespace-pre-line text-muted">{form.description}</p>
         ) : null}
@@ -134,7 +134,7 @@ function FormToFill({
         />
       ))}
       <FormError>{send.isError ? t(problemOf(send.error)) : null}</FormError>
-      <Button type="submit" disabled={send.isPending} className="self-start">
+      <Button type="submit" disabled={send.isPending} className="w-full sm:w-auto sm:self-start">
         {t("workflowForm.send")}
       </Button>
     </form>

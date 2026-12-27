@@ -107,7 +107,7 @@ function CredentialRow({ credential }: { credential: HttpCredentialResponse }) {
   const remove = useDeleteHttpCredential();
   const names = credential.used_by.map((use) => use.name).join(", ");
   return (
-    <li className="flex flex-col gap-2 py-3">
+    <li className="hover-fill flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="font-medium">{credential.name}</span>

@@ -14,7 +14,7 @@ export function CompactSelect({ label, className, children, ...props }: CompactS
     <span className={cx("relative inline-flex min-w-0", className)}>
       <select
         aria-label={label}
-        className="h-7 w-full min-w-0 cursor-pointer appearance-none truncate rounded-control border border-border bg-surface pr-7 pl-2 text-xs text-foreground hover:border-muted/55 disabled:cursor-not-allowed disabled:opacity-50"
+        className="h-7 w-full min-w-0 cursor-pointer appearance-none truncate rounded-control border border-border bg-surface pr-7 pl-2 text-xs text-foreground hover-fill disabled:cursor-not-allowed disabled:opacity-50"
         {...props}
       >
         {children}

@@ -10,7 +10,7 @@ import { type TriableTool, TryToolButton } from "./try-tool";
 /** One tool with what the model reads about it: the full description and every argument. */
 export function ToolRow({ tool, title }: { tool: TriableTool; title?: string }) {
   return (
-    <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0">
+    <li className="hover-fill flex flex-col gap-2 border-t border-border py-3 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-medium">{title ?? tool.name}</span>
         <code className="text-xs text-muted">{tool.name}</code>

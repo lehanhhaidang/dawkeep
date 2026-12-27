@@ -74,7 +74,7 @@ function PlaygroundChat({ appId }: { appId: string }) {
       {failure ? <FormError>{errorText(failure)}</FormError> : null}
       <div
         ref={container}
-        className="h-[32rem] overflow-hidden rounded-control border border-border bg-background"
+        className="h-[min(36rem,72dvh)] overflow-hidden rounded-xl border border-border bg-surface shadow-xs"
       />
     </>
   );

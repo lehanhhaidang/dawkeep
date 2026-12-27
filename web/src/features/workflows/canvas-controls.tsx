@@ -18,7 +18,7 @@ export function CanvasControls({ children }: { children?: ReactNode }) {
       position="bottom-left"
       role="toolbar"
       aria-label={t("workflows.canvas.controls")}
-      className="flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5 shadow-sm"
+      className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-sm"
     >
       <IconButton
         size="sm"

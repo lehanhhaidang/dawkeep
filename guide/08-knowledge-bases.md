@@ -4,6 +4,8 @@ A knowledge base is a set of documents a chatbot answers from. When someone asks
 
 Everyone who can chat with an agent can read every knowledge base attached to it (see "Who may read it" below).
 
+In **Knowledge**, search by name or description and choose **Hybrid**, **Keyword** or **External** to narrow the list. Open a row to see the knowledge base. External services manage their own documents, so the document count shows a dash.
+
 ## Creating a knowledge base
 
 Open **Knowledge** and click **Create knowledge base**. The wizard has three steps.

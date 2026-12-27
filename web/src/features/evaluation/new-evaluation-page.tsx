@@ -132,7 +132,7 @@ function SubjectPanel({
           label: `${set.name} (${t("evaluation.sets.size", { count: set.questions })})`,
         }))}
       />
-      <label className="flex cursor-pointer items-start gap-3 text-sm">
+      <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 text-sm transition-colors hover-fill has-checked:border-primary/45 has-checked:bg-primary/5">
         <Switch
           checked={draft.useTools}
           onCheckedChange={(useTools) => onChange({ useTools })}
@@ -225,7 +225,7 @@ function ScoringPanel({
         onChange={(criteria) => onChange({ criteria })}
       />
       {needsJudge(draft, usable, set) ? (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex min-w-0 flex-col gap-2.5">
           <legend className="mb-1 text-sm font-medium">{t("evaluation.new.judge")}</legend>
           <p className="text-xs text-muted">{t("evaluation.new.judgeHint")}</p>
           <ModelChoiceFields
@@ -238,7 +238,7 @@ function ScoringPanel({
         </fieldset>
       ) : null}
       {usable.some((metric) => metric.needs_embedding) ? (
-        <fieldset className="flex flex-col gap-2">
+        <fieldset className="flex min-w-0 flex-col gap-2.5">
           <legend className="mb-1 text-sm font-medium">{t("evaluation.new.embedding")}</legend>
           <p className="text-xs text-muted">{t("evaluation.new.embeddingHint")}</p>
           <PairedModelFields

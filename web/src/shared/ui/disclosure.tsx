@@ -23,14 +23,14 @@ export type DisclosureProps = {
 
 const STYLES = {
   panel: {
-    root: "rounded-panel border border-border bg-surface",
-    trigger: "rounded-panel px-4 py-3.5",
+    root: "min-w-0 rounded-panel border border-border bg-surface shadow-xs",
+    trigger: "rounded-panel px-4 py-4 transition-colors hover-fill",
     title: "text-sm font-semibold",
     panel: "border-t border-border px-4 py-5",
   },
   inline: {
     root: "border-t border-border pt-3",
-    trigger: "rounded-control py-1",
+    trigger: "rounded-control py-1 hover-fill",
     title: "text-sm font-medium",
     panel: "pt-3",
   },
@@ -85,7 +85,7 @@ export function Disclosure({
       <Collapsible.Panel
         keepMounted
         className={cx(
-          "grid grid-rows-[1fr] opacity-100 transition-[grid-template-rows,opacity] duration-200 ease-out motion-reduce:transition-none",
+          "grid grid-rows-[1fr] opacity-100 transition-[grid-template-rows,opacity] duration-150 ease-out motion-reduce:transition-none",
           "data-[closed]:pointer-events-none data-[closed]:invisible data-[closed]:grid-rows-[0fr] data-[closed]:opacity-0",
         )}
       >

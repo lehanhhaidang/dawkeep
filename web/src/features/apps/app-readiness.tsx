@@ -70,7 +70,7 @@ export function useRefreshReadinessOnChange(appId: string) {
   );
 }
 
-function toFix(readiness: ReadinessResponse): number {
+export function toFix(readiness: ReadinessResponse): number {
   return readiness.checks.filter(
     (check) => check.status === "missing" || check.status === "blocked",
   ).length;
@@ -84,8 +84,8 @@ function worstStatus(checks: readonly ReadinessCheckResponse[]): Status {
   return worst;
 }
 
-/** "Ready" or "N to fix", shown in the app header and the app list. */
-export function ReadinessBadge({ appId, linked = true }: { appId: string; linked?: boolean }) {
+/** "Ready" or "N to fix", linked to the readiness checks in the agent header. */
+export function ReadinessBadge({ appId }: { appId: string }) {
   const { t } = useTranslation();
   const readiness = useAppReadiness(appId);
   if (!readiness.data) return null;
@@ -94,8 +94,8 @@ export function ReadinessBadge({ appId, linked = true }: { appId: string; linked
   const className = cx(
     "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap transition-colors",
     ready
-      ? cx("bg-success/10 text-success", linked && "hover:bg-success/15")
-      : cx("bg-danger/10 text-danger", linked && "hover:bg-danger/15"),
+      ? "bg-success/10 text-success hover:bg-success/15"
+      : "bg-danger/10 text-danger hover:bg-danger/15",
   );
   const content = (
     <>
@@ -106,26 +106,10 @@ export function ReadinessBadge({ appId, linked = true }: { appId: string; linked
       {ready ? t("readiness.ready") : t("readiness.toFix", { count })}
     </>
   );
-  if (!linked) return <span className={className}>{content}</span>;
   return (
     <Link href={ROUTES.agent(appId)} className={className}>
       {content}
     </Link>
-  );
-}
-
-/** Small status dot: green when ready, red when something blocks a chat. */
-export function ReadinessDot({ appId }: { appId: string }) {
-  const readiness = useAppReadiness(appId);
-  const ready = readiness.data ? toFix(readiness.data) === 0 : null;
-  return (
-    <span
-      aria-hidden="true"
-      className={cx(
-        "size-2 shrink-0 rounded-full",
-        ready === null ? "bg-muted/40" : ready ? "bg-success" : "bg-danger",
-      )}
-    />
   );
 }
 
@@ -233,13 +217,13 @@ function CheckRow({ check }: { check: ReadinessCheckResponse }) {
       </span>
       <Link
         href={check.fix}
-        className="group/fix inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-0.5 font-medium text-primary transition-colors hover:bg-primary/10"
+        className="group/fix inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-0.5 font-medium text-primary transition-colors hover-fill"
       >
         {t("readiness.fix")}
         <ArrowRight
           size={12}
           aria-hidden="true"
-          className="transition-transform duration-150 group-hover/fix:translate-x-0.5 motion-reduce:transition-none"
+          className="transition-transform duration-150 motion-reduce:transition-none"
         />
       </Link>
     </li>

@@ -106,7 +106,7 @@ function CustomProviderRow({ provider }: { provider: CustomProviderResponse }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/3">
+      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover-fill">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2.5">
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />

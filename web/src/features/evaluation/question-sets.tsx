@@ -79,7 +79,7 @@ function QuestionSetRow({ set }: { set: QuestionSetResponse }) {
   const toast = useToast();
   const remove = useDeleteQuestionSet();
   return (
-    <div className="relative flex items-center gap-4 px-4 py-2.5 text-sm hover:bg-foreground/4">
+    <div className="relative flex items-center gap-4 px-4 py-2.5 text-sm hover-fill">
       <div className="flex min-w-0 flex-1 flex-col">
         <Link
           href={ROUTES.questionSet(set.id)}

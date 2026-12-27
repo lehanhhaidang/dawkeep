@@ -10,7 +10,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <BaseToast.Portal>
         {/* Above the Setup Agent launcher, which sits in the same corner. */}
-        <BaseToast.Viewport className="fixed right-4 bottom-20 z-50 flex w-80 flex-col gap-2">
+        <BaseToast.Viewport className="fixed right-4 bottom-20 z-50 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2">
           <ToastList />
         </BaseToast.Viewport>
       </BaseToast.Portal>
@@ -24,7 +24,7 @@ function ToastList() {
     <BaseToast.Root
       key={toast.id}
       toast={toast}
-      className="rounded-panel border border-border bg-surface p-4 shadow-md transition-[transform,opacity] duration-150 ease-out data-ending-style:translate-y-2 data-ending-style:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 motion-reduce:transition-none"
+      className="rounded-panel border border-border bg-surface p-4 shadow-md transition-[translate,opacity] duration-150 ease-out data-ending-style:translate-y-2 data-ending-style:opacity-0 data-starting-style:translate-y-2 data-starting-style:opacity-0 motion-reduce:transition-none"
     >
       <BaseToast.Content>
         <BaseToast.Title className="text-sm font-medium" />

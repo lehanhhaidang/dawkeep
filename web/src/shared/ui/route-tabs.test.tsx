@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 vi.mock("next/link", () => ({
+  useLinkStatus: () => ({ pending: false }),
   default: ({ href, onClick, children, ...props }: ComponentProps<"a"> & { href: string }) => (
     <a
       href={href}

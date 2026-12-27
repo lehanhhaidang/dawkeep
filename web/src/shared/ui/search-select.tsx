@@ -59,9 +59,9 @@ export function SearchSelect(props: SearchSelectProps) {
       <Combobox.Trigger
         aria-label={props.label}
         className={cx(
-          "flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-control border border-border bg-background/50 px-3 py-1.5 text-left text-sm",
+          "flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-control border border-border bg-surface px-3 py-1.5 text-left text-sm",
           "transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
-          "not-data-disabled:hover:border-muted/60 data-popup-open:border-primary data-popup-open:bg-surface",
+          "hover-fill data-popup-open:border-primary data-popup-open:bg-surface",
           "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         )}
       >
@@ -72,7 +72,7 @@ export function SearchSelect(props: SearchSelectProps) {
       </Combobox.Trigger>
       <Combobox.Portal>
         <Combobox.Positioner align="start" sideOffset={4} className="z-50">
-          <Combobox.Popup className="flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-64 max-w-(--available-width) flex-col rounded-control border border-border bg-surface shadow-md outline-hidden">
+          <Combobox.Popup className="popup-fade popup-list flex max-h-[min(24rem,var(--available-height))] w-(--anchor-width) min-w-64 max-w-(--available-width) flex-col border border-border bg-surface shadow-md outline-hidden">
             <div className="flex items-center gap-2 border-b border-border px-3">
               <Search size={14} aria-hidden="true" className="shrink-0 text-muted" />
               <Combobox.Input
@@ -95,7 +95,7 @@ export function SearchSelect(props: SearchSelectProps) {
                       <Combobox.Item
                         key={option.value}
                         value={option}
-                        className="flex cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-sm outline-hidden select-none data-highlighted:bg-foreground/8 data-selected:font-medium"
+                        className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-sm outline-hidden select-none popup-option data-selected:font-medium"
                       >
                         <span className="min-w-0 flex-1">
                           <span className="block truncate">{option.label}</span>

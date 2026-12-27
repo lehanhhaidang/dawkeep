@@ -12,7 +12,7 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 - Streaming answers with stop and reconnect.
 - Conversation memory with a token budget and automatic summaries.
 - A readiness checklist that names what still blocks a working chat, with a link to fix it.
-- A read-only view of real conversations for admins, and token usage per day.
+- A read-only view of real conversations for admins, and token usage per day. Conversations shares the Usage page width. Wide screens show the thread beside the list, while smaller screens show one at a time.
 - Deleting an agent is refused while something uses it, and the places are listed.
 
 **Not supported yet:** showing files or images to the model, memory across conversations, and permissions per end user.
@@ -33,6 +33,8 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 | Prompt too long | One retry with a quarter of the budget | Recovers when the estimate was wrong |
 | Runaway tool use | At most 10 tool calls per run, then the model must answer | Prevents endless searching |
 | Untrusted text | Documents and tool results are wrapped in marked blocks | They are data, not instructions |
+
+The agent index searches names and model identifiers and offers grid and list views. Both the badge and filter use the same count of missing or blocked checks. While readiness is loading or unavailable, the agent remains under All.
 
 ## Where the code is
 

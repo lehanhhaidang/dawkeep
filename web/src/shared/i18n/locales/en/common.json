@@ -1,5 +1,23 @@
 {
   "appName": "Dawkeep",
+  "catalog": {
+    "all": "All",
+    "searchAgents": "Search agents",
+    "searchBases": "Search knowledge",
+    "setup": "Needs setup",
+    "grid": "Grid",
+    "list": "List",
+    "none": "No results found",
+    "reset": "Clear filters",
+    "mode": "Search mode",
+    "docs": "Documents",
+    "base": "Knowledge base",
+    "unknown": "Status unavailable",
+    "checking": "Checking",
+    "hybrid": "Hybrid",
+    "full_text": "Keyword",
+    "external": "External"
+  },
   "common": {
     "actions": "Actions",
     "cancel": "Cancel",
@@ -1882,6 +1900,7 @@
     "description": "Steps that run in the background: by hand, on a schedule, from a webhook, or from a form. Agents, models, tools, and people each do a part.",
     "empty": "No workflows yet. Create one to draw your first process.",
     "create": "Create workflow",
+    "rename": "Rename workflow",
     "descriptionField": "Description",
     "version": "Version {{version}}",
     "unpublished": "Not published",

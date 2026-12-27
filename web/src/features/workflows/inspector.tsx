@@ -192,7 +192,7 @@ export function Inspector(props: Props) {
             <button
               type="button"
               aria-pressed={key === tab}
-              className="-mb-px cursor-pointer border-b-2 border-transparent py-2 font-medium whitespace-nowrap text-muted hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
+              className="-mb-px cursor-pointer border-b-2 border-transparent py-2 font-medium whitespace-nowrap text-muted hover-fill rounded-t-control hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
               key={key}
               onClick={() => setTab(key)}
             >

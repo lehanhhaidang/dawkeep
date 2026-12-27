@@ -41,7 +41,7 @@ export function MembersPage() {
         <ListCard>
           <div className="overflow-x-scroll">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-border bg-background/40 text-xs text-muted">
+              <thead className="border-b border-border bg-foreground/3 text-xs text-muted">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">{t("fields.name")}</th>
                   <th className="px-4 py-2.5 font-medium">{t("fields.email")}</th>
@@ -78,11 +78,11 @@ function MemberRow({ member, canManage }: { member: MemberResponse; canManage: b
   const remove = useRemoveMember();
 
   return (
-    <tr className="transition-colors hover:bg-foreground/3">
-      <td className="px-4 py-3 font-medium">{member.name}</td>
-      <td className="px-4 py-3 text-muted">{member.email}</td>
+    <tr className="transition-colors">
+      <td className="px-4 py-4 font-semibold">{member.name}</td>
+      <td className="px-4 py-4 text-[13px] text-muted">{member.email}</td>
       <td className="px-4 py-3 whitespace-nowrap">
-        <span className="rounded bg-foreground/6 px-2 py-0.5 text-xs text-muted">
+        <span className="rounded-md bg-primary/8 px-2 py-0.5 text-xs text-muted">
           {t(
             `members.${member.role === OWNER ? "owner" : member.role === ADMIN ? "admin" : "member"}`,
           )}

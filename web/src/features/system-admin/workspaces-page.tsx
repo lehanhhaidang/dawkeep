@@ -9,6 +9,7 @@ import { type SystemWorkspaceResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import {
+  ListProgress,
   ConfirmButton,
   FormError,
   Input,
@@ -44,6 +45,7 @@ export function WorkspacesPage() {
           setOffset(0);
         }}
       />
+      <ListProgress pending={workspaces.isPlaceholderData} />
       <FormError>{workspaces.isError ? errorText(workspaces.error) : null}</FormError>
       {!workspaces.data && !workspaces.isError ? (
         <ListCard className="px-4">
@@ -85,7 +87,7 @@ function WorkspaceRow({ workspace }: { workspace: SystemWorkspaceResponse }) {
     lock.mutate({ path: { workspace_id: workspace.id }, body: { locked } });
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+    <li className="hover-fill flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link

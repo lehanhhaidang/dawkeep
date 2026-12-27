@@ -96,7 +96,7 @@ function ContainerCard({ id, data, selected, width, height }: NodeProps<FlowNode
             >
               <span
                 style={{ width: CARD_SIZE, height: CARD_SIZE }}
-                className="flex items-center justify-center rounded-panel border-2 border-dashed border-border bg-surface hover:border-primary hover:text-primary"
+                className="flex items-center justify-center rounded-panel border-2 border-dashed border-border bg-surface hover-fill hover:text-foreground"
               >
                 <Plus size={28} strokeWidth={1.5} aria-hidden="true" />
               </span>

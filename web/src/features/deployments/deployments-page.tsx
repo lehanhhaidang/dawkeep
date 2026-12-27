@@ -110,15 +110,15 @@ function DeploymentRow({ appId, deployment }: { appId: string; deployment: Deplo
       : t(`deployments.kinds.${deployment.kind}`);
 
   return (
-    <div className="group flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/4">
+    <div className="group flex min-w-0 flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover-fill">
       <Link href={href} className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2.5">
           <span
             aria-hidden="true"
             className={cx("size-2 shrink-0 rounded-full", dotTone(hasIssue, deployment.enabled))}
           />
-          <span className="truncate text-sm font-medium text-foreground">{deployment.name}</span>
-          <span className="rounded bg-foreground/6 px-1.5 py-0.5 text-[11px] text-muted">
+          <span className="truncate text-sm font-semibold text-foreground">{deployment.name}</span>
+          <span className="rounded-md bg-foreground/5 px-1.5 py-0.5 text-[11px] text-muted">
             {kindBadge}
           </span>
           {hasIssue && failing ? (
@@ -157,7 +157,7 @@ function DeploymentRowActions({
           href={ROUTES.standaloneChat(deployment.code)}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
+          className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover-fill hover:text-foreground"
         >
           {t("deployments.open")}
           <ExternalLink size={12} aria-hidden="true" />
@@ -172,13 +172,13 @@ function DeploymentRowActions({
       )}
       <Link
         href={href}
-        className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-foreground/5 hover:text-foreground"
+        className="inline-flex h-8 items-center gap-1 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover-fill hover:text-foreground"
       >
         {t("deployments.manage")}
         <ArrowRight
           size={13}
           aria-hidden="true"
-          className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+          className="transition-transform duration-150 motion-reduce:transition-none"
         />
       </Link>
     </div>

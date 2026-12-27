@@ -98,7 +98,7 @@ function AttachedToolRow({
     // The readiness list links here by the tool's name.
     <li
       id={tool.tool}
-      className="flex scroll-mt-6 flex-col gap-3 border-t border-border py-4 first:border-t-0 first:pt-0"
+      className="hover-fill flex scroll-mt-6 flex-col gap-3 border-t border-border py-4 first:border-t-0 first:pt-0"
     >
       <div className="flex flex-wrap items-center gap-2">
         <Switch

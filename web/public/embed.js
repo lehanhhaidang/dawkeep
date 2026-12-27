@@ -71,9 +71,8 @@
       "position:fixed;right:20px;bottom:84px;width:380px;max-width:calc(100vw - 40px);" +
       "height:600px;max-height:calc(100vh - 120px);border-radius:16px;overflow:hidden;" +
       "box-shadow:0 24px 60px -12px rgba(0,0,0,.45),0 0 0 1px rgba(127,127,127,.18);" +
-      "background:#141519;z-index:2147483646;opacity:0;transform:translateY(12px) scale(.96);" +
-      "transform-origin:bottom right;pointer-events:none;visibility:hidden;" +
-      "transition:transform 200ms cubic-bezier(.2,.8,.2,1),opacity 160ms ease,visibility 200ms;";
+      "background:#141519;z-index:2147483646;opacity:0;" +
+      "pointer-events:none;visibility:hidden;";
     frame.appendChild(iframe);
 
     var button = document.createElement("button");
@@ -85,8 +84,33 @@
       "border-radius:24px;background:#4f6ef7;color:#fff;font:500 14px system-ui,sans-serif;" +
       "display:inline-flex;align-items:center;justify-content:center;gap:8px;" +
       "cursor:pointer;z-index:2147483647;" +
-      "box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(0,0,0,.28);" +
-      "transition:transform 150ms cubic-bezier(.2,.8,.2,1),filter 150ms;";
+      "box-shadow:0 4px 14px rgba(0,0,0,.18);";
+    var motion =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)");
+    function syncMotion() {
+      frame.style.transition =
+        motion && motion.matches ? "none" : "opacity 140ms ease-out,visibility 140ms";
+      button.style.transition =
+        motion && motion.matches ? "none" : "transform 120ms ease-out,filter 120ms ease-out";
+      button.style.transform = "";
+    }
+    syncMotion();
+    if (motion && motion.addEventListener) motion.addEventListener("change", syncMotion);
+    button.addEventListener("pointerenter", function (event) {
+      if (event.pointerType === "mouse") button.style.filter = "brightness(1.05)";
+    });
+    button.addEventListener("pointerleave", function () {
+      button.style.filter = "";
+    });
+    button.addEventListener("pointerdown", function () {
+      if (!motion || !motion.matches) button.style.transform = "scale(.97)";
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (event) {
+      button.addEventListener(event, function () {
+        button.style.transform = "";
+      });
+    });
     var labelSpan = document.createElement("span");
     labelSpan.textContent = config.launcherLabel || "Chat";
     button.innerHTML = CHAT_ICON;
@@ -103,7 +127,6 @@
       var isLeft = appearance.position === "left";
       frame.style.right = isLeft ? "auto" : "20px";
       frame.style.left = isLeft ? "20px" : "auto";
-      frame.style.transformOrigin = isLeft ? "bottom left" : "bottom right";
       button.style.right = isLeft ? "auto" : "20px";
       button.style.left = isLeft ? "20px" : "auto";
       var label = config.launcherLabel || appearance.launcher_label || "Chat";
@@ -135,7 +158,6 @@
       open = next;
       frame.style.visibility = open ? "visible" : "hidden";
       frame.style.opacity = open ? "1" : "0";
-      frame.style.transform = open ? "translateY(0) scale(1)" : "translateY(12px) scale(.96)";
       frame.style.pointerEvents = open ? "auto" : "none";
       button.setAttribute("aria-expanded", String(open));
     }
@@ -150,6 +172,7 @@
         button.focus();
       },
       remove: function () {
+        if (motion && motion.removeEventListener) motion.removeEventListener("change", syncMotion);
         frame.remove();
         button.remove();
       },

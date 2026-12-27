@@ -94,7 +94,9 @@ function Done() {
   const { t } = useTranslation();
   return (
     <div role="status" className="flex flex-col gap-1.5">
-      <h1 className="answer-title text-xl font-semibold">{t("workflowAnswer.done")}</h1>
+      <h1 className="answer-title text-2xl font-semibold tracking-tight">
+        {t("workflowAnswer.done")}
+      </h1>
       <p className="answer-text text-sm text-muted">{t("workflowAnswer.close")}</p>
     </div>
   );
@@ -139,7 +141,9 @@ function Answer({ token, question, onSent }: Part & { onSent: () => void }) {
   return (
     <form className="flex flex-col gap-5" onSubmit={submit}>
       <header className="flex flex-col gap-1.5">
-        <h1 className="answer-title text-xl font-semibold break-words">{question.title}</h1>
+        <h1 className="answer-title text-2xl font-semibold tracking-tight break-words">
+          {question.title}
+        </h1>
         <p className="answer-text text-sm break-words whitespace-pre-line text-muted">
           {question.text}
         </p>
@@ -169,7 +173,11 @@ function Answer({ token, question, onSent }: Part & { onSent: () => void }) {
         />
       )}
       <FormError>{answer.isError ? t(problemOf(answer.error)) : null}</FormError>
-      <Button type="submit" disabled={answer.isPending} className="answer-button self-start">
+      <Button
+        type="submit"
+        disabled={answer.isPending}
+        className="answer-button w-full sm:w-auto sm:self-start"
+      >
         {question.submit_label ?? t("workflowAnswer.submit")}
       </Button>
     </form>

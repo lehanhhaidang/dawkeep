@@ -9,6 +9,7 @@ from io import BytesIO
 from types import SimpleNamespace
 from typing import Any
 from uuid import UUID, uuid4
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
@@ -443,3 +444,42 @@ def test_a_search_is_tested_without_an_answer(world: World) -> None:
     first = world.answers(run["id"])[0]
     assert (first["contexts"], first["documents"]) == (["About One?"], ["Law.pdf"])
     assert first["problems"] == [{"metric": "faithfulness", "problem": "no_answer"}]
+
+
+def test_an_approach_is_handed_over(world: World, migrated_engine: Engine) -> None:
+    """Spec EX-01."""
+    base = {"name": "Law", "description": "", "retrieval": {}}
+    kb = world.client.post("/console/api/knowledge-bases", json=base, headers=world.csrf).json()["id"]
+    find = node("find", "knowledge", knowledge_base_ids=[kb], query="{{start.message.text}}")
+    workflow = world.save([CHAT, find, node("reply", "reply", message="Hi")])
+    run = world.begin({}, flow(workflow), questions=CHECKED, criteria=["Polite."]).json()
+    path = f"{URL}/runs/{run['id']}/handoff"
+
+    def ask(address: str = path, **body: Any) -> Any:
+        return world.client.post(address, json={"variant": 1, **body}, headers=world.csrf)
+
+    assert ask().json()["code"] == "evaluation_active"
+    world.finish()
+    calls = (len(world.agent.requests), len(world.judge.rows))
+
+    files = {item["path"]: item["content"] for item in ask(problem="Answer law questions.").json()}
+    assert set(files) == {"README.md", "FLOW.md", "BEHAVIOR.md", "EVIDENCE.md", "BUILD.md", "config.json"}
+    assert "Answer law questions." in files["README.md"]
+    assert "Not given" in files["BUILD.md"]
+    assert '"Law"' in files["FLOW.md"]
+    assert "k = 60" in files["BEHAVIOR.md"]
+    assert "Criterion: Polite." in files["EVIDENCE.md"]
+    assert kb not in "".join(files.values())
+
+    agent = {item["path"] for item in ask(variant=0, with_questions=True).json()}
+    assert {"prompts/agent.md", "questions.csv"} <= agent
+    packed = ZipFile(BytesIO(ask(f"{path}/archive", with_questions=True).content))
+    assert set(packed.namelist()) == {*files, "questions.csv"}
+    again = world.upload(packed.read("questions.csv").decode(), "Again")
+    assert again.status_code == 201, again.text
+    assert (len(world.agent.requests), len(world.judge.rows)) == calls
+
+    assert ask(variant=2).json()["code"] == "invalid_evaluation"
+    with migrated_engine.begin() as conn:
+        conn.execute(text("UPDATE evaluation_runs SET snapshots = '[]'"))
+    assert ask().json()["code"] == "handoff_unavailable"

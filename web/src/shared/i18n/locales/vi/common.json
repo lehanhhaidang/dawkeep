@@ -227,7 +227,8 @@
     "workflow_needs_other_inputs": "Workflow này còn ô bắt buộc khác mà đánh giá không điền được.",
     "workflow_waits_for_person": "Workflow này phải chờ người, mà khi đánh giá không có ai trả lời.",
     "confirmation_required": "Hãy xác nhận trước là các bước của workflow sẽ chạy thật.",
-    "missing_expectations": "Có kiểm tra cần thông tin mà không câu hỏi nào trong bộ này có. Hãy bổ sung vào câu hỏi, hoặc bỏ kiểm tra đó."
+    "missing_expectations": "Có kiểm tra cần thông tin mà không câu hỏi nào trong bộ này có. Hãy bổ sung vào câu hỏi, hoặc bỏ kiểm tra đó.",
+    "handoff_unavailable": "Lần đánh giá này có từ trước khi Dawkeep lưu đủ thông tin để xuất. Hãy chạy lại rồi xuất."
   },
   "nav": {
     "label": "Chính",
@@ -3070,6 +3071,24 @@
         "problem": "{{detail}}",
         "found": "Thực tế: {{detail}}"
       }
+    },
+    "handoff": {
+      "open": "Bàn giao",
+      "title": "Bàn giao sang sản phẩm thật",
+      "hint": "Tạo một gói file văn bản giải thích một phương án cho người hoặc AI viết code: nó chạy thế nào, prompt, những gì Dawkeep tự làm ngầm, và kết quả đo. Không gọi model nào.",
+      "variant": "Phương án muốn bàn giao",
+      "problem": "Sản phẩm dùng để làm gì?",
+      "problemHint": "Ai dùng, dùng vào việc gì. Ô bỏ trống sẽ ghi “Not given” để không ai tự đoán.",
+      "rejected": "Vì sao không chọn các phương án kia?",
+      "rejectedHint": "Để nhóm sau không thử lại từ đầu.",
+      "needs": "Cần gì mà Dawkeep không làm được?",
+      "needsHint": "Ví dụ đăng nhập, lượng truy cập, nối với hệ thống khác.",
+      "questions": "Kèm bộ câu hỏi đã dùng để đo",
+      "questionsHint": "Để đo sản phẩm mới theo cùng một cách. Câu hỏi thật có thể có tên và thông tin riêng.",
+      "preview": "Xem trước",
+      "download": "Tải về",
+      "files": "Các file",
+      "warning": "Hãy đọc các file trước khi gửi đi. Khoá đã biết được bỏ ra, nhưng khoá hoặc dữ liệu khách hàng gõ thẳng trong prompt thì không."
     }
   },
   "signUp": {

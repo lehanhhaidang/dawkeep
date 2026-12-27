@@ -16,6 +16,7 @@ Measures how good answers are, and which way of answering is better. Up to four 
 | Which part went wrong | A search on its own, whether the right documents were found, and whether a workflow step gave the right label |
 | Repeats | Each question asked 1, 3, 5, or 10 times: how steady are the answers? |
 | Clear or chance | Each difference from the baseline says whether chance alone could explain it |
+| Handoff | A ZIP of plain files that explains one evaluated approach to whoever builds the real product, a person or a coding agent. No model is called |
 | Usage | Tokens and time of every answer, compared with the baseline |
 | Results | Shown on the page, or downloaded as a spreadsheet |
 
@@ -65,6 +66,9 @@ An agent's tools really run during an evaluation, unless they are turned off for
 | A check that does not apply to an answer has no result, never a fail | `services/evaluation/checks.py` |
 | A search variant is never judged as an answer | `_scoring_of_searches` in `services/evaluation/worker.py` |
 | SciPy is imported only in the worker, when an evaluation ends; the result is stored | `adapters/evaluation/statistics.py`, `evaluation_runs.certainty` |
+| A handoff package calls no model and makes nothing up: what is not known says "Not given" | `services/evaluation/handoff.py` |
+| Settings leave Dawkeep only through `without_secrets`, and the admin reads the files before the download | `services/evaluation/handoff_flow.py`, `handoff-dialog.tsx` |
+| A package is made from the snapshot of the evaluation, never from what the workflow or agent is today | `EvaluationStore.snapshot` |
 | No worker waits for a workflow run | `Progress.WAITING` in `services/evaluation/worker.py` |
 | The id of a workflow run is stored before the run exists, so a dead worker's runs are found, not started twice | `claim` in `evaluation_repository.py` |
 | Generated questions cannot be used before a person accepts them | `services/evaluation/question_generation.py` |
@@ -77,6 +81,8 @@ An agent's tools really run during an evaluation, unless they are turned off for
 | Add a score | `MetricName`, its description in `services/evaluation/contracts.py`, its fields in `orchestration.py`, its Ragas class in `wrappers.py`, the estimated calls, and the texts |
 | Add a check | `CheckKind`, `RULES` and `_setting` in `services/evaluation/checks.py`, `EXPECTED_BY` in `runs.py` when it reads the question, `check-draft.ts`, `checks-fields.tsx`, and the texts |
 | Add something a question expects | `Expectations`, `repositories/evaluation/expectations.py`, the columns in `question_files.py`, and `question-fields.tsx` |
+| Change something Dawkeep does silently, such as joining searches or splitting documents | Also its entry in `services/evaluation/handoff_behavior.py` |
+| Add a workflow step type | Also `STEP_NOTES` in `services/evaluation/handoff_steps.py`; a test fails without it |
 | Upgrade Ragas | Count the calls per score again, and score a few rows with a real model |
 | Change the question file | The template, the reader, the result file, and the guide |
 | Add a step type to workflows that answers, finds knowledge, or waits for a person | `_gather` and `_waits` in `services/workflows/evaluation.py` |
@@ -103,6 +109,8 @@ These tests use fake judges. A check with a real model costs money, so agree on 
 | Scales from 1 to 5 for own criteria | Refused. Pass or fail is steadier |
 | Regular expressions as checks | Refused for now. A bad one can block a worker for minutes |
 | Ragas to compare document names | Not used. It is one set comparison, and its older interface needs an adapter |
+| A model that writes the handoff | Not used. It would cost, and could invent what was never measured |
+| Generating code for a framework | Not done. The package describes; the builder chooses the stack |
 | A separate worker for evaluations | Not needed. Short tasks leave room for chats |
 | Versions of question sets | Not needed. Old results keep their own copy |
 | Sending traces to Langfuse | Put off |

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { QuestionBody } from "@/shared/api";
-import { Disclosure, Field, FieldControl, formText, TextareaField } from "@/shared/ui";
+import { Disclosure, Field, FieldControl, formLines, formText, TextareaField } from "@/shared/ui";
 
 import { MAX_CRITERION } from "./evaluation-draft";
 
@@ -92,15 +92,8 @@ export function questionOf(form: FormData): QuestionBody {
     question: formText(form, "question"),
     expected_answer: formText(form, "expected_answer") || null,
     criterion: formText(form, "criterion") || null,
-    must_contain: linesOf(form, "must_contain"),
-    expected_documents: linesOf(form, "expected_documents"),
+    must_contain: formLines(form, "must_contain"),
+    expected_documents: formLines(form, "expected_documents"),
     expected_label: formText(form, "expected_label") || null,
   };
-}
-
-function linesOf(form: FormData, name: string): string[] {
-  return formText(form, name)
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
 }

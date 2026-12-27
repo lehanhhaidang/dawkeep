@@ -61,6 +61,7 @@ from services.deployments.contracts import (
     SigningKeyNotFoundError,
 )
 from services.evaluation.contracts import InvalidEvaluationRequestError
+from services.evaluation.handoff import HandoffUnavailableError
 from services.evaluation.run_contracts import (
     ActionsNotConfirmedError,
     EvaluationActiveError,
@@ -458,6 +459,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     MissingExpectationsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "missing_expectations"),
     TooManyEvaluationsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_evaluations"),
     EvaluationActiveError: (status.HTTP_409_CONFLICT, "evaluation_active"),
+    HandoffUnavailableError: (status.HTTP_409_CONFLICT, "handoff_unavailable"),
     WorkflowTakesNoQuestionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_takes_no_question"),
     QuestionFieldNeededError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "question_field_needed"),
     WorkflowNeedsOtherInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_needs_other_inputs"),

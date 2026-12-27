@@ -141,6 +141,30 @@ Under **Questions**, open a question to see the answers, the knowledge that was 
 - **Continue** answers the questions that are missing or failed. Finished answers are kept.
 - **Download result** gives an Excel file with every answer, score, pass or fail, and reason.
 
+## Handing over to a real product
+
+When an approach is good enough, **Hand over** on the page of a finished evaluation makes a package for whoever builds the real product: a developer, or a coding agent in another project. It is a ZIP of plain text files.
+
+1. Choose the variant.
+2. Write what the product is for, why the other variants were not chosen, and what it needs that Dawkeep cannot do. Empty fields are marked "Not given", so nobody guesses.
+3. Decide whether to include the test questions. With them, the new product can be measured the same way.
+4. Click **Preview** and read the files, then **Download**.
+
+| File | Holds |
+|---|---|
+| `README.md` | The problem, the choice, and in which order to read |
+| `FLOW.md` | A diagram and every step with its settings |
+| `prompts/`, `schemas/` | What the models got, word for word |
+| `BEHAVIOR.md` | What Dawkeep did silently, such as joining two searches, and the new product has to do itself |
+| `EVIDENCE.md` | What was measured, which differences are clear, and what was tried and not chosen |
+| `config.json` | Models, search settings, and how documents were split |
+| `BUILD.md` | What to build beyond the test, and the numbers to reach |
+| `questions.csv` | The test questions, if you chose to include them |
+
+No model is called and nothing is stored. Everything comes from what the evaluation recorded when it started, so later changes to the workflow do not show. Your documents are not in the package.
+
+**Read the files before you share them.** Keys in known places are removed, but Dawkeep cannot recognize a key, a name, or customer data that somebody typed into a prompt.
+
 ## Common problems
 
 - **"No score" with "no knowledge was used":** the answer was given without searching, so there is nothing to compare the answer with. Check that a knowledge base is attached to the agent.

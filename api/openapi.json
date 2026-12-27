@@ -6066,6 +6066,67 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HandoffBody": {
+        "properties": {
+          "needs": {
+            "default": "",
+            "description": "What the product needs that Dawkeep cannot do.",
+            "maxLength": 20000,
+            "title": "Needs",
+            "type": "string"
+          },
+          "problem": {
+            "default": "",
+            "description": "What the product is for.",
+            "maxLength": 20000,
+            "title": "Problem",
+            "type": "string"
+          },
+          "rejected": {
+            "default": "",
+            "description": "Why the other variants were not chosen.",
+            "maxLength": 20000,
+            "title": "Rejected",
+            "type": "string"
+          },
+          "variant": {
+            "description": "Index of the variant to hand over.",
+            "exclusiveMaximum": 4.0,
+            "minimum": 0.0,
+            "title": "Variant",
+            "type": "integer"
+          },
+          "with_questions": {
+            "default": false,
+            "description": "Questions may hold names of real people.",
+            "title": "With Questions",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "HandoffBody",
+        "type": "object"
+      },
+      "HandoffFileResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "HandoffFileResponse",
+        "type": "object"
+      },
       "HeaderMap": {
         "additionalProperties": {
           "maxLength": 4000,
@@ -20102,6 +20163,111 @@
           }
         },
         "summary": "Cancel Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/handoff": {
+      "post": {
+        "description": "The files of a package for whoever builds the real product. Calls no model and stores nothing.",
+        "operationId": "preview_handoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HandoffFileResponse"
+                  },
+                  "title": "Response Preview Handoff",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Handoff",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/handoff/archive": {
+      "post": {
+        "description": "The same files as a ZIP archive.",
+        "operationId": "download_handoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Handoff",
         "tags": [
           "evaluation"
         ]

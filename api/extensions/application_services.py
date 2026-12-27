@@ -192,6 +192,7 @@ from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
 from services.evaluation.agent_answers import AgentAnswers
+from services.evaluation.handoff import HandoffService
 from services.evaluation.knowledge_answers import KnowledgeAnswers
 from services.evaluation.question_generation import QuestionGenerationService, QuestionGenerationWorker
 from services.evaluation.runs import EvaluationRunService, QuestionSetService
@@ -369,6 +370,7 @@ class ApplicationServices:
     question_sets: QuestionSetService
     evaluation_runs: EvaluationRunService
     evaluation_worker: EvaluationWorker
+    handoffs: HandoffService
     question_generation: QuestionGenerationService
     question_generation_worker: QuestionGenerationWorker
     knowledge: KnowledgeService
@@ -844,6 +846,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         question_sets=evaluation.question_sets,
         evaluation_runs=evaluation.runs,
         evaluation_worker=evaluation.worker,
+        handoffs=evaluation.handoffs,
         question_generation=generation.service,
         question_generation_worker=generation.worker,
         knowledge=KnowledgeService(
@@ -893,6 +896,7 @@ class _EvaluationSlice:
     question_sets: QuestionSetService
     runs: EvaluationRunService
     worker: EvaluationWorker
+    handoffs: HandoffService
 
 
 def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the evaluation slice
@@ -910,6 +914,7 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
     return _EvaluationSlice(
         scoring=scoring,
         question_sets=QuestionSetService(question_sets, Spreadsheets(), lambda: limits().questions_per_set),
+        handoffs=HandoffService(store, trials),
         runs=EvaluationRunService(
             store=store,
             question_sets=question_sets,

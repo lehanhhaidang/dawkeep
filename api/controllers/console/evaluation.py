@@ -27,6 +27,7 @@ from services.chat.service import MAX_QUESTION_LENGTH
 from services.evaluation.checks import MAX_CHECK_TEXT, MAX_CHECKS
 from services.evaluation.contracts import ModelChoice
 from services.evaluation.generation_contracts import GenerationInput
+from services.evaluation.handoff import MAX_NOTE, HandoffInput, archive
 from services.evaluation.question_files import MAX_ANSWER_LENGTH, MAX_FILE_BYTES
 from services.evaluation.run_contracts import (
     MAX_CRITERIA,
@@ -473,6 +474,22 @@ class EvaluationRowResponse(BaseModel):
     answers: list[EvaluationAnswerResponse] = Field(description="By variant, then by repeat.")
 
 
+class HandoffBody(BaseModel):
+    variant: int = Field(ge=0, lt=MAX_VARIANTS, description="Index of the variant to hand over.")
+    problem: str = Field(default="", max_length=MAX_NOTE, description="What the product is for.")
+    rejected: str = Field(default="", max_length=MAX_NOTE, description="Why the other variants were not chosen.")
+    needs: str = Field(default="", max_length=MAX_NOTE, description="What the product needs that Dawkeep cannot do.")
+    with_questions: bool = Field(default=False, description="Questions may hold names of real people.")
+
+    def wanted(self) -> HandoffInput:
+        return HandoffInput(self.variant, self.problem, self.rejected, self.needs, self.with_questions)
+
+
+class HandoffFileResponse(BaseModel):
+    path: str
+    content: str
+
+
 @router.get("/metrics", response_model=list[MetricResponse])
 def list_evaluation_metrics(_: AdminDep, services: ServicesDep) -> list[MetricResponse]:
     return [
@@ -702,6 +719,23 @@ def _expectations(wanted: Expectations) -> dict[str, Any]:
 
 def _workbook(content: bytes, filename: str) -> Response:
     return Response(content, media_type=XLSX, headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@router.post("/runs/{evaluation_id}/handoff", response_model=list[HandoffFileResponse])
+def preview_handoff(
+    evaluation_id: UUID, body: HandoffBody, caller: AdminDep, services: ServicesDep
+) -> list[HandoffFileResponse]:
+    """The files of a package for whoever builds the real product. Calls no model and stores nothing."""
+    files = services.handoffs.package(caller, EvaluationId(evaluation_id), body.wanted())
+    return [HandoffFileResponse(path=item.path, content=item.content) for item in files]
+
+
+@router.post("/runs/{evaluation_id}/handoff/archive", response_class=Response)
+def download_handoff(evaluation_id: UUID, body: HandoffBody, caller: AdminDep, services: ServicesDep) -> Response:
+    """The same files as a ZIP archive."""
+    files = services.handoffs.package(caller, EvaluationId(evaluation_id), body.wanted())
+    headers = {"Content-Disposition": 'attachment; filename="handoff.zip"'}
+    return Response(archive(files), media_type="application/zip", headers=headers)
 
 
 def _question_set(record: QuestionSet) -> dict[str, Any]:

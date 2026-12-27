@@ -644,7 +644,7 @@ class EvaluationStore(Protocol):
     ) -> None: ...
 
     def snapshot(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, variant: int) -> Mapping[str, Any]:
-        """Raises `EvaluationNotFoundError`."""
+        """Empty for an evaluation from before snapshots were kept. Raises `EvaluationNotFoundError`."""
         ...
 
     def save(
@@ -716,7 +716,7 @@ class SnapshotSource(Protocol):
     out."""
 
     def agent(self, workspace_id: WorkspaceId, app_id: UUID) -> Mapping[str, Any]:
-        """Its name, prompt version, model, retrieval settings, and knowledge bases."""
+        """Its name, prompt version, model, retrieval settings, tools, and knowledge bases."""
         ...
 
     def knowledge_bases(self, workspace_id: WorkspaceId, ids: Sequence[UUID]) -> list[Mapping[str, Any]]:

@@ -325,7 +325,8 @@ class SqlEvaluationStore:
 
     def snapshot(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, variant: int) -> Mapping[str, Any]:
         with self._sessions() as session:
-            return _load(session, workspace_id, evaluation_id).snapshots[variant]
+            kept = _load(session, workspace_id, evaluation_id).snapshots
+            return kept[variant] if variant < len(kept) else {}
 
     def save(
         self,

@@ -1100,6 +1100,25 @@ export const zGenerationResponse = z.object({
     wanted: z.int()
 });
 
+/**
+ * HandoffBody
+ */
+export const zHandoffBody = z.object({
+    needs: z.string().max(20000).optional().default(''),
+    problem: z.string().max(20000).optional().default(''),
+    rejected: z.string().max(20000).optional().default(''),
+    variant: z.int().gte(0).lt(4),
+    with_questions: z.boolean().optional().default(false)
+});
+
+/**
+ * HandoffFileResponse
+ */
+export const zHandoffFileResponse = z.object({
+    content: z.string(),
+    path: z.string()
+});
+
 export const zHeaderMap = z.record(z.string(), z.string().max(4000));
 
 /**
@@ -5587,6 +5606,25 @@ export const zCancelEvaluationPath = z.object({
  * Successful Response
  */
 export const zCancelEvaluationResponse = zEvaluationResponse;
+
+export const zPreviewHandoffBody = zHandoffBody;
+
+export const zPreviewHandoffPath = z.object({
+    evaluation_id: z.uuid()
+});
+
+/**
+ * Response Preview Handoff
+ *
+ * Successful Response
+ */
+export const zPreviewHandoffResponse = z.array(zHandoffFileResponse);
+
+export const zDownloadHandoffBody = zHandoffBody;
+
+export const zDownloadHandoffPath = z.object({
+    evaluation_id: z.uuid()
+});
 
 export const zDownloadEvaluationResultPath = z.object({
     evaluation_id: z.uuid()

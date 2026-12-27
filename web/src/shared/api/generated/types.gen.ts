@@ -3497,6 +3497,56 @@ export type HttpValidationError = {
     detail?: Array<ValidationError>;
 };
 
+/**
+ * HandoffBody
+ */
+export type HandoffBody = {
+    /**
+     * Needs
+     *
+     * What the product needs that Dawkeep cannot do.
+     */
+    needs?: string;
+    /**
+     * Problem
+     *
+     * What the product is for.
+     */
+    problem?: string;
+    /**
+     * Rejected
+     *
+     * Why the other variants were not chosen.
+     */
+    rejected?: string;
+    /**
+     * Variant
+     *
+     * Index of the variant to hand over.
+     */
+    variant: number;
+    /**
+     * With Questions
+     *
+     * Questions may hold names of real people.
+     */
+    with_questions?: boolean;
+};
+
+/**
+ * HandoffFileResponse
+ */
+export type HandoffFileResponse = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Path
+     */
+    path: string;
+};
+
 export type HeaderMap = {
     [key: string]: string;
 };
@@ -12049,6 +12099,66 @@ export type CancelEvaluationResponses = {
 };
 
 export type CancelEvaluationResponse = CancelEvaluationResponses[keyof CancelEvaluationResponses];
+
+export type PreviewHandoffData = {
+    body: HandoffBody;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/handoff';
+};
+
+export type PreviewHandoffErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewHandoffError = PreviewHandoffErrors[keyof PreviewHandoffErrors];
+
+export type PreviewHandoffResponses = {
+    /**
+     * Response Preview Handoff
+     *
+     * Successful Response
+     */
+    200: Array<HandoffFileResponse>;
+};
+
+export type PreviewHandoffResponse = PreviewHandoffResponses[keyof PreviewHandoffResponses];
+
+export type DownloadHandoffData = {
+    body: HandoffBody;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/handoff/archive';
+};
+
+export type DownloadHandoffErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadHandoffError = DownloadHandoffErrors[keyof DownloadHandoffErrors];
+
+export type DownloadHandoffResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type DownloadEvaluationResultData = {
     body?: never;

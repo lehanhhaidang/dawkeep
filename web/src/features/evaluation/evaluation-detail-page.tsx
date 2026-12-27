@@ -30,6 +30,7 @@ import {
   useResumeEvaluation,
 } from "./evaluation-queries";
 import { QUIET_LINK_BUTTON_CLASS, STATUS_TONES, VARIANT_NAMES } from "./evaluation-style";
+import { HandoffDialog } from "./handoff-dialog";
 import { ScoreTable } from "./score-table";
 
 /** One evaluation: how far it is, its scores, and every answer. */
@@ -117,6 +118,7 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
             >
               {t("evaluation.download")}
             </a>
+            {active ? null : <HandoffDialog evaluation={evaluation} />}
             {active ? null : (
               <ConfirmButton
                 variant="ghost"

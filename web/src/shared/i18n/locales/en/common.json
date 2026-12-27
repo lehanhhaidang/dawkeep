@@ -227,7 +227,8 @@
     "workflow_needs_other_inputs": "This workflow has other required fields, which an evaluation cannot fill in.",
     "workflow_waits_for_person": "This workflow waits for a person, and nobody answers during an evaluation.",
     "confirmation_required": "Confirm first that the steps of the workflows really run.",
-    "missing_expectations": "A chosen check reads something that no question of this set has. Add it to the questions, or remove the check."
+    "missing_expectations": "A chosen check reads something that no question of this set has. Add it to the questions, or remove the check.",
+    "handoff_unavailable": "This evaluation was made before Dawkeep kept what a package needs. Run it again to export it."
   },
   "nav": {
     "label": "Main",
@@ -3076,6 +3077,24 @@
         "problem": "{{detail}}",
         "found": "Was: {{detail}}"
       }
+    },
+    "handoff": {
+      "open": "Hand over",
+      "title": "Hand over to a real product",
+      "hint": "Makes a package of plain files that explains one approach to a person or a coding agent: how it works, its prompts, what Dawkeep did silently, and what was measured. No model is called.",
+      "variant": "Approach to hand over",
+      "problem": "What is the product for?",
+      "problemHint": "Who uses it, and for what. Empty fields are marked “Not given”, so nobody guesses.",
+      "rejected": "Why not the others?",
+      "rejectedHint": "Keeps the next team from trying them again.",
+      "needs": "What must it do that Dawkeep cannot?",
+      "needsHint": "For example sign-in, load, or a link to another system.",
+      "questions": "Include the test questions",
+      "questionsHint": "Lets the new product be measured the same way. Real questions may hold names and private details.",
+      "preview": "Preview",
+      "download": "Download",
+      "files": "Files",
+      "warning": "Read the files before you share them. Known keys are removed, but not a key or customer data typed into a prompt."
     }
   },
   "signUp": {

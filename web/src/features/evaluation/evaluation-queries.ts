@@ -10,6 +10,8 @@ import {
 import { useEffect } from "react";
 
 import {
+  downloadHandoff,
+  previewHandoffMutation,
   acceptQuestionSetMutation,
   addQuestionMutation,
   cancelEvaluationMutation,
@@ -303,5 +305,18 @@ export function useDeleteEvaluation() {
     ...deleteEvaluationMutation(),
     // The page of the deleted evaluation is still open here, so its own query is left alone.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: listEvaluationsQueryKey() }),
+  });
+}
+
+export function usePreviewHandoff() {
+  return useMutation(previewHandoffMutation());
+}
+
+export function useDownloadHandoff() {
+  return useMutation({
+    mutationFn: async (request: Pick<Parameters<typeof downloadHandoff>[0], "path" | "body">) => {
+      const { data } = await downloadHandoff({ ...request, parseAs: "blob", throwOnError: true });
+      return data as Blob;
+    },
   });
 }

@@ -215,3 +215,7 @@ pnpm api:generate                   # after `uv run python -m scripts.export_ope
 </details>
 
 Rules for branches, commits, and code are in [AGENTS.md](AGENTS.md), [api/AGENTS.md](api/AGENTS.md), and [web/AGENTS.md](web/AGENTS.md).
+
+## License
+
+Dawkeep is open source under the [Apache License 2.0](LICENSE).

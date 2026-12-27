@@ -3,14 +3,21 @@
 import secrets
 from collections.abc import Mapping, Sequence
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select, type_coerce, update
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session, load_only, sessionmaker
 
 from enums.deployments import DeploymentKind
-from enums.evaluation import ACTIVE_EVALUATIONS, AnswerStatus, EvaluationStatus, MetricName, ScoreProblem
+from enums.evaluation import (
+    ACTIVE_EVALUATIONS,
+    AnswerStatus,
+    EvaluationStatus,
+    MetricName,
+    ScoreProblem,
+    VariantKind,
+)
 from enums.providers import ProviderErrorKind
 from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from libs.clock import utcnow
@@ -22,11 +29,13 @@ from models import (
     EvaluationAnswer,
     EvaluationDatasetRow,
     EvaluationRun,
+    WorkflowRun,
 )
 from repositories.evaluation.room import check_room
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice, Verdict
 from services.evaluation.run_contracts import (
+    AgentVariant,
     AnswerId,
     AnswerResult,
     ClaimedAnswer,
@@ -40,8 +49,10 @@ from services.evaluation.run_contracts import (
     Page,
     StoredAnswer,
     Variant,
+    WorkflowVariant,
     conversation_scope,
 )
+from services.workflows.contracts import WorkflowId
 
 TECHNICAL_SUBJECT = "evaluation"
 CHANNEL_NAME = "Evaluations"
@@ -76,11 +87,8 @@ class SqlEvaluationStore:
                 workspace_id=workspace_id,
                 dataset_id=new.question_set.id,
                 dataset_name=new.question_set.name,
-                app_id=new.app_id,
-                app_name=new.app_name,
-                variants=[
-                    {"prompt": v.prompt, "provider": v.model.provider, "model": v.model.model} for v in new.variants
-                ],
+                variants=[_variant_json(variant) for variant in new.variants],
+                snapshots=[dict(snapshot) for snapshot in new.snapshots],
                 metrics=[*new.metrics],
                 judge_provider=new.judge.provider if new.judge else None,
                 judge_model=new.judge.model if new.judge else None,
@@ -153,6 +161,7 @@ class SqlEvaluationStore:
                     status=row.status,
                     result=_result(row, answer=row.answer, contexts=tuple(row.contexts), tools=tuple(row.tools)),
                     criterion=row.criterion,
+                    workflow_run_id=row.workflow_run_id,
                 )
                 for row in session.scalars(statement)
             ]
@@ -221,6 +230,12 @@ class SqlEvaluationStore:
             if run.status in ACTIVE_EVALUATIONS:
                 raise EvaluationActiveError
             session.execute(_conversations(workspace_id, evaluation_id))
+            asked = select(EvaluationAnswer.workflow_run_id).where(
+                *_answers_of(workspace_id, evaluation_id), EvaluationAnswer.workflow_run_id.is_not(None)
+            )
+            session.execute(
+                delete(WorkflowRun).where(WorkflowRun.workspace_id == workspace_id, WorkflowRun.id.in_(asked))
+            )
             session.delete(run)
 
     def claim(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, limit: int) -> list[ClaimedAnswer]:
@@ -246,7 +261,38 @@ class SqlEvaluationStore:
             ).all()
             for row in rows:
                 row.status, row.attempts, row.updated_at = AnswerStatus.RUNNING, row.attempts + 1, now
-            return [ClaimedAnswer(AnswerId(r.id), r.variant, r.question, r.expected_answer, r.criterion) for r in rows]
+                if run.variants[row.variant]["kind"] == VariantKind.WORKFLOW:
+                    row.status, row.workflow_run_id, row.asked_at = AnswerStatus.ASKED, uuid4(), now
+            return [_claimed(row) for row in rows]
+
+    def asked(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> list[ClaimedAnswer]:
+        statement = (
+            select(EvaluationAnswer)
+            .where(*_answers_of(workspace_id, evaluation_id), EvaluationAnswer.status == AnswerStatus.ASKED)
+            .order_by(EvaluationAnswer.asked_at, EvaluationAnswer.position, EvaluationAnswer.variant)
+        )
+        with self._sessions() as session:
+            return [_claimed(row) for row in session.scalars(statement)]
+
+    def release(
+        self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, answers: Sequence[AnswerId] | None = None
+    ) -> list[UUID]:
+        statement = select(EvaluationAnswer).where(
+            *_answers_of(workspace_id, evaluation_id), EvaluationAnswer.status == AnswerStatus.ASKED
+        )
+        if answers is not None:
+            statement = statement.where(EvaluationAnswer.id.in_(answers))
+        with self._sessions.begin() as session:
+            rows = session.scalars(statement.with_for_update()).all()
+            runs = [row.workflow_run_id for row in rows if row.workflow_run_id]
+            for row in rows:
+                row.status, row.attempts, row.updated_at = AnswerStatus.PENDING, 0, utcnow()
+                row.workflow_run_id = row.asked_at = None
+            return runs
+
+    def snapshot(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, variant: int) -> Mapping[str, Any]:
+        with self._sessions() as session:
+            return _load(session, workspace_id, evaluation_id).snapshots[variant]
 
     def save(
         self,
@@ -345,7 +391,7 @@ def _counts(session: Session, workspace_id: WorkspaceId, run_ids: Sequence[UUID]
         found.setdefault(run_id, {})[status] = number
     return {
         run_id: Counts(
-            waiting=n.get(AnswerStatus.PENDING, 0) + n.get(AnswerStatus.RUNNING, 0),
+            waiting=sum(n.get(s, 0) for s in (AnswerStatus.PENDING, AnswerStatus.RUNNING, AnswerStatus.ASKED)),
             done=n.get(AnswerStatus.DONE, 0),
             failed=n.get(AnswerStatus.FAILED, 0),
         )
@@ -403,9 +449,7 @@ def _record(run: EvaluationRun, counts: Counts) -> Evaluation:
     return Evaluation(
         id=EvaluationId(run.id),
         question_set_name=run.dataset_name,
-        app_id=AppId(run.app_id) if run.app_id else None,
-        app_name=run.app_name,
-        variants=tuple(Variant(v["prompt"], ModelChoice(v["provider"], v["model"])) for v in run.variants),
+        variants=tuple(_variant(v) for v in run.variants),
         metrics=tuple(MetricName(name) for name in run.metrics),
         criteria=tuple(run.criteria),
         judge=_choice(run.judge_provider, run.judge_model),
@@ -417,6 +461,45 @@ def _record(run: EvaluationRun, counts: Counts) -> Evaluation:
         judge_usage=JudgeUsage(run.judge_requests, run.judge_input_tokens, run.judge_output_tokens),
         created_at=run.created_at,
         finished_at=run.finished_at,
+    )
+
+
+def _variant_json(variant: Variant) -> dict[str, Any]:
+    if isinstance(variant, AgentVariant):
+        return {
+            "kind": variant.kind.value,
+            "app_id": str(variant.app_id),
+            "name": variant.name,
+            "prompt": variant.prompt,
+            "provider": variant.model.provider,
+            "model": variant.model.model,
+        }
+    return {
+        "kind": variant.kind.value,
+        "workflow_id": str(variant.workflow_id),
+        "name": variant.name,
+        "version": variant.version,
+        "question_field": variant.question_field,
+    }
+
+
+def _variant(stored: Mapping[str, Any]) -> Variant:
+    if stored["kind"] == VariantKind.WORKFLOW:
+        workflow_id = WorkflowId(UUID(stored["workflow_id"]))
+        return WorkflowVariant(workflow_id, stored["name"], stored["version"], stored["question_field"])
+    model = ModelChoice(stored["provider"], stored["model"])
+    return AgentVariant(AppId(UUID(stored["app_id"])), stored["name"], stored["prompt"], model)
+
+
+def _claimed(row: EvaluationAnswer) -> ClaimedAnswer:
+    return ClaimedAnswer(
+        AnswerId(row.id),
+        row.variant,
+        row.question,
+        row.expected_answer,
+        row.criterion,
+        workflow_run_id=row.workflow_run_id,
+        asked_at=row.asked_at,
     )
 
 

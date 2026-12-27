@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +19,7 @@ import {
 } from "@/shared/ui";
 
 import { AnswerRows } from "./answer-rows";
+import { approachNames, useApproachDetail } from "./approach-name";
 import { CriteriaTable } from "./criteria-table";
 import {
   isActive,
@@ -35,7 +37,7 @@ export function EvaluationDetailPage({ evaluationId }: { evaluationId: string })
   const errorText = useApiErrorText();
   const evaluation = useEvaluation(evaluationId);
   const name = evaluation.data
-    ? `${evaluation.data.app_name} · ${evaluation.data.question_set_name}`
+    ? `${approachNames(evaluation.data.approaches)} · ${evaluation.data.question_set_name}`
     : "…";
   return (
     <>
@@ -154,6 +156,7 @@ function FailureText({ code }: { code: string | null }) {
 
 function Prompts({ evaluation }: { evaluation: EvaluationDetailResponse }) {
   const { t } = useTranslation();
+  const detail = useApproachDetail();
   const compares = evaluation.variants.length > 1;
   return (
     <Disclosure title={t("evaluation.result.prompts")}>
@@ -165,9 +168,18 @@ function Prompts({ evaluation }: { evaluation: EvaluationDetailResponse }) {
           >
             <span className="text-xs font-medium text-muted">
               {compares ? `${t("evaluation.variant", { name: VARIANT_NAMES[index] })} · ` : null}
-              {variant.model.model}
+              {variant.approach.name} · {detail(variant.approach)}
             </span>
-            <p className="break-words whitespace-pre-wrap">{variant.prompt}</p>
+            {variant.approach.kind === "agent" ? (
+              <p className="break-words whitespace-pre-wrap">{variant.prompt}</p>
+            ) : (
+              <Link
+                href={ROUTES.workflow(variant.approach.id)}
+                className="w-fit text-primary hover:underline"
+              >
+                {t("evaluation.result.openWorkflow")}
+              </Link>
+            )}
           </div>
         ))}
       </div>

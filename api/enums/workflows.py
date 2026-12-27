@@ -126,6 +126,12 @@ class RunTrigger(StrEnum):
     """Someone wrote to the workflow's bot (spec W10-10)."""
     SSE = "sse"
     """An event of the stream the workflow listens to (spec W11-07)."""
+    EVALUATION = "evaluation"
+    """An evaluation asks the workflow a question (spec EV-01)."""
+
+
+TRIALS = frozenset({RunTrigger.TEST, RunTrigger.EVALUATION})
+"""Runs that must leave no trace outside: a Reply sends nothing, no error workflow starts, no item counts as seen."""
 
 
 class ListenerStatus(StrEnum):

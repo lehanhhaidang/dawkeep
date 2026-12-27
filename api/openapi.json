@@ -247,6 +247,50 @@
         "title": "AgentCallResponse",
         "type": "object"
       },
+      "AgentVariantBody": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "agent",
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the agent's model."
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the agent's published prompt.",
+            "title": "Prompt"
+          }
+        },
+        "required": [
+          "kind",
+          "app_id"
+        ],
+        "title": "AgentVariantBody",
+        "type": "object"
+      },
       "AllowedChannelUserSchema": {
         "properties": {
           "id": {
@@ -321,6 +365,7 @@
         "enum": [
           "pending",
           "running",
+          "asked",
           "done",
           "failed"
         ],
@@ -913,6 +958,55 @@
           "name"
         ],
         "title": "AppUseResponse",
+        "type": "object"
+      },
+      "ApproachResponse": {
+        "description": "What a variant asks. Its agent or workflow may be deleted by now.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VariantKind"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an agent."
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a workflow; null for its draft and for an agent.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "version",
+          "model"
+        ],
+        "title": "ApproachResponse",
         "type": "object"
       },
       "ApprovalDecision": {
@@ -4804,8 +4898,16 @@
             ],
             "title": "Error Code"
           },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
           "latency_ms": {
             "title": "Latency Ms",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
             "type": "integer"
           },
           "problems": {
@@ -4841,6 +4943,19 @@
             },
             "title": "Verdicts",
             "type": "array"
+          },
+          "workflow_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run that gave it. Runs are forgotten after a while.",
+            "title": "Workflow Run Id"
           }
         },
         "required": [
@@ -4852,7 +4967,10 @@
           "problems",
           "verdicts",
           "error_code",
-          "latency_ms"
+          "input_tokens",
+          "output_tokens",
+          "latency_ms",
+          "workflow_run_id"
         ],
         "title": "EvaluationAnswerResponse",
         "type": "object"
@@ -4863,21 +4981,13 @@
             "title": "Answers",
             "type": "integer"
           },
-          "app_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "App Id"
-          },
-          "app_name": {
-            "title": "App Name",
-            "type": "string"
+          "approaches": {
+            "description": "One per variant, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ApproachResponse"
+            },
+            "title": "Approaches",
+            "type": "array"
           },
           "comparison": {
             "items": {
@@ -4985,13 +5095,6 @@
             "title": "Metrics",
             "type": "array"
           },
-          "models": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Models",
-            "type": "array"
-          },
           "question_set_name": {
             "title": "Question Set Name",
             "type": "string"
@@ -5014,9 +5117,7 @@
         "required": [
           "id",
           "question_set_name",
-          "app_id",
-          "app_name",
-          "models",
+          "approaches",
           "metrics",
           "status",
           "error_code",
@@ -5068,21 +5169,13 @@
             "title": "Answers",
             "type": "integer"
           },
-          "app_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "App Id"
-          },
-          "app_name": {
-            "title": "App Name",
-            "type": "string"
+          "approaches": {
+            "description": "One per variant, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ApproachResponse"
+            },
+            "title": "Approaches",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -5132,13 +5225,6 @@
             "title": "Metrics",
             "type": "array"
           },
-          "models": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Models",
-            "type": "array"
-          },
           "question_set_name": {
             "title": "Question Set Name",
             "type": "string"
@@ -5150,9 +5236,7 @@
         "required": [
           "id",
           "question_set_name",
-          "app_id",
-          "app_name",
-          "models",
+          "approaches",
           "metrics",
           "status",
           "error_code",
@@ -7547,7 +7631,7 @@
         "type": "string"
       },
       "MetricComparisonResponse": {
-        "description": "The second variant against the first, over questions where both have the score.",
+        "description": "A variant against the first, over questions where both have the score.",
         "properties": {
           "better": {
             "title": "Better",
@@ -7575,12 +7659,18 @@
             "title": "Same",
             "type": "integer"
           },
+          "variant": {
+            "description": "Index into `variants`.",
+            "title": "Variant",
+            "type": "integer"
+          },
           "worse": {
             "title": "Worse",
             "type": "integer"
           }
         },
         "required": [
+          "variant",
           "metric",
           "compared",
           "difference",
@@ -10519,7 +10609,8 @@
           "api",
           "mcp",
           "chat",
-          "sse"
+          "sse",
+          "evaluation"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -11461,10 +11552,11 @@
       },
       "StartEvaluationBody": {
         "properties": {
-          "app_id": {
-            "format": "uuid",
-            "title": "App Id",
-            "type": "string"
+          "confirm_actions": {
+            "default": false,
+            "description": "The writing steps of the workflows really run, once per question.",
+            "title": "Confirm Actions",
+            "type": "boolean"
           },
           "criteria": {
             "default": [],
@@ -11510,15 +11602,30 @@
           },
           "use_tools": {
             "default": true,
-            "description": "Tools really run. False keeps only reading the knowledge.",
+            "description": "The agents' tools really run. False keeps only reading the knowledge.",
             "title": "Use Tools",
             "type": "boolean"
           },
           "variants": {
+            "description": "The first is the baseline of the comparison.",
             "items": {
-              "$ref": "#/components/schemas/VariantBody"
+              "discriminator": {
+                "mapping": {
+                  "agent": "#/components/schemas/AgentVariantBody",
+                  "workflow": "#/components/schemas/WorkflowVariantBody"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AgentVariantBody"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkflowVariantBody"
+                }
+              ]
             },
-            "maxItems": 2,
+            "maxItems": 4,
             "minItems": 1,
             "title": "Variants",
             "type": "array"
@@ -11526,7 +11633,6 @@
         },
         "required": [
           "question_set_id",
-          "app_id",
           "variants",
           "metrics"
         ],
@@ -13252,41 +13358,22 @@
         "maxProperties": 10,
         "type": "object"
       },
-      "VariantBody": {
-        "properties": {
-          "model": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EvaluationModelBody"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "None uses the agent's model."
-          },
-          "prompt": {
-            "anyOf": [
-              {
-                "maxLength": 100000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "None uses the agent's published prompt.",
-            "title": "Prompt"
-          }
-        },
-        "title": "VariantBody",
-        "type": "object"
+      "VariantKind": {
+        "enum": [
+          "agent",
+          "workflow"
+        ],
+        "title": "VariantKind",
+        "type": "string"
       },
       "VariantSummaryResponse": {
         "properties": {
           "answered": {
             "title": "Answered",
             "type": "integer"
+          },
+          "approach": {
+            "$ref": "#/components/schemas/ApproachResponse"
           },
           "failed": {
             "title": "Failed",
@@ -13314,16 +13401,21 @@
             "title": "Means",
             "type": "array"
           },
-          "model": {
-            "$ref": "#/components/schemas/EvaluationModelBody"
-          },
           "output_tokens": {
             "title": "Output Tokens",
             "type": "integer"
           },
           "prompt": {
-            "title": "Prompt",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an agent.",
+            "title": "Prompt"
           },
           "verdicts": {
             "items": {
@@ -13334,8 +13426,8 @@
           }
         },
         "required": [
+          "approach",
           "prompt",
-          "model",
           "means",
           "verdicts",
           "answered",
@@ -13348,10 +13440,10 @@
         "type": "object"
       },
       "VerdictComparisonResponse": {
-        "description": "Over questions judged for both variants.",
+        "description": "A variant against the first, over questions judged for both.",
         "properties": {
           "better": {
-            "description": "Only the second variant passed.",
+            "description": "Only this variant passed.",
             "title": "Better",
             "type": "integer"
           },
@@ -13375,6 +13467,11 @@
             "title": "Same",
             "type": "integer"
           },
+          "variant": {
+            "description": "Index into `variants`.",
+            "title": "Variant",
+            "type": "integer"
+          },
           "worse": {
             "description": "Only the first variant passed.",
             "title": "Worse",
@@ -13382,6 +13479,7 @@
           }
         },
         "required": [
+          "variant",
           "criterion",
           "compared",
           "better",
@@ -13881,6 +13979,68 @@
           "outputs"
         ],
         "title": "WorkflowCallResponse",
+        "type": "object"
+      },
+      "WorkflowFactsResponse": {
+        "description": "What to know about a workflow before it is asked anything.",
+        "properties": {
+          "default_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Field"
+          },
+          "required_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Fields",
+            "type": "array"
+          },
+          "takes_chat": {
+            "description": "The question arrives as a chat message; no field is needed.",
+            "title": "Takes Chat",
+            "type": "boolean"
+          },
+          "text_fields": {
+            "description": "Start fields that can take the question.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Text Fields",
+            "type": "array"
+          },
+          "waits": {
+            "description": "Steps that wait for a person. With any, it cannot be evaluated.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waits",
+            "type": "array"
+          },
+          "writes": {
+            "description": "Steps that change something outside, once per question.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Writes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "takes_chat",
+          "text_fields",
+          "default_field",
+          "required_fields",
+          "writes",
+          "waits"
+        ],
+        "title": "WorkflowFactsResponse",
         "type": "object"
       },
       "WorkflowFormResponse": {
@@ -14971,6 +15131,52 @@
           "name"
         ],
         "title": "WorkflowUseResponse",
+        "type": "object"
+      },
+      "WorkflowVariantBody": {
+        "properties": {
+          "kind": {
+            "const": "workflow",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question_field": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Start field that takes the question. None: a chat message.",
+            "title": "Question Field"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the draft.",
+            "title": "Version"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "workflow_id"
+        ],
+        "title": "WorkflowVariantBody",
         "type": "object"
       },
       "WorkspaceModelResponse": {
@@ -19244,7 +19450,7 @@
         ]
       },
       "post": {
-        "description": "Asks the agent every question once per variant, and has the judge score each answer.",
+        "description": "Asks every variant, an agent or a workflow, every question, and has the judge score each answer.",
         "operationId": "start_evaluation",
         "requestBody": {
           "content": {
@@ -19363,7 +19569,7 @@
     },
     "/console/api/evaluation/runs/{evaluation_id}/cancel": {
       "post": {
-        "description": "Answers being made are finished; no new ones start.",
+        "description": "Agents finish the answers they are making, workflow runs stop, and no new ones start.",
         "operationId": "cancel_evaluation",
         "parameters": [
           {
@@ -19577,6 +19783,69 @@
           }
         },
         "summary": "Download Question Set Template",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/workflows/{workflow_id}": {
+      "get": {
+        "description": "What an evaluation of this workflow needs to know, and what it would do. Starts nothing.",
+        "operationId": "check_evaluation_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "None checks the draft.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "None checks the draft.",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowFactsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Evaluation Workflow",
         "tags": [
           "evaluation"
         ]

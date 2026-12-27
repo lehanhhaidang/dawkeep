@@ -13,6 +13,7 @@ import {
   acceptQuestionSetMutation,
   addQuestionMutation,
   cancelEvaluationMutation,
+  checkEvaluationWorkflowOptions,
   createEmptyQuestionSetMutation,
   deleteEvaluationMutation,
   deleteQuestionSetMutation,
@@ -34,6 +35,8 @@ import {
   listKnowledgeBasesOptions,
   listQuestionSetsOptions,
   listQuestionSetsQueryKey,
+  listWorkflowsOptions,
+  listWorkflowVersionsOptions,
   removeQuestionMutation,
   renameQuestionSetMutation,
   replaceQuestionMutation,
@@ -41,8 +44,11 @@ import {
   startEvaluationMutation,
   stopGeneratingQuestionsMutation,
   uploadQuestionSetMutation,
+  type WorkflowFactsResponse,
 } from "@/shared/api";
 import { operationKeyPrefix } from "@/shared/query";
+
+import type { VariantDraft } from "./evaluation-draft";
 
 const POLL_MS = 4_000;
 export const ROWS_PER_PAGE = 20;
@@ -65,6 +71,51 @@ export function useAgentPrompt(appId: string | null) {
     ...getPromptOptions({ path: { app_id: appId ?? "" } }),
     enabled: appId !== null,
   });
+}
+
+export function useAskableWorkflows() {
+  return useQuery(listWorkflowsOptions());
+}
+
+export function useVersions(workflowId: string | null) {
+  return useQuery({
+    ...listWorkflowVersionsOptions({ path: { workflow_id: workflowId ?? "" } }),
+    enabled: workflowId !== null,
+  });
+}
+
+function workflowFactsOptions(workflowId: string | null, version: number | null) {
+  return {
+    ...checkEvaluationWorkflowOptions({
+      path: { workflow_id: workflowId ?? "" },
+      query: { version },
+    }),
+    enabled: workflowId !== null,
+    // A draft can have been changed on another page since.
+    refetchOnMount: "always" as const,
+    retry: false,
+  };
+}
+
+/** How a workflow takes a question, and which of its steps write or wait for a person. */
+export function useWorkflowFacts(workflowId: string | null, version: number | null) {
+  return useQuery(workflowFactsOptions(workflowId, version));
+}
+
+/** The same for every workflow variant, by the variant's id; one that is not known yet is left out. */
+export function useFactsOfVariants(
+  variants: readonly VariantDraft[],
+): Map<number, WorkflowFactsResponse> {
+  const workflows = variants.filter((variant) => variant.kind === "workflow");
+  const found = useQueries({
+    queries: workflows.map((variant) => workflowFactsOptions(variant.workflowId, variant.version)),
+  });
+  return new Map(
+    workflows.flatMap((variant, index) => {
+      const data = found[index]?.data;
+      return data ? [[variant.id, data] as const] : [];
+    }),
+  );
 }
 
 export function useQuestionSets(enabled = true) {

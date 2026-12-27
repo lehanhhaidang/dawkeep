@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 BUSY_RETRY_SECONDS = 60
 MAX_BUSY_RETRIES = 60
+LOOK_AGAIN_SECONDS = 5
+"""While only workflow runs are left to wait for."""
 
 
 @shared_task(base=DawkeepTask, bind=True, name=TASK_ADVANCE_EVALUATION, max_retries=MAX_BUSY_RETRIES)
@@ -34,6 +36,8 @@ def advance_evaluation(self: Task, workspace_id: str, evaluation_id: str) -> str
     if progress is Progress.MORE:
         # A new task per few answers lets chats and other work in between.
         worker.queue.enqueue(*ids)
+    if progress is Progress.WAITING:
+        worker.queue.enqueue_later(*ids, LOOK_AGAIN_SECONDS)
     return progress.value
 
 

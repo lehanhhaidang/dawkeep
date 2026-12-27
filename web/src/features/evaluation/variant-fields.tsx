@@ -3,66 +3,122 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { useApps } from "@/features/apps";
 import { ModelChoiceFields } from "@/features/providers";
-import type { VariantBody } from "@/shared/api";
 import { Panel, SelectField, TextareaField } from "@/shared/ui";
 
+import {
+  type AgentDraft,
+  EMPTY_AGENT,
+  EMPTY_WORKFLOW,
+  type VariantDraft,
+  type WorkflowDraft,
+} from "./evaluation-draft";
 import { useAgentPrompt } from "./evaluation-queries";
+import { WorkflowVariantFields } from "./workflow-variant-fields";
 
 const MAX_PROMPT_LENGTH = 100_000;
 
-/** What one variant answers with: the agent as it runs now, or another prompt, another model, or both. */
+/** What one variant asks: an agent, with its own or another prompt and model, or a workflow. */
 export function VariantFields({
-  appId,
   title,
+  description,
   value,
   actions,
   onChange,
 }: {
-  appId: string;
   title: string;
-  value: VariantBody;
+  description?: string;
+  value: VariantDraft;
   actions?: React.ReactNode;
-  onChange: (value: VariantBody) => void;
+  onChange: (value: VariantDraft) => void;
 }) {
   const { t } = useTranslation();
-  const prompt = useAgentPrompt(appId);
-  const [half, setHalf] = useState(value.model ?? null);
-
   return (
-    <Panel title={title} actions={actions} layout="split">
+    <Panel title={title} description={description} actions={actions} layout="split">
       <SelectField
-        label={t("evaluation.new.prompt")}
-        value={value.prompt == null ? "published" : "custom"}
-        disabled={!prompt.data}
-        onValueChange={(next) =>
-          // The draft is what the admin is most likely trying out.
-          onChange({ ...value, prompt: next === "custom" ? (prompt.data?.draft ?? "") : null })
+        label={t("evaluation.new.kind")}
+        value={value.kind}
+        onValueChange={(kind) =>
+          onChange({ id: value.id, ...(kind === "workflow" ? EMPTY_WORKFLOW : EMPTY_AGENT) })
         }
         options={[
-          { value: "published", label: t("evaluation.new.publishedPrompt") },
-          { value: "custom", label: t("evaluation.new.customPrompt") },
+          { value: "agent", label: t("evaluation.new.agent") },
+          { value: "workflow", label: t("evaluation.new.workflow") },
         ]}
       />
-      {value.prompt == null ? null : (
-        <TextareaField
-          label={t("evaluation.new.customPrompt")}
-          description={t("evaluation.new.customPromptHint")}
-          rows={8}
-          maxLength={MAX_PROMPT_LENGTH}
-          value={value.prompt}
-          onChange={(event) => onChange({ ...value, prompt: event.target.value })}
+      {value.kind === "agent" ? (
+        <AgentFields
+          value={value}
+          onChange={(change: Partial<AgentDraft>) => onChange({ ...value, ...change })}
+        />
+      ) : (
+        <WorkflowVariantFields
+          value={value}
+          onChange={(change: Partial<WorkflowDraft>) => onChange({ ...value, ...change })}
         />
       )}
-      <ModelChoiceFields
-        value={half ?? { provider: null, model: null }}
-        emptyLabel={t("evaluation.new.agentModel")}
-        onCommit={({ provider, model }) => {
-          const chosen = provider && model ? { provider, model } : null;
-          setHalf(chosen);
-          onChange({ ...value, model: chosen });
-        }}
-      />
     </Panel>
+  );
+}
+
+function AgentFields({
+  value,
+  onChange,
+}: {
+  value: AgentDraft;
+  onChange: (change: Partial<AgentDraft>) => void;
+}) {
+  const { t } = useTranslation();
+  const apps = useApps();
+  const prompt = useAgentPrompt(value.appId);
+  const [half, setHalf] = useState(value.model);
+  return (
+    <>
+      <SelectField
+        label={t("evaluation.new.agent")}
+        value={value.appId}
+        placeholder={t("evaluation.new.chooseAgent")}
+        // Another agent has another prompt, so the one tried with the last agent no longer fits.
+        onValueChange={(appId) => onChange({ appId, prompt: null })}
+        options={(apps.data ?? []).map((app) => ({ value: app.id, label: app.name }))}
+      />
+      {value.appId ? (
+        <>
+          <SelectField
+            label={t("evaluation.new.prompt")}
+            value={value.prompt === null ? "published" : "custom"}
+            disabled={!prompt.data}
+            onValueChange={(next) =>
+              // The draft is what the admin is most likely trying out.
+              onChange({ prompt: next === "custom" ? (prompt.data?.draft ?? "") : null })
+            }
+            options={[
+              { value: "published", label: t("evaluation.new.publishedPrompt") },
+              { value: "custom", label: t("evaluation.new.customPrompt") },
+            ]}
+          />
+          {value.prompt === null ? null : (
+            <TextareaField
+              label={t("evaluation.new.customPrompt")}
+              description={t("evaluation.new.customPromptHint")}
+              rows={8}
+              maxLength={MAX_PROMPT_LENGTH}
+              value={value.prompt}
+              onChange={(event) => onChange({ prompt: event.target.value })}
+            />
+          )}
+          <ModelChoiceFields
+            value={half ?? { provider: null, model: null }}
+            emptyLabel={t("evaluation.new.agentModel")}
+            onCommit={({ provider, model }) => {
+              const chosen = provider && model ? { provider, model } : null;
+              setHalf(chosen);
+              onChange({ model: chosen });
+            }}
+          />
+        </>
+      ) : null}
+    </>
   );
 }

@@ -1,11 +1,11 @@
-"""What an evaluation found: the mean of each metric, how many answers met each criterion, and which of two
-variants did better."""
+"""What an evaluation found: the mean of each metric, how many answers met each criterion, and how each variant did
+against the first one, the baseline."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from enums.evaluation import AnswerStatus, MetricName
-from services.evaluation.run_contracts import MAX_VARIANTS, StoredAnswer
+from services.evaluation.run_contracts import StoredAnswer
 
 SAME_WITHIN = 0.01
 """Scores closer than this count as the same."""
@@ -40,12 +40,13 @@ class VariantSummary:
 
 @dataclass(frozen=True, slots=True)
 class MetricComparison:
-    """The second variant against the first, only over questions where both have the score."""
+    """A variant against the first, only over questions where both have the score."""
 
+    variant: int
     metric: MetricName
     compared: int
     difference: float | None
-    """Mean of second minus first; None when nothing can be compared."""
+    """Mean of this variant minus the first; None when nothing can be compared."""
     better: int
     worse: int
     same: int
@@ -53,12 +54,13 @@ class MetricComparison:
 
 @dataclass(frozen=True, slots=True)
 class VerdictComparison:
-    """The second variant against the first, only over questions judged for both."""
+    """A variant against the first, only over questions judged for both."""
 
+    variant: int
     criterion: int | None
     compared: int
     better: int
-    """Only the second passed."""
+    """Only this variant passed."""
     worse: int
     """Only the first passed."""
     same: int
@@ -68,9 +70,9 @@ class VerdictComparison:
 class EvaluationSummary:
     variants: tuple[VariantSummary, ...]
     comparison: tuple[MetricComparison, ...]
-    """Empty for a single variant."""
+    """Every metric of the second variant, then of the third, and so on. Empty for a single variant."""
     criteria_comparison: tuple[VerdictComparison, ...]
-    """Empty for a single variant."""
+    """In the same order. Empty for a single variant."""
     failed_criteria: int
     """Questions where an answer failed a criterion."""
 
@@ -82,13 +84,13 @@ def summarize(
     keys: list[int | None] = [*range(criteria)]
     if any(a.criterion for a in answers):
         keys.append(None)
-    compares = variants == MAX_VARIANTS
+    others = range(1, variants)
     return EvaluationSummary(
         variants=tuple(
             _variant([a for a in answers if a.variant == index], metrics, keys) for index in range(variants)
         ),
-        comparison=tuple(_compare(answers, metric) for metric in metrics) if compares else (),
-        criteria_comparison=tuple(_compare_verdicts(answers, key) for key in keys) if compares else (),
+        comparison=tuple(_compare(answers, metric, other) for other in others for metric in metrics),
+        criteria_comparison=tuple(_compare_verdicts(answers, key, other) for other in others for key in keys),
         failed_criteria=len({a.position for a in answers if any(v.passed is False for v in a.result.verdicts)}),
     )
 
@@ -120,15 +122,16 @@ def _variant(
     )
 
 
-def _compare(answers: Sequence[StoredAnswer], metric: MetricName) -> MetricComparison:
+def _compare(answers: Sequence[StoredAnswer], metric: MetricName, other: int) -> MetricComparison:
     scores: dict[int, dict[int, float]] = {}
     for answer in answers:
         if answer.result.scores and metric in answer.result.scores:
             scores.setdefault(answer.position, {})[answer.variant] = answer.result.scores[metric]
-    differences = [pair[1] - pair[0] for pair in scores.values() if len(pair) == MAX_VARIANTS]
+    differences = [found[other] - found[0] for found in scores.values() if {0, other} <= found.keys()]
     better = sum(d >= SAME_WITHIN for d in differences)
     worse = sum(d <= -SAME_WITHIN for d in differences)
     return MetricComparison(
+        variant=other,
         metric=metric,
         compared=len(differences),
         difference=sum(differences) / len(differences) if differences else None,
@@ -138,17 +141,18 @@ def _compare(answers: Sequence[StoredAnswer], metric: MetricName) -> MetricCompa
     )
 
 
-def _compare_verdicts(answers: Sequence[StoredAnswer], criterion: int | None) -> VerdictComparison:
-    found: dict[int, dict[int, bool]] = {}
+def _compare_verdicts(answers: Sequence[StoredAnswer], criterion: int | None, other: int) -> VerdictComparison:
+    judged: dict[int, dict[int, bool]] = {}
     for answer in answers:
         for verdict in answer.result.verdicts:
             if verdict.criterion == criterion and verdict.passed is not None:
-                found.setdefault(answer.position, {})[answer.variant] = verdict.passed
-    pairs = [(pair[0], pair[1]) for pair in found.values() if len(pair) == MAX_VARIANTS]
+                judged.setdefault(answer.position, {})[answer.variant] = verdict.passed
+    pairs = [(found[0], found[other]) for found in judged.values() if {0, other} <= found.keys()]
     return VerdictComparison(
+        variant=other,
         criterion=criterion,
         compared=len(pairs),
-        better=sum(second and not first for first, second in pairs),
-        worse=sum(first and not second for first, second in pairs),
-        same=sum(first == second for first, second in pairs),
+        better=sum(this and not first for first, this in pairs),
+        worse=sum(first and not this for first, this in pairs),
+        same=sum(first == this for first, this in pairs),
     )

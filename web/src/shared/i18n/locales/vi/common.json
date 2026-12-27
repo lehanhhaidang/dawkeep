@@ -221,7 +221,12 @@
     "workflow_in_use": "Workflow này đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
     "workflow_tool_not_found": "Công cụ này không còn tồn tại.",
     "workflow_tool_invalid": "Hãy chọn workflow và điền tên, mô tả.",
-    "workflow_already_tool": "Workflow này đã là công cụ rồi."
+    "workflow_already_tool": "Workflow này đã là công cụ rồi.",
+    "workflow_takes_no_question": "Workflow này không nhận tin nhắn chat, cũng không có ô chữ nào, nên không hỏi được.",
+    "question_field_needed": "Hãy chọn ô của workflow nhận câu hỏi.",
+    "workflow_needs_other_inputs": "Workflow này còn ô bắt buộc khác mà đánh giá không điền được.",
+    "workflow_waits_for_person": "Workflow này phải chờ người, mà khi đánh giá không có ai trả lời.",
+    "confirmation_required": "Hãy xác nhận trước là các bước của workflow sẽ chạy thật."
   },
   "nav": {
     "label": "Chính",
@@ -2066,7 +2071,8 @@
       "api": "API",
       "mcp": "MCP",
       "agent": "Agent",
-      "sse": "Luồng sự kiện"
+      "sse": "Luồng sự kiện",
+      "evaluation": "Đánh giá"
     },
     "fields": {
       "model": "Model",
@@ -2667,7 +2673,7 @@
   },
   "evaluation": {
     "title": "Đánh giá",
-    "description": "Hỏi agent một danh sách câu hỏi rồi chấm điểm câu trả lời, hoặc so sánh hai prompt hay hai model.",
+    "description": "Hỏi agent và workflow cùng một bộ câu hỏi, chấm điểm câu trả lời, xem bên nào làm tốt hơn.",
     "runs": "Các lần đánh giá",
     "empty": "Chưa có lần đánh giá nào. Tải lên một bộ câu hỏi rồi bắt đầu.",
     "variant": "Phương án {{name}}",
@@ -2692,7 +2698,8 @@
       "pending": "Đang chờ",
       "running": "Đang trả lời…",
       "done": "Không có điểm",
-      "failed": "Lỗi"
+      "failed": "Lỗi",
+      "asked": "Workflow đang chạy…"
     },
     "failures": {
       "judge_not_configured": "Nhà cung cấp của model chấm không còn khoá truy cập. Thêm lại rồi bấm Chạy tiếp.",
@@ -2709,10 +2716,16 @@
       "tool_limit_reached": "Agent gọi công cụ quá nhiều lần.",
       "scoring_failed": "Không chấm được câu trả lời vì lỗi ngoài dự kiến.",
       "interrupted": "Worker bị dừng hai lần khi đang trả lời.",
-      "internal_error": "Có lỗi khi đang trả lời."
+      "internal_error": "Có lỗi khi đang trả lời.",
+      "agent_deleted": "Agent đã bị xoá.",
+      "workflow_deleted": "Workflow đã bị xoá.",
+      "workflow_stopped": "Lần chạy workflow đã bị dừng.",
+      "workflow_gave_no_answer": "Workflow kết thúc mà không trả lời gì.",
+      "answer_timed_out": "Workflow chạy quá lâu nên đã bị dừng.",
+      "invalid_inputs": "Workflow không nhận câu hỏi này ở ô đã chọn."
     },
     "problems": {
-      "missing_contexts": "agent không dùng tài liệu nào",
+      "missing_contexts": "không dùng tài liệu nào",
       "missing_expected_answer": "không có đáp án mong đợi",
       "judge_failed": "model chấm bị lỗi",
       "embedding_failed": "model embedding bị lỗi",
@@ -2807,22 +2820,22 @@
     "new": {
       "title": "Đánh giá mới",
       "description": "Mỗi câu được hỏi trong một hội thoại mới, không nhớ câu trước.",
-      "subject": "Kiểm tra gì",
-      "subjectHint": "Agent trả lời bằng kho tri thức của nó.",
+      "subject": "Câu hỏi",
+      "subjectHint": "Mọi phương án bên dưới nhận cùng một bộ câu hỏi.",
       "agent": "Agent",
       "chooseAgent": "Chọn agent",
       "questions": "Bộ câu hỏi",
       "chooseQuestions": "Chọn bộ câu hỏi",
       "noSets": "Hãy tải lên một bộ câu hỏi trước.",
-      "useTools": "Cho agent dùng công cụ",
+      "useTools": "Cho các agent dùng công cụ",
       "useToolsHint": "Công cụ chạy thật với từng câu hỏi cần đến: công cụ gửi tin sẽ gửi tin thật. Lệnh cần duyệt bị từ chối. Khi tắt, agent chỉ đọc kho tri thức.",
-      "answersWith": "Trả lời bằng",
+      "answersWith": "Kiểm tra gì",
       "prompt": "Prompt",
       "publishedPrompt": "Prompt đang chạy",
       "customPrompt": "Prompt khác",
       "customPromptHint": "Lấy sẵn từ bản nháp của agent. Bản thân agent không bị thay đổi.",
       "agentModel": "Model của agent",
-      "compare": "So sánh với prompt hoặc model khác",
+      "compare": "Thêm phương án để so sánh",
       "scoring": "Chấm thế nào",
       "scoringHint": "Điểm từ 0 đến 1, càng cao càng tốt. Tiêu chí riêng thì chỉ có đạt hoặc không đạt.",
       "needsExpected": "Bộ câu hỏi này không có đáp án mong đợi.",
@@ -2832,16 +2845,20 @@
       "embeddingHint": "Đo mức độ gần nghĩa của hai đoạn văn.",
       "chooseModel": "Chọn nhà cung cấp",
       "start": "Bắt đầu",
-      "cost": "Agent trả lời {{answers}} lượt. Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
+      "cost": "Các phương án trả lời {{answers}} lượt. Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
       "gaps": {
-        "agent": "Hãy chọn agent.",
         "questions": "Hãy chọn bộ câu hỏi.",
         "prompt": "Hãy viết prompt muốn thử.",
-        "sameVariants": "Hai phương án đang giống nhau. Hãy đổi prompt hoặc model của một bên.",
+        "sameVariants": "Có hai phương án giống nhau. Hãy đổi một bên.",
         "metrics": "Hãy chọn ít nhất một loại điểm hoặc viết một tiêu chí.",
         "judge": "Hãy chọn model chấm điểm.",
         "embedding": "Hãy chọn model embedding.",
-        "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái."
+        "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái.",
+        "approach": "Hãy chọn agent hoặc workflow cho từng phương án.",
+        "checking": "Đang kiểm tra workflow…",
+        "workflow": "Có workflow chưa hỏi được với lựa chọn hiện tại.",
+        "confirm": "Hãy xác nhận các bước của workflow sẽ chạy thật.",
+        "questionField": "Hãy chọn ô của workflow nhận câu hỏi."
       },
       "criteria": "Tiêu chí riêng",
       "criteriaHint": "Mỗi tiêu chí một câu. Model chấm xem từng câu trả lời có đạt không và nêu lý do.",
@@ -2850,19 +2867,32 @@
       "criterion": "Tiêu chí {{number}}",
       "criterionExample": "Từ chối lịch sự khi câu hỏi ngoài phạm vi",
       "addCriterion": "Thêm tiêu chí",
-      "removeCriterion": "Bỏ tiêu chí {{number}}"
+      "removeCriterion": "Bỏ tiêu chí {{number}}",
+      "kind": "Loại",
+      "workflow": "Workflow",
+      "chooseWorkflow": "Chọn workflow",
+      "version": "Phiên bản",
+      "questionField": "Ô nhận câu hỏi",
+      "questionFieldHint": "Các ô khác của bước Start để trống.",
+      "chooseField": "Chọn ô",
+      "baselineHint": "Các phương án khác được so với phương án này.",
+      "confirmActions": "Các bước này chạy thật, mỗi câu hỏi một lần: {{steps}}",
+      "costWorkflows": "Trong đó {{runs}} lượt là chạy workflow, không biết trước tốn bao nhiêu lượt gọi model.",
+      "workflowProblems": {
+        "waits": "Khi đánh giá không có ai trả lời workflow, mà các bước này phải chờ người: {{steps}}.",
+        "noQuestion": "Workflow này không nhận tin nhắn chat, cũng không có ô chữ nào, nên không hỏi được.",
+        "otherInputs": "Workflow này còn ô bắt buộc khác mà đánh giá không điền được."
+      }
     },
     "result": {
       "metric": "Điểm trung bình",
-      "difference": "B so với A",
-      "byQuestion": "Theo từng câu",
       "counts": "{{better}} tốt hơn, {{worse}} kém hơn, {{same}} bằng",
       "scored_one": "{{count}} câu",
       "scored_other": "{{count}} câu",
-      "tokens": "Token trả lời",
+      "tokens": "Token mỗi câu trả lời",
       "latency": "Thời gian trung bình",
       "seconds": "{{value}} giây",
-      "prompts": "Prompt đã dùng",
+      "prompts": "Đã hỏi cái gì",
       "withoutTools": "Chạy không dùng công cụ, trừ việc đọc kho tri thức.",
       "questions": "Từng câu hỏi",
       "expected": "Đáp án mong đợi",
@@ -2877,12 +2907,16 @@
       "criterion": "Tiêu chí",
       "ofQuestions": "Tiêu chí của từng câu hỏi",
       "passed": "{{passed}}/{{judged}} đạt",
-      "verdictCounts": "{{better}} chỉ B đạt, {{worse}} chỉ A đạt, {{same}} như nhau",
+      "verdictCounts": "{{better}} chỉ {{name}} đạt, {{worse}} chỉ A đạt, {{same}} như nhau",
       "criteriaMet": "đạt {{passed}}/{{judged}} tiêu chí",
       "onlyFailed": "Chỉ hiện câu không đạt tiêu chí ({{count}})",
       "pass": "Đạt",
       "fail": "Không đạt",
-      "notJudged": "Chưa chấm được"
+      "notJudged": "Chưa chấm được",
+      "baseline": "Chênh lệch là so với A, chỉ tính các câu cả hai cùng trả lời. Token và thời gian so theo trung bình.",
+      "openWorkflow": "Mở workflow",
+      "openRun": "Mở lần chạy",
+      "usageOfAnswer": "{{seconds}} giây · {{tokens}} token"
     },
     "generate": {
       "title": "Sinh từ tài liệu",
@@ -2939,7 +2973,8 @@
         "blocked_address": "Địa chỉ của model bị chính sách mạng chặn.",
         "internal_error": "Đã dừng vì lỗi ngoài dự kiến."
       }
-    }
+    },
+    "draftVersion": "Bản nháp"
   },
   "signUp": {
     "title": "Tạo tài khoản",

@@ -14,7 +14,7 @@ from enum import StrEnum
 from typing import Any, NewType, Protocol
 from uuid import UUID
 
-from enums.workflows import NodeRunStatus, RunTrigger, WorkflowRunStatus
+from enums.workflows import TRIALS, NodeRunStatus, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, WorkspaceId
 from services.channels.contracts import LinkButton, ValueButton
 from services.workflows.contracts import WorkflowId, WorkflowsError
@@ -25,7 +25,7 @@ WorkflowRunId = NewType("WorkflowRunId", UUID)
 TERMINAL = frozenset(
     {WorkflowRunStatus.SUCCEEDED, WorkflowRunStatus.FAILED, WorkflowRunStatus.STOPPED, WorkflowRunStatus.SKIPPED}
 )
-SILENT = frozenset({RunTrigger.TEST, RunTrigger.ERROR})
+SILENT = TRIALS | {RunTrigger.ERROR}
 """Runs whose failure starts no error handler: tests, and the handlers themselves."""
 
 # ---------- records ----------
@@ -259,6 +259,22 @@ class ChatStart:
     caller: Mapping[str, Any]
     report: Report
     """How the message is answered when the run ends."""
+
+
+@dataclass(frozen=True, slots=True)
+class TrialStart:
+    """A question an evaluation asks a workflow (spec EV-01). The graph is the evaluation's copy, not the workflow's
+    current one."""
+
+    workspace_id: WorkspaceId
+    workflow_id: WorkflowId
+    version: int | None
+    """None for a draft."""
+    graph: Mapping[str, Any]
+    run_id: WorkflowRunId
+    question: str
+    field: str | None
+    """The Start field that takes the question; None for a chat message."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -529,7 +545,7 @@ class WorkflowRunStore(Protocol):
     def mark_reported(self, run_id: WorkflowRunId) -> None: ...
 
     def has_open(self, workflow_id: WorkflowId) -> bool:
-        """Whether a run of the workflow is queued, running, or waiting."""
+        """Whether a run of the workflow is queued, running, or waiting. Runs of evaluations do not count."""
         ...
 
     def forget_before(self, cutoff: datetime) -> int:

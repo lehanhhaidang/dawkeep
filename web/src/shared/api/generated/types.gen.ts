@@ -158,6 +158,30 @@ export type AgentCallResponse = {
 };
 
 /**
+ * AgentVariantBody
+ */
+export type AgentVariantBody = {
+    /**
+     * App Id
+     */
+    app_id: string;
+    /**
+     * Kind
+     */
+    kind: 'agent';
+    /**
+     * None uses the agent's model.
+     */
+    model?: EvaluationModelBody | null;
+    /**
+     * Prompt
+     *
+     * None uses the agent's published prompt.
+     */
+    prompt?: string | null;
+};
+
+/**
  * AllowedChannelUserSchema
  */
 export type AllowedChannelUserSchema = {
@@ -202,7 +226,7 @@ export type AnonymousSessionRequest = {
 /**
  * AnswerStatus
  */
-export type AnswerStatus = 'pending' | 'running' | 'done' | 'failed';
+export type AnswerStatus = 'pending' | 'running' | 'asked' | 'done' | 'failed';
 
 /**
  * AnsweredQuestionResponse
@@ -583,6 +607,33 @@ export type AppUseResponse = {
      * Name
      */
     name: string;
+};
+
+/**
+ * ApproachResponse
+ *
+ * What a variant asks. Its agent or workflow may be deleted by now.
+ */
+export type ApproachResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    kind: VariantKind;
+    /**
+     * Of an agent.
+     */
+    model: EvaluationModelBody | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Version
+     *
+     * Of a workflow; null for its draft and for an agent.
+     */
+    version: number | null;
 };
 
 /**
@@ -2769,9 +2820,17 @@ export type EvaluationAnswerResponse = {
      */
     error_code: string | null;
     /**
+     * Input Tokens
+     */
+    input_tokens: number;
+    /**
      * Latency Ms
      */
     latency_ms: number;
+    /**
+     * Output Tokens
+     */
+    output_tokens: number;
     /**
      * Problems
      */
@@ -2791,6 +2850,12 @@ export type EvaluationAnswerResponse = {
      * Verdicts
      */
     verdicts: Array<VerdictResponse>;
+    /**
+     * Workflow Run Id
+     *
+     * The run that gave it. Runs are forgotten after a while.
+     */
+    workflow_run_id: string | null;
 };
 
 /**
@@ -2802,13 +2867,11 @@ export type EvaluationDetailResponse = {
      */
     answers: number;
     /**
-     * App Id
+     * Approaches
+     *
+     * One per variant, in order.
      */
-    app_id: string | null;
-    /**
-     * App Name
-     */
-    app_name: string;
+    approaches: Array<ApproachResponse>;
     /**
      * Comparison
      */
@@ -2870,10 +2933,6 @@ export type EvaluationDetailResponse = {
      */
     metrics: Array<MetricName>;
     /**
-     * Models
-     */
-    models: Array<string>;
-    /**
      * Question Set Name
      */
     question_set_name: string;
@@ -2911,13 +2970,11 @@ export type EvaluationResponse = {
      */
     answers: number;
     /**
-     * App Id
+     * Approaches
+     *
+     * One per variant, in order.
      */
-    app_id: string | null;
-    /**
-     * App Name
-     */
-    app_name: string;
+    approaches: Array<ApproachResponse>;
     /**
      * Created At
      */
@@ -2946,10 +3003,6 @@ export type EvaluationResponse = {
      * Metrics
      */
     metrics: Array<MetricName>;
-    /**
-     * Models
-     */
-    models: Array<string>;
     /**
      * Question Set Name
      */
@@ -4424,7 +4477,7 @@ export type MessageStatus = 'pending' | 'running' | 'waiting' | 'succeeded' | 'f
 /**
  * MetricComparisonResponse
  *
- * The second variant against the first, over questions where both have the score.
+ * A variant against the first, over questions where both have the score.
  */
 export type MetricComparisonResponse = {
     /**
@@ -4444,6 +4497,12 @@ export type MetricComparisonResponse = {
      * Same
      */
     same: number;
+    /**
+     * Variant
+     *
+     * Index into `variants`.
+     */
+    variant: number;
     /**
      * Worse
      */
@@ -6199,7 +6258,7 @@ export type RunStateResponse = {
 /**
  * RunTrigger
  */
-export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp' | 'chat' | 'sse';
+export type RunTrigger = 'error' | 'manual' | 'test' | 'schedule' | 'webhook' | 'form' | 'agent' | 'api' | 'mcp' | 'chat' | 'sse' | 'evaluation';
 
 /**
  * SandboxLimitsModel
@@ -6809,9 +6868,11 @@ export type StandaloneSettingsResponse = {
  */
 export type StartEvaluationBody = {
     /**
-     * App Id
+     * Confirm Actions
+     *
+     * The writing steps of the workflows really run, once per question.
      */
-    app_id: string;
+    confirm_actions?: boolean;
     /**
      * Criteria
      *
@@ -6833,13 +6894,15 @@ export type StartEvaluationBody = {
     /**
      * Use Tools
      *
-     * Tools really run. False keeps only reading the knowledge.
+     * The agents' tools really run. False keeps only reading the knowledge.
      */
     use_tools?: boolean;
     /**
      * Variants
+     *
+     * The first is the baseline of the comparison.
      */
-    variants: Array<VariantBody>;
+    variants: Array<AgentVariantBody | WorkflowVariantBody>;
 };
 
 /**
@@ -7942,20 +8005,9 @@ export type Values = {
 };
 
 /**
- * VariantBody
+ * VariantKind
  */
-export type VariantBody = {
-    /**
-     * None uses the agent's model.
-     */
-    model?: EvaluationModelBody | null;
-    /**
-     * Prompt
-     *
-     * None uses the agent's published prompt.
-     */
-    prompt?: string | null;
-};
+export type VariantKind = 'agent' | 'workflow';
 
 /**
  * VariantSummaryResponse
@@ -7965,6 +8017,7 @@ export type VariantSummaryResponse = {
      * Answered
      */
     answered: number;
+    approach: ApproachResponse;
     /**
      * Failed
      */
@@ -7981,15 +8034,16 @@ export type VariantSummaryResponse = {
      * Means
      */
     means: Array<MetricMeanResponse>;
-    model: EvaluationModelBody;
     /**
      * Output Tokens
      */
     output_tokens: number;
     /**
      * Prompt
+     *
+     * Of an agent.
      */
-    prompt: string;
+    prompt: string | null;
     /**
      * Verdicts
      */
@@ -7999,13 +8053,13 @@ export type VariantSummaryResponse = {
 /**
  * VerdictComparisonResponse
  *
- * Over questions judged for both variants.
+ * A variant against the first, over questions judged for both.
  */
 export type VerdictComparisonResponse = {
     /**
      * Better
      *
-     * Only the second variant passed.
+     * Only this variant passed.
      */
     better: number;
     /**
@@ -8022,6 +8076,12 @@ export type VerdictComparisonResponse = {
      * Same
      */
     same: number;
+    /**
+     * Variant
+     *
+     * Index into `variants`.
+     */
+    variant: number;
     /**
      * Worse
      *
@@ -8289,6 +8349,46 @@ export type WorkflowCallResponse = {
      */
     run_id: string;
     status: WorkflowRunStatus;
+};
+
+/**
+ * WorkflowFactsResponse
+ *
+ * What to know about a workflow before it is asked anything.
+ */
+export type WorkflowFactsResponse = {
+    /**
+     * Default Field
+     */
+    default_field: string | null;
+    /**
+     * Required Fields
+     */
+    required_fields: Array<string>;
+    /**
+     * Takes Chat
+     *
+     * The question arrives as a chat message; no field is needed.
+     */
+    takes_chat: boolean;
+    /**
+     * Text Fields
+     *
+     * Start fields that can take the question.
+     */
+    text_fields: Array<string>;
+    /**
+     * Waits
+     *
+     * Steps that wait for a person. With any, it cannot be evaluated.
+     */
+    waits: Array<string>;
+    /**
+     * Writes
+     *
+     * Steps that change something outside, once per question.
+     */
+    writes: Array<string>;
 };
 
 /**
@@ -8954,6 +9054,32 @@ export type WorkflowUseResponse = {
      * Name
      */
     name: string;
+};
+
+/**
+ * WorkflowVariantBody
+ */
+export type WorkflowVariantBody = {
+    /**
+     * Kind
+     */
+    kind: 'workflow';
+    /**
+     * Question Field
+     *
+     * The Start field that takes the question. None: a chat message.
+     */
+    question_field?: string | null;
+    /**
+     * Version
+     *
+     * None uses the draft.
+     */
+    version?: number | null;
+    /**
+     * Workflow Id
+     */
+    workflow_id: string;
 };
 
 /**
@@ -11776,6 +11902,43 @@ export type DownloadQuestionSetTemplateResponses = {
      */
     200: unknown;
 };
+
+export type CheckEvaluationWorkflowData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: {
+        /**
+         * Version
+         *
+         * None checks the draft.
+         */
+        version?: number | null;
+    };
+    url: '/console/api/evaluation/workflows/{workflow_id}';
+};
+
+export type CheckEvaluationWorkflowErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckEvaluationWorkflowError = CheckEvaluationWorkflowErrors[keyof CheckEvaluationWorkflowErrors];
+
+export type CheckEvaluationWorkflowResponses = {
+    /**
+     * Successful Response
+     */
+    200: WorkflowFactsResponse;
+};
+
+export type CheckEvaluationWorkflowResponse = CheckEvaluationWorkflowResponses[keyof CheckEvaluationWorkflowResponses];
 
 export type ListExternalApisData = {
     body?: never;

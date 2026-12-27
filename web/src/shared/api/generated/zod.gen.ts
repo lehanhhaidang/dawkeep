@@ -70,6 +70,7 @@ export const zAnonymousSessionRequest = z.object({
 export const zAnswerStatus = z.enum([
     'pending',
     'running',
+    'asked',
     'done',
     'failed'
 ]);
@@ -923,6 +924,16 @@ export const zEvaluationModelBody = z.object({
 });
 
 /**
+ * AgentVariantBody
+ */
+export const zAgentVariantBody = z.object({
+    app_id: z.uuid(),
+    kind: z.literal('agent'),
+    model: zEvaluationModelBody.nullish(),
+    prompt: z.string().max(100000).nullish()
+});
+
+/**
  * EvaluationStatus
  *
  * pending → running → completed | failed | cancelled. A run that ended can be continued, which sets it back to
@@ -1598,28 +1609,9 @@ export const zMetricName = z.enum([
 ]);
 
 /**
- * EvaluationResponse
- */
-export const zEvaluationResponse = z.object({
-    answers: z.int(),
-    app_id: z.uuid().nullable(),
-    app_name: z.string(),
-    created_at: z.iso.datetime(),
-    done: z.int(),
-    error_code: z.string().nullable(),
-    failed: z.int(),
-    finished_at: z.iso.datetime().nullable(),
-    id: z.uuid(),
-    metrics: z.array(zMetricName),
-    models: z.array(z.string()),
-    question_set_name: z.string(),
-    status: zEvaluationStatus
-});
-
-/**
  * MetricComparisonResponse
  *
- * The second variant against the first, over questions where both have the score.
+ * A variant against the first, over questions where both have the score.
  */
 export const zMetricComparisonResponse = z.object({
     better: z.int(),
@@ -1627,6 +1619,7 @@ export const zMetricComparisonResponse = z.object({
     difference: z.number().nullable(),
     metric: zMetricName,
     same: z.int(),
+    variant: z.int(),
     worse: z.int()
 });
 
@@ -2787,7 +2780,8 @@ export const zRunTrigger = z.enum([
     'api',
     'mcp',
     'chat',
-    'sse'
+    'sse',
+    'evaluation'
 ]);
 
 /**
@@ -4033,37 +4027,51 @@ export const zUpdateHttpCredentialBody = z.object({
 });
 
 /**
- * VariantBody
+ * VariantKind
  */
-export const zVariantBody = z.object({
-    model: zEvaluationModelBody.nullish(),
-    prompt: z.string().max(100000).nullish()
+export const zVariantKind = z.enum(['agent', 'workflow']);
+
+/**
+ * ApproachResponse
+ *
+ * What a variant asks. Its agent or workflow may be deleted by now.
+ */
+export const zApproachResponse = z.object({
+    id: z.uuid(),
+    kind: zVariantKind,
+    model: zEvaluationModelBody.nullable(),
+    name: z.string(),
+    version: z.int().nullable()
 });
 
 /**
- * StartEvaluationBody
+ * EvaluationResponse
  */
-export const zStartEvaluationBody = z.object({
-    app_id: z.uuid(),
-    criteria: z.array(z.string()).optional().default([]),
-    embedding: zEvaluationModelBody.nullish(),
-    judge: zEvaluationModelBody.nullish(),
+export const zEvaluationResponse = z.object({
+    answers: z.int(),
+    approaches: z.array(zApproachResponse),
+    created_at: z.iso.datetime(),
+    done: z.int(),
+    error_code: z.string().nullable(),
+    failed: z.int(),
+    finished_at: z.iso.datetime().nullable(),
+    id: z.uuid(),
     metrics: z.array(zMetricName),
-    question_set_id: z.uuid(),
-    use_tools: z.boolean().optional().default(true),
-    variants: z.array(zVariantBody).min(1).max(2)
+    question_set_name: z.string(),
+    status: zEvaluationStatus
 });
 
 /**
  * VerdictComparisonResponse
  *
- * Over questions judged for both variants.
+ * A variant against the first, over questions judged for both.
  */
 export const zVerdictComparisonResponse = z.object({
     better: z.int(),
     compared: z.int(),
     criterion: z.int().nullable(),
     same: z.int(),
+    variant: z.int(),
     worse: z.int()
 });
 
@@ -4081,13 +4089,13 @@ export const zVerdictCountResponse = z.object({
  */
 export const zVariantSummaryResponse = z.object({
     answered: z.int(),
+    approach: zApproachResponse,
     failed: z.int(),
     input_tokens: z.int(),
     mean_latency_ms: z.int().nullable(),
     means: z.array(zMetricMeanResponse),
-    model: zEvaluationModelBody,
     output_tokens: z.int(),
-    prompt: z.string(),
+    prompt: z.string().nullable(),
     verdicts: z.array(zVerdictCountResponse)
 });
 
@@ -4096,8 +4104,7 @@ export const zVariantSummaryResponse = z.object({
  */
 export const zEvaluationDetailResponse = z.object({
     answers: z.int(),
-    app_id: z.uuid().nullable(),
-    app_name: z.string(),
+    approaches: z.array(zApproachResponse),
     comparison: z.array(zMetricComparisonResponse),
     created_at: z.iso.datetime(),
     criteria: z.array(z.string()),
@@ -4114,7 +4121,6 @@ export const zEvaluationDetailResponse = z.object({
     judge_output_tokens: z.int(),
     judge_requests: z.int(),
     metrics: z.array(zMetricName),
-    models: z.array(z.string()),
     question_set_name: z.string(),
     status: zEvaluationStatus,
     use_tools: z.boolean(),
@@ -4138,12 +4144,15 @@ export const zEvaluationAnswerResponse = z.object({
     answer: z.string(),
     contexts: z.array(z.string()),
     error_code: z.string().nullable(),
+    input_tokens: z.int(),
     latency_ms: z.int(),
+    output_tokens: z.int(),
     problems: z.array(zMetricProblemResponse),
     scores: z.record(z.string(), z.number()),
     status: zAnswerStatus,
     tools: z.array(z.string()),
-    verdicts: z.array(zVerdictResponse)
+    verdicts: z.array(zVerdictResponse),
+    workflow_run_id: z.uuid().nullable()
 });
 
 /**
@@ -4249,6 +4258,20 @@ export const zWorkflowCallRequest = z.object({
     external_user_id: z.string().max(128).nullish(),
     inputs: z.record(z.string(), z.unknown()).optional(),
     response_mode: z.enum(['blocking', 'async']).optional().default('blocking')
+});
+
+/**
+ * WorkflowFactsResponse
+ *
+ * What to know about a workflow before it is asked anything.
+ */
+export const zWorkflowFactsResponse = z.object({
+    default_field: z.string().nullable(),
+    required_fields: z.array(z.string()),
+    takes_chat: z.boolean(),
+    text_fields: z.array(z.string()),
+    waits: z.array(z.string()),
+    writes: z.array(z.string())
 });
 
 /**
@@ -4520,6 +4543,30 @@ export const zWorkflowUseResponse = z.object({
     id: z.uuid(),
     kind: zAppUseKind,
     name: z.string()
+});
+
+/**
+ * WorkflowVariantBody
+ */
+export const zWorkflowVariantBody = z.object({
+    kind: z.literal('workflow'),
+    question_field: z.string().max(200).nullish(),
+    version: z.int().gte(1).nullish(),
+    workflow_id: z.uuid()
+});
+
+/**
+ * StartEvaluationBody
+ */
+export const zStartEvaluationBody = z.object({
+    confirm_actions: z.boolean().optional().default(false),
+    criteria: z.array(z.string()).optional().default([]),
+    embedding: zEvaluationModelBody.nullish(),
+    judge: zEvaluationModelBody.nullish(),
+    metrics: z.array(zMetricName),
+    question_set_id: z.uuid(),
+    use_tools: z.boolean().optional().default(true),
+    variants: z.array(z.union([zAgentVariantBody, zWorkflowVariantBody])).min(1).max(4)
 });
 
 /**
@@ -5461,6 +5508,19 @@ export const zListEvaluationRowsQuery = z.object({
  * Successful Response
  */
 export const zListEvaluationRowsResponse = z.array(zEvaluationRowResponse);
+
+export const zCheckEvaluationWorkflowPath = z.object({
+    workflow_id: z.uuid()
+});
+
+export const zCheckEvaluationWorkflowQuery = z.object({
+    version: z.int().gte(1).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zCheckEvaluationWorkflowResponse = zWorkflowFactsResponse;
 
 /**
  * Response List External Apis

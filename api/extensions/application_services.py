@@ -9,6 +9,7 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -131,6 +132,7 @@ from repositories.evaluation.evaluation_repository import SqlEvaluationStore
 from repositories.evaluation.generation_repository import SqlQuestionGenerationStore
 from repositories.evaluation.passage_repository import SqlPassageSource
 from repositories.evaluation.question_set_repository import SqlQuestionSetStore
+from repositories.evaluation.snapshot_repository import SqlSnapshotSource
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.http_credentials.credential_repository import SqlHttpCredentialStore
@@ -246,6 +248,7 @@ from services.workflows.agents import WorkflowAgentService
 from services.workflows.answers import PublicAnswers
 from services.workflows.bots import WorkflowBotService
 from services.workflows.chats import ChatAnswers, ChatReplies, WorkflowChatService
+from services.workflows.evaluation import WorkflowTrials
 from services.workflows.listeners import WorkflowListeners
 from services.workflows.packages import Choice, WorkflowPackages
 from services.workflows.questions import ChatQuestions
@@ -680,7 +683,9 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         embeddings=embeddings,
         managed=lent_models,
     )
-    evaluation = _evaluation_slice(settings, limits, session_factory, redis, chat_runs, chat_store, scoring)
+    evaluation = _evaluation_slice(
+        settings, limits, session_factory, redis, chat_runs, chat_store, scoring, workflow.trials
+    )
     generation = _generation_slice(
         settings,
         limits,
@@ -896,6 +901,7 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
     chat_runs: ChatRunService,
     conversations: SqlChatStore,
     scoring: EvaluationService,
+    trials: WorkflowTrials,
 ) -> _EvaluationSlice:
     question_sets, store = SqlQuestionSetStore(session_factory), SqlEvaluationStore(session_factory)
     queue = CeleryEvaluationQueue(settings.REDIS_URL)
@@ -911,6 +917,8 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             queue=queue,
             workbooks=Spreadsheets(),
             max_active=lambda: limits().evaluations_at_once,
+            workflows=trials,
+            snapshots=SqlSnapshotSource(session_factory),
         ),
         worker=EvaluationWorker(
             store=store,
@@ -919,6 +927,8 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             lock=RedisEvaluationLock(redis),
             queue=queue,
             parallel=settings.EVALUATION_PARALLEL_ROWS,
+            workflows=trials,
+            workflow_timeout=timedelta(seconds=settings.EVALUATION_WORKFLOW_TIMEOUT_SECONDS),
         ),
     )
 
@@ -1160,6 +1170,8 @@ class WorkflowSlice:
     resources: WorkflowResources
     packages: WorkflowPackages
     runs: WorkflowRunService
+    trials: WorkflowTrials
+    """Its workflows as an evaluation asks them."""
     requests: WorkflowRequestService
     connections: ConnectionService
     """Built with the workflows because Send nodes deliver through it (spec P4-08)."""
@@ -1338,6 +1350,7 @@ def _workflow_slice(
         resources=resources,
         packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),
         runs=runs,
+        trials=WorkflowTrials(store, runs, parts.chat_store),
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
         chats=WorkflowChatService(chat_messages, runs, answers, questions),
         questions=questions,

@@ -7,8 +7,9 @@ import { cx, ListCard } from "@/shared/ui";
 
 import { VARIANT_NAMES } from "./evaluation-style";
 import { CELL, HEAD } from "./score-table";
+import { VariantHeading } from "./variant-heading";
 
-/** How many answers met each criterion and, for two variants, where only one of them did. */
+/** How many answers met each criterion and, against the first variant, where only one of the two did. */
 export function CriteriaTable({ evaluation }: { evaluation: EvaluationDetailResponse }) {
   const { t } = useTranslation();
   const { criteria, criteria_comparison: comparison, variants } = evaluation;
@@ -24,11 +25,9 @@ export function CriteriaTable({ evaluation }: { evaluation: EvaluationDetailResp
               <th className="px-4 py-2.5 font-medium">{t("evaluation.new.criteria")}</th>
               {variants.map((variant, index) => (
                 <th key={index} className={HEAD}>
-                  {compares ? `${VARIANT_NAMES[index]} · ` : null}
-                  {variant.model.model}
+                  <VariantHeading approach={variant.approach} index={index} compares={compares} />
                 </th>
               ))}
-              {compares ? <th className={HEAD}>{t("evaluation.result.byQuestion")}</th> : null}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -39,25 +38,31 @@ export function CriteriaTable({ evaluation }: { evaluation: EvaluationDetailResp
                     ? t("evaluation.result.ofQuestions")
                     : (criteria[criterion] ?? "–")}
                 </th>
-                {variants.map((variant, index) => (
-                  <td key={index} className={cx(CELL, "whitespace-nowrap")}>
-                    {variant.verdicts[row]?.judged
-                      ? t("evaluation.result.passed", {
-                          passed: variant.verdicts[row].passed,
-                          judged: variant.verdicts[row].judged,
-                        })
-                      : "–"}
-                  </td>
-                ))}
-                {comparison[row] ? (
-                  <td className={cx(CELL, "text-xs whitespace-nowrap text-muted")}>
-                    {t("evaluation.result.verdictCounts", {
-                      better: comparison[row].better,
-                      worse: comparison[row].worse,
-                      same: comparison[row].same,
-                    })}
-                  </td>
-                ) : null}
+                {variants.map((variant, index) => {
+                  const against = comparison.find(
+                    (found) => found.variant === index && found.criterion === criterion,
+                  );
+                  return (
+                    <td key={index} className={cx(CELL, "whitespace-nowrap")}>
+                      {variant.verdicts[row]?.judged
+                        ? t("evaluation.result.passed", {
+                            passed: variant.verdicts[row].passed,
+                            judged: variant.verdicts[row].judged,
+                          })
+                        : "–"}
+                      {against ? (
+                        <div className="text-xs text-muted">
+                          {t("evaluation.result.verdictCounts", {
+                            name: VARIANT_NAMES[index],
+                            better: against.better,
+                            worse: against.worse,
+                            same: against.same,
+                          })}
+                        </div>
+                      ) : null}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

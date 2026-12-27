@@ -1,15 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  type ApproachResponse,
   type EvaluationAnswerResponse,
   type EvaluationDetailResponse,
   type EvaluationRowResponse,
   type VerdictResponse,
   useApiErrorText,
 } from "@/shared/api";
+import { useFormat } from "@/shared/i18n";
+import { ROUTES } from "@/shared/routes";
 import {
   ListProgress,
   Badge,
@@ -67,7 +71,12 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
       {rows.data ? (
         <ListCard>
           {rows.data.map((row) => (
-            <AnswerRow key={row.position} row={row} criteria={evaluation.criteria} />
+            <AnswerRow
+              key={row.position}
+              row={row}
+              criteria={evaluation.criteria}
+              approaches={evaluation.approaches}
+            />
           ))}
         </ListCard>
       ) : null}
@@ -98,7 +107,15 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
   );
 }
 
-function AnswerRow({ row, criteria }: { row: EvaluationRowResponse; criteria: string[] }) {
+function AnswerRow({
+  row,
+  criteria,
+  approaches,
+}: {
+  row: EvaluationRowResponse;
+  criteria: string[];
+  approaches: ApproachResponse[];
+}) {
   const { t, i18n } = useTranslation();
   const compares = row.answers.length > 1;
   return (
@@ -139,6 +156,7 @@ function AnswerRow({ row, criteria }: { row: EvaluationRowResponse; criteria: st
             <Answer
               key={index}
               answer={answer}
+              approach={approaches[index]}
               criterionOf={({ criterion }) =>
                 (criterion === null ? row.criterion : criteria[criterion]) ?? "–"
               }
@@ -153,14 +171,17 @@ function AnswerRow({ row, criteria }: { row: EvaluationRowResponse; criteria: st
 
 function Answer({
   answer,
+  approach,
   criterionOf,
   name,
 }: {
   answer: EvaluationAnswerResponse;
+  approach: ApproachResponse | undefined;
   criterionOf: (verdict: VerdictResponse) => string;
   name?: string;
 }) {
   const { t, i18n } = useTranslation();
+  const format = useFormat();
   const code = answer.error_code;
   const errorKey = `evaluation.answerErrors.${code}`;
   return (
@@ -174,7 +195,7 @@ function Answer({
         </p>
       ) : null}
       <Block
-        title={name ? t("evaluation.variant", { name }) : t("evaluation.result.answer")}
+        title={name ? `${name} · ${approach?.name ?? ""}` : t("evaluation.result.answer")}
         text={answer.answer || "–"}
       />
       <div className="flex flex-wrap gap-1.5">
@@ -203,6 +224,22 @@ function Answer({
           ))}
         </ul>
       ) : null}
+      <p className="flex flex-wrap gap-x-3 text-xs text-muted tabular-nums">
+        <span>
+          {t("evaluation.result.usageOfAnswer", {
+            seconds: format.number(Math.round(answer.latency_ms / 100) / 10),
+            tokens: format.number(answer.input_tokens + answer.output_tokens),
+          })}
+        </span>
+        {approach?.kind === "workflow" && answer.workflow_run_id ? (
+          <Link
+            href={ROUTES.workflowRuns(approach.id, answer.workflow_run_id)}
+            className="text-primary hover:underline"
+          >
+            {t("evaluation.result.openRun")}
+          </Link>
+        ) : null}
+      </p>
       {answer.tools.length > 0 ? (
         <p className="text-xs break-words text-muted">
           {t("evaluation.result.tools", { tools: answer.tools.join(", ") })}

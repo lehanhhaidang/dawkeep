@@ -4,6 +4,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import type {
+  ApproachResponse,
   EvaluationAnswerResponse,
   EvaluationDetailResponse,
   EvaluationRowResponse,
@@ -13,9 +14,24 @@ import { TooltipProvider } from "@/shared/ui";
 
 import { EvaluationDetailPage } from "./evaluation-detail-page";
 
-const variant = (model: string, mean: number) => ({
-  prompt: `Prompt of ${model}`,
+const approach = (model: string): ApproachResponse => ({
+  kind: "agent",
+  id: "app",
+  name: "Support",
+  version: null,
   model: { provider: "openai", model },
+});
+const FLOW: ApproachResponse = {
+  kind: "workflow",
+  id: "wf",
+  name: "Refund flow",
+  version: 3,
+  model: null,
+};
+
+const variant = (model: string, mean: number) => ({
+  approach: approach(model),
+  prompt: `Prompt of ${model}` as string | null,
   means: [{ metric: "faithfulness" as const, mean, scored: 2 }],
   verdicts: [
     { criterion: 0, passed: model === "large" ? 2 : 1, judged: 2 },
@@ -30,19 +46,17 @@ const variant = (model: string, mean: number) => ({
 
 const DETAIL: EvaluationDetailResponse = {
   id: "ev",
-  app_id: "app",
-  app_name: "Support",
   question_set_name: "Refunds",
   status: "completed",
   error_code: null,
   metrics: ["faithfulness"],
   criteria: ["Is polite."],
   criteria_comparison: [
-    { criterion: 0, compared: 2, better: 1, worse: 0, same: 1 },
-    { criterion: null, compared: 0, better: 0, worse: 0, same: 0 },
+    { variant: 1, criterion: 0, compared: 2, better: 1, worse: 0, same: 1 },
+    { variant: 1, criterion: null, compared: 0, better: 0, worse: 0, same: 0 },
   ],
   failed_criteria: 1,
-  models: ["small", "large"],
+  approaches: [approach("small"), approach("large")],
   answers: 4,
   done: 4,
   failed: 0,
@@ -56,7 +70,15 @@ const DETAIL: EvaluationDetailResponse = {
   judge_output_tokens: 234,
   variants: [variant("small", 0.5), variant("large", 0.75)],
   comparison: [
-    { metric: "faithfulness", compared: 2, difference: 0.25, better: 1, worse: 0, same: 1 },
+    {
+      variant: 1,
+      metric: "faithfulness",
+      compared: 2,
+      difference: 0.25,
+      better: 1,
+      worse: 0,
+      same: 1,
+    },
   ],
 };
 
@@ -64,6 +86,9 @@ const answer = (change: Partial<EvaluationAnswerResponse>): EvaluationAnswerResp
   answer: "Within 30 days.",
   contexts: [],
   error_code: null,
+  input_tokens: 300,
+  output_tokens: 20,
+  workflow_run_id: null,
   latency_ms: 1000,
   problems: [],
   scores: { faithfulness: 1 },
@@ -146,7 +171,7 @@ it("puts both variants side by side and says how the second did", () => {
 
 it("explains a missing score and a missing answer", () => {
   show();
-  expect(document.body.textContent).toContain("Faithfulness: the agent used no knowledge");
+  expect(document.body.textContent).toContain("Faithfulness: no knowledge was used");
   expect(document.body.textContent).toContain("too many at once");
 });
 
@@ -188,4 +213,37 @@ it("shows only the questions that failed a criterion", () => {
   show();
   fireEvent.click(screen.getByRole("switch", { name: /failed a criterion \(1\)/ }));
   expect(state.asked).toEqual({ page: 0, failedCriteria: true, active: false });
+});
+
+it("compares a workflow with an agent, and leads to the run behind an answer", () => {
+  const flow = { ...variant("large", 0.75), approach: FLOW, prompt: null, output_tokens: 140 };
+  ROWS[0]!.answers[1] = answer({ workflow_run_id: "run" });
+  show({ approaches: [approach("small"), FLOW], variants: [variant("small", 0.5), flow] });
+
+  const table = within(screen.getAllByRole("table")[0]!);
+  expect(table.getByRole("columnheader", { name: /B · Refund flow/ }).textContent).toContain(
+    "Version 3",
+  );
+  // 120 tokens for two answers against 240: twice as many.
+  expect(table.getByRole("row", { name: /Tokens per answer/ }).textContent).toContain("60120+100%");
+  expect(
+    screen.getByRole("link", { name: "Open the run", hidden: true }).getAttribute("href"),
+  ).toBe("/workflows/wf/runs?run=run");
+});
+
+it("shows every variant against the first", () => {
+  const third = { ...DETAIL.comparison[0]!, variant: 2, difference: -0.1, better: 0, worse: 2 };
+  show({
+    approaches: [approach("small"), approach("large"), FLOW],
+    variants: [variant("small", 0.5), variant("large", 0.75), variant("tiny", 0.4)],
+    comparison: [...DETAIL.comparison, third],
+  });
+  const cells = within(
+    within(screen.getAllByRole("table")[0]!).getByRole("row", { name: /Faithfulness/ }),
+  ).getAllByRole("cell");
+  expect(cells.map((cell) => /[+-]0\.\d\d/.exec(cell.textContent)?.[0])).toEqual([
+    undefined,
+    "+0.25",
+    "-0.10",
+  ]);
 });

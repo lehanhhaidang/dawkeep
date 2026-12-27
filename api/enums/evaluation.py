@@ -43,9 +43,17 @@ class EvaluationStatus(StrEnum):
 ACTIVE_EVALUATIONS = (EvaluationStatus.PENDING, EvaluationStatus.RUNNING)
 
 
+class VariantKind(StrEnum):
+    AGENT = "agent"
+    WORKFLOW = "workflow"
+
+
 class AnswerStatus(StrEnum):
     PENDING = "pending"
     RUNNING = "running"
+    """A worker answers it now, with an agent."""
+    ASKED = "asked"
+    """A workflow run answers it; no worker waits (spec EV-01)."""
     DONE = "done"
     FAILED = "failed"
 

@@ -2,9 +2,9 @@
 
 ## What it does
 
-Measures how good an agent's answers are. The agent answers a list of questions, and another model, the **judge**, scores the answers. Two prompts or two models can be compared on the same questions.
+Measures how good answers are, and which way of answering is better. Up to four **variants** answer the same questions, and another model, the **judge**, scores the answers. A variant is an agent, with its own or another prompt and model, or a workflow in any version.
 
-**One evaluation:** choose questions and an agent → see the estimated number of calls → run in the background → read averages, single answers, and the comparison.
+**One evaluation:** choose questions and variants → see the estimated number of calls → run in the background → read averages, single answers, and how each variant did against the first one, the baseline.
 
 | Part | Details |
 |---|---|
@@ -12,11 +12,14 @@ Measures how good an agent's answers are. The agent answers a list of questions,
 | Answer scores | Faithfulness, answer relevancy, answer correctness, semantic similarity |
 | Search scores | Context precision, context recall, context relevance |
 | Own criteria | A plain sentence, judged as pass or fail with a reason |
+| Usage | Tokens and time of every answer, compared with the baseline |
 | Results | Shown on the page, or downloaded as a spreadsheet |
 
-Tools really run during an evaluation, unless they are turned off for it. Calls that need approval are refused, and workflows are never started.
+An agent's tools really run during an evaluation, unless they are turned off for it. Calls that need approval are refused.
 
-**Not supported yet:** scoring live conversations, and sending traces to an outside service.
+**A workflow** gets each question as a chat message, or in one text field of its Start step. Its answer is what its Reply steps say, or what its End step names. Replies are not sent to anyone. Other steps that change something outside really run, so the admin confirms them first. A workflow that waits for a person is refused.
+
+**Not supported yet:** scoring single steps of a workflow, checks without a judge, asking each question several times, scoring live conversations, and sending traces to an outside service.
 
 ## Technology and techniques
 
@@ -29,13 +32,15 @@ Tools really run during an evaluation, unless they are turned off for it. Calls 
 | Long runs | A few answers per task, then the next task | Chats are not blocked, and a stopped run can continue |
 | Generated questions | One call writes a question, a second call checks it | Weak questions are dropped before a person sees them |
 | Review | Generated questions must be accepted first | Models also write wrong questions and answers |
-| Kept results | Questions, prompt, and model are copied at the start | Later edits do not change old results |
+| Kept results | Questions, prompts, models, and workflow graphs are copied at the start | Later edits do not change old results |
+| Record of the setup | Knowledge bases, retrieval settings, and agents a variant uses are written down, not frozen | An old result can be explained |
+| Workflows | An ordinary run with the trigger `evaluation`; no worker waits for it | With every worker waiting, the runs they wait for would never start |
 
 **What we measured:** in our test of 40 rows in four languages, `gpt-4o` separated right from wrong answers for all 20 questions, and `gpt-4o-mini` for 14 of 20. A strong judge matters more than the language.
 
 ## Where the code is
 
-`api/services/evaluation/`, `api/adapters/evaluation/`, `api/tasks/evaluation.py`, `web/src/features/evaluation/`. User guide: [evaluation](../../guide/15-evaluation.md).
+`api/services/evaluation/`, `api/adapters/evaluation/`, `api/services/workflows/evaluation.py` (workflows as an evaluation asks them), `api/tasks/evaluation.py`, `web/src/features/evaluation/`. User guide: [evaluation](../../guide/15-evaluation.md).
 
 ## Before you change it
 
@@ -44,10 +49,14 @@ Tools really run during an evaluation, unless they are turned off for it. Calls 
 | Rule | Where it lives |
 |---|---|
 | The API never loads Ragas or LangChain | `api/.importlinter`, `test_scoring_library_isolation.py` |
-| An evaluation copies its questions, prompt, model, and criteria when it starts | `services/evaluation/runs.py` |
+| An evaluation copies its questions, criteria, prompts, models, and workflow graphs when it starts, and runs those copies | `services/evaluation/runs.py`, `evaluation_runs.snapshots` |
 | A judge that fails gives "not judged", never a low score | `adapters/evaluation/ragas/orchestration.py` |
 | The number of calls is shown before anything is paid for | `evaluation-draft.ts` |
-| Workflow tools never run, and calls that need approval are refused | `services/evaluation/agent_answers.py` |
+| Workflow tools of an agent never run, and calls that need approval are refused | `services/evaluation/agent_answers.py` |
+| A workflow run of an evaluation is a trial: no Reply is sent, no error workflow starts, no item counts as seen, and no schedule skips because of it | `TRIALS` in `enums/workflows.py`, `has_open` in `run_repository.py` |
+| Steps that write run only after the admin confirmed them by name; a workflow that waits for a person is refused | `EvaluationRunService.start` |
+| No worker waits for a workflow run | `Progress.WAITING` in `services/evaluation/worker.py` |
+| The id of a workflow run is stored before the run exists, so a dead worker's runs are found, not started twice | `claim` in `evaluation_repository.py` |
 | Generated questions cannot be used before a person accepts them | `services/evaluation/question_generation.py` |
 | Answers and passages are given to the judge as data, never inside its instructions | `adapters/evaluation/` |
 
@@ -58,14 +67,15 @@ Tools really run during an evaluation, unless they are turned off for it. Calls 
 | Add a score | `MetricName`, its description in `services/evaluation/contracts.py`, its fields in `orchestration.py`, its Ragas class in `wrappers.py`, the estimated calls, and the texts |
 | Upgrade Ragas | Count the calls per score again, and score a few rows with a real model |
 | Change the question file | The template, the reader, the result file, and the guide |
+| Add a step type to workflows that answers, finds knowledge, or waits for a person | `_gather` and `_waits` in `services/workflows/evaluation.py` |
 | Change how agents answer | Check that evaluations still answer without memory of earlier questions |
 
 ### Tests to run
 
 ```bash
 # in api/
-uv run pytest tests/unit/services/evaluation tests/unit/adapters/evaluation
-uv run pytest tests/integration/controllers/test_evaluation.py tests/integration/controllers/test_question_generation.py   # needs Docker
+uv run pytest tests/unit/services/evaluation tests/unit/adapters/evaluation tests/unit/services/workflows/test_evaluation.py
+uv run pytest tests/integration/controllers/test_evaluation.py tests/integration/controllers/test_evaluation_workflows.py tests/integration/controllers/test_question_generation.py   # needs Docker
 
 # in web/
 pnpm vitest run src/features/evaluation
@@ -82,6 +92,7 @@ These tests use fake judges. A check with a real model costs money, so agree on 
 | A separate worker for evaluations | Not needed. Short tasks leave room for chats |
 | Versions of question sets | Not needed. Old results keep their own copy |
 | Sending traces to Langfuse | Put off |
+| `pydantic-evals`, or the experiments of Ragas, to run evaluations | Not used. They run every case inside one process; an evaluation here outlives its worker |
 
 ## Sources
 
@@ -89,6 +100,8 @@ These tests use fake judges. A check with a real model costs money, so agree on 
 |---|---|
 | [Ragas](https://docs.ragas.io/) | The metrics |
 | [promptfoo: LLM rubric](https://www.promptfoo.dev/docs/configuration/expected-outputs/model-graded/llm-rubric/) | A criterion written as a sentence |
+| [n8n](https://docs.n8n.io/) (behavior only, no code) | Versions of a workflow as variants, tokens and time for every run |
+| [Langfuse](https://langfuse.com/docs/evaluation/experiments/compare-experiments), [Braintrust](https://www.braintrust.dev/docs/evaluate/compare-experiments) | A baseline the others are compared with |
 | [Hamel Husain: pass or fail](https://hamel.dev/blog/posts/evals-faq/why-do-you-recommend-binary-passfail-evaluations-instead-of-1-5-ratings-likert-scales.html) | Pass or fail instead of a scale |
 | [Giskard](https://legacy-docs.giskard.ai/en/stable/open_source/testset_generation/testset_generation/index.html) | Different kinds of generated questions |
 | [Langfuse: datasets](https://langfuse.com/docs/evaluation/experiments/datasets) and LangSmith | Adding a question from a real conversation, and reviewing generated ones |

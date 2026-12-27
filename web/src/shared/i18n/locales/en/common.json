@@ -221,7 +221,12 @@
     "workflow_in_use": "This workflow is still in use. Stop using it there first.",
     "workflow_tool_not_found": "This tool no longer exists.",
     "workflow_tool_invalid": "Choose a workflow, and fill in the name and description.",
-    "workflow_already_tool": "This workflow is already offered as a tool."
+    "workflow_already_tool": "This workflow is already offered as a tool.",
+    "workflow_takes_no_question": "This workflow takes neither chat messages nor a text field, so it cannot be asked a question.",
+    "question_field_needed": "Choose the field of the workflow that takes the question.",
+    "workflow_needs_other_inputs": "This workflow has other required fields, which an evaluation cannot fill in.",
+    "workflow_waits_for_person": "This workflow waits for a person, and nobody answers during an evaluation.",
+    "confirmation_required": "Confirm first that the steps of the workflows really run."
   },
   "nav": {
     "label": "Main",
@@ -2066,7 +2071,8 @@
       "api": "API",
       "mcp": "MCP",
       "agent": "Agent",
-      "sse": "Event stream"
+      "sse": "Event stream",
+      "evaluation": "Evaluation"
     },
     "fields": {
       "model": "Model",
@@ -2673,7 +2679,7 @@
   },
   "evaluation": {
     "title": "Evaluation",
-    "description": "Ask an agent a list of questions and score its answers, or compare two prompts or models.",
+    "description": "Ask agents and workflows the same questions, score their answers, and see which does better.",
     "runs": "Evaluations",
     "empty": "No evaluations yet. Upload a question set, then start one.",
     "variant": "Variant {{name}}",
@@ -2698,7 +2704,8 @@
       "pending": "Waiting",
       "running": "Answering…",
       "done": "No score",
-      "failed": "Failed"
+      "failed": "Failed",
+      "asked": "Workflow running…"
     },
     "failures": {
       "judge_not_configured": "The judge's provider has no credentials any more. Add them, then continue.",
@@ -2715,10 +2722,16 @@
       "tool_limit_reached": "The agent used too many tool calls.",
       "scoring_failed": "The answer could not be scored because of an unexpected error.",
       "interrupted": "The worker stopped twice while answering.",
-      "internal_error": "Something went wrong while answering."
+      "internal_error": "Something went wrong while answering.",
+      "agent_deleted": "The agent was deleted.",
+      "workflow_deleted": "The workflow was deleted.",
+      "workflow_stopped": "The workflow run was stopped.",
+      "workflow_gave_no_answer": "The workflow ended without saying anything.",
+      "answer_timed_out": "The workflow took too long and was stopped.",
+      "invalid_inputs": "The workflow does not accept this question in that field."
     },
     "problems": {
-      "missing_contexts": "the agent used no knowledge",
+      "missing_contexts": "no knowledge was used",
       "missing_expected_answer": "no expected answer",
       "judge_failed": "the judge failed",
       "embedding_failed": "the embedding model failed",
@@ -2813,22 +2826,22 @@
     "new": {
       "title": "New evaluation",
       "description": "Every question is asked in a new conversation, without memory.",
-      "subject": "What to test",
-      "subjectHint": "The agent answers with its own knowledge.",
+      "subject": "Questions",
+      "subjectHint": "Every variant below gets the same questions.",
       "agent": "Agent",
       "chooseAgent": "Choose an agent",
       "questions": "Question set",
       "chooseQuestions": "Choose a question set",
       "noSets": "Upload a question set first.",
-      "useTools": "Let the agent use its tools",
+      "useTools": "Let the agents use their tools",
       "useToolsHint": "Tools really run, once per question that needs them: a tool that sends messages sends them. Calls that need approval are refused. Turned off, the agent only reads its knowledge.",
-      "answersWith": "Answers with",
+      "answersWith": "What to test",
       "prompt": "Prompt",
       "publishedPrompt": "The published prompt",
       "customPrompt": "Another prompt",
       "customPromptHint": "Starts from the agent's draft. The agent itself does not change.",
       "agentModel": "The agent's model",
-      "compare": "Compare with another prompt or model",
+      "compare": "Add a variant to compare",
       "scoring": "How to score",
       "scoringHint": "Scores run from 0 to 1, and higher is better. Your own criteria are passed or failed.",
       "needsExpected": "This question set has no expected answers.",
@@ -2838,16 +2851,20 @@
       "embeddingHint": "Measures how close two texts are in meaning.",
       "chooseModel": "Choose a provider",
       "start": "Start",
-      "cost": "The agent gives {{answers}} answers. Scoring takes about {{calls}} judge calls.",
+      "cost": "The variants give {{answers}} answers. Scoring takes about {{calls}} judge calls.",
       "gaps": {
-        "agent": "Choose an agent.",
         "questions": "Choose a question set.",
         "prompt": "Write the prompt to try.",
-        "sameVariants": "The two variants are the same. Change the prompt or the model of one.",
+        "sameVariants": "Two variants are the same. Change one of them.",
         "metrics": "Choose at least one score or write a criterion.",
         "judge": "Choose the judge model.",
         "embedding": "Choose the embedding model.",
-        "sameCriteria": "Two criteria are the same. Change or remove one."
+        "sameCriteria": "Two criteria are the same. Change or remove one.",
+        "approach": "Choose what each variant asks.",
+        "checking": "Checking the workflow…",
+        "workflow": "One of the workflows cannot be asked like this.",
+        "confirm": "Confirm that the steps of the workflows really run.",
+        "questionField": "Choose the field of the workflow that takes the question."
       },
       "criteria": "Your own criteria",
       "criteriaHint": "One sentence each. The judge says for every answer whether it meets them, and why.",
@@ -2856,19 +2873,32 @@
       "criterion": "Criterion {{number}}",
       "criterionExample": "Politely declines questions outside its scope",
       "addCriterion": "Add criterion",
-      "removeCriterion": "Remove criterion {{number}}"
+      "removeCriterion": "Remove criterion {{number}}",
+      "kind": "Kind",
+      "workflow": "Workflow",
+      "chooseWorkflow": "Choose a workflow",
+      "version": "Version",
+      "questionField": "Field that takes the question",
+      "questionFieldHint": "The other fields of the Start step stay empty.",
+      "chooseField": "Choose a field",
+      "baselineHint": "The others are compared with this one.",
+      "confirmActions": "These steps really run, once per question: {{steps}}",
+      "costWorkflows": "{{runs}} of them are workflow runs, whose model calls are not known beforehand.",
+      "workflowProblems": {
+        "waits": "Nobody answers a workflow during an evaluation, but these steps wait for a person: {{steps}}.",
+        "noQuestion": "This workflow takes neither chat messages nor a text field, so it cannot be asked a question.",
+        "otherInputs": "This workflow has other required fields, which an evaluation cannot fill in."
+      }
     },
     "result": {
       "metric": "Average score",
-      "difference": "B against A",
-      "byQuestion": "By question",
       "counts": "{{better}} better, {{worse}} worse, {{same}} same",
       "scored_one": "{{count}} scored",
       "scored_other": "{{count}} scored",
-      "tokens": "Tokens of the answers",
+      "tokens": "Tokens per answer",
       "latency": "Average time",
       "seconds": "{{value}} s",
-      "prompts": "Prompts used",
+      "prompts": "What was asked",
       "withoutTools": "Ran without tools, except reading the knowledge.",
       "questions": "Questions",
       "expected": "Expected answer",
@@ -2883,12 +2913,16 @@
       "criterion": "Criterion",
       "ofQuestions": "Criteria of single questions",
       "passed": "{{passed}} of {{judged}} passed",
-      "verdictCounts": "{{better}} only B passed, {{worse}} only A passed, {{same}} same",
+      "verdictCounts": "{{better}} only {{name}} passed, {{worse}} only A passed, {{same}} same",
       "criteriaMet": "{{passed}} of {{judged}} criteria met",
       "onlyFailed": "Only questions that failed a criterion ({{count}})",
       "pass": "Pass",
       "fail": "Fail",
-      "notJudged": "Not judged"
+      "notJudged": "Not judged",
+      "baseline": "Differences are against A, only over questions both answered. Tokens and time compare the averages.",
+      "openWorkflow": "Open the workflow",
+      "openRun": "Open the run",
+      "usageOfAnswer": "{{seconds}} s · {{tokens}} tokens"
     },
     "generate": {
       "title": "Generate from documents",
@@ -2945,7 +2979,8 @@
         "blocked_address": "The model's address is blocked by the network policy.",
         "internal_error": "It stopped because of an unexpected error."
       }
-    }
+    },
+    "draftVersion": "Draft"
   },
   "signUp": {
     "title": "Create your account",

@@ -503,8 +503,7 @@ class Seeder:
         set_id = self.call("POST", "/evaluation/question-sets", files=questions, data={"name": "Basics"})["id"]
         run = {
             "question_set_id": set_id,
-            "app_id": self.app,
-            "variants": [{}],
+            "variants": [{"kind": "agent", "app_id": self.app}],
             "metrics": ["context_relevance"],
             "judge": {"provider": "openai", "model": "gpt-judge"},
         }

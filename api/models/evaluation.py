@@ -46,8 +46,8 @@ class EvaluationDatasetRow(IdMixin, TimestampMixin, TypeBase):
 
 
 class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
-    """One evaluation. It keeps copies of the names, prompts, and models it started with, so it stays readable after
-    the question set or the agent changed or was deleted."""
+    """One evaluation. It keeps copies of what it started with, so it stays readable after the question set, an agent,
+    or a workflow changed or was deleted."""
 
     __tablename__ = "evaluation_runs"
     __table_args__ = (Index("ix_evaluation_runs_workspace_created", "workspace_id", "created_at"),)
@@ -57,10 +57,9 @@ class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
         StringUUID, ForeignKey("evaluation_datasets.id", ondelete="SET NULL")
     )
     dataset_name: Mapped[str] = mapped_column(String(NAME_LENGTH))
-    app_id: Mapped[UUID | None] = mapped_column(StringUUID, ForeignKey("apps.id", ondelete="SET NULL"))
-    app_name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     variants: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn)
-    """One or two `{prompt, provider, model}`."""
+    """`{kind: agent, app_id, name, prompt, provider, model}` or `{kind: workflow, workflow_id, name, version,
+    question_field}`. The ids may be those of something deleted since."""
     metrics: Mapped[list[str]] = mapped_column(JSONColumn)
     judge_provider: Mapped[str | None] = mapped_column(String(CODE_LENGTH))
     judge_model: Mapped[str | None] = mapped_column(String(MODEL_LENGTH))
@@ -69,6 +68,11 @@ class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
     use_tools: Mapped[bool] = mapped_column(Boolean)
     criteria: Mapped[list[str]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
     """Checked on every answer; an answer's verdicts point here by index."""
+    snapshots: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONColumn, default_factory=list, server_default=text("'[]'"), deferred=True
+    )
+    """Per variant: the graph of a workflow, and what it reads (spec EV-01, 3.6). Large, so it is only loaded on
+    purpose. Empty for evaluations from before it was kept."""
     status: Mapped[EvaluationStatus] = mapped_column(EnumText(EvaluationStatus), default=EvaluationStatus.PENDING)
     error_code: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
     judge_requests: Mapped[int] = mapped_column(Integer, default=0)
@@ -108,3 +112,7 @@ class EvaluationAnswer(IdMixin, TimestampMixin, TypeBase):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     latency_ms: Mapped[int] = mapped_column(Integer, default=0)
+    workflow_run_id: Mapped[UUID | None] = mapped_column(StringUUID, default=None)
+    """The run that answers it. No foreign key: the id is chosen before the run exists, and runs are forgotten after
+    a while."""
+    asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)

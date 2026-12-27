@@ -2,9 +2,9 @@
 
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
-from typing import NewType, Protocol
+from typing import Any, NewType, Protocol
 from uuid import UUID
 
 from enums.evaluation import (
@@ -14,17 +14,19 @@ from enums.evaluation import (
     QuestionFileProblem,
     QuestionKind,
     QuestionSetStatus,
+    VariantKind,
 )
 from libs.caller import AppId, WorkspaceId
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice, Verdict
+from services.workflows.contracts import WorkflowId
 
 QuestionSetId = NewType("QuestionSetId", UUID)
 QuestionId = NewType("QuestionId", UUID)
 EvaluationId = NewType("EvaluationId", UUID)
 AnswerId = NewType("AnswerId", UUID)
 
-MAX_VARIANTS = 2
+MAX_VARIANTS = 4
 MAX_NAME_LENGTH = 200
 MAX_PROMPT_LENGTH = 100_000
 MAX_CRITERIA = 5
@@ -89,40 +91,81 @@ class QuestionSet:
 
 
 @dataclass(frozen=True, slots=True)
-class VariantInput:
-    """What to try instead of what the agent runs with now; None keeps that part."""
+class AgentInput:
+    """An agent, and what to try instead of what it runs with now; None keeps that part."""
 
+    app_id: AppId
     prompt: str | None = None
     model: ModelChoice | None = None
 
 
 @dataclass(frozen=True, slots=True)
-class Variant:
-    """What an evaluation asks the agent with, copied when it started."""
+class WorkflowInput:
+    workflow_id: WorkflowId
+    version: int | None = None
+    """None for the draft."""
+    question_field: str | None = None
+    """The Start field that takes the question. None lets Dawkeep choose when there is only one way."""
 
+
+type VariantInput = AgentInput | WorkflowInput
+
+
+@dataclass(frozen=True, slots=True)
+class AgentVariant:
+    """What an evaluation asks an agent with, copied when it started."""
+
+    app_id: AppId
+    name: str
     prompt: str
     model: ModelChoice
+
+    @property
+    def kind(self) -> VariantKind:
+        return VariantKind.AGENT
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowVariant:
+    """Its graph is in the variant's snapshot: it can be large, and lists do not need it."""
+
+    workflow_id: WorkflowId
+    name: str
+    version: int | None
+    """None for the draft."""
+    question_field: str | None
+    """None when the question arrives as a chat message."""
+
+    @property
+    def kind(self) -> VariantKind:
+        return VariantKind.WORKFLOW
+
+
+type Variant = AgentVariant | WorkflowVariant
 
 
 @dataclass(frozen=True, slots=True)
 class EvaluationInput:
     question_set_id: QuestionSetId
-    app_id: AppId
     variants: tuple[VariantInput, ...]
+    """The first is the baseline the others are compared with."""
     metrics: tuple[str, ...]
     judge: ModelChoice | None = None
     embedding: ModelChoice | None = None
     use_tools: bool = True
+    """Only for agents."""
     criteria: tuple[str, ...] = ()
     """Checked on every answer, besides the criterion a question has of its own."""
+    confirm_actions: bool = False
+    """The admin knows that the workflows' writing steps really run, once per question."""
 
 
 @dataclass(frozen=True, slots=True)
 class NewEvaluation:
     question_set: QuestionSet
-    app_id: AppId
-    app_name: str
     variants: tuple[Variant, ...]
+    snapshots: tuple[Mapping[str, Any], ...]
+    """Per variant: the graph of a workflow, and what it reads. Kept as JSON."""
     metrics: tuple[MetricName, ...]
     judge: ModelChoice | None
     embedding: ModelChoice | None
@@ -146,9 +189,6 @@ class Counts:
 class Evaluation:
     id: EvaluationId
     question_set_name: str
-    app_id: AppId | None
-    """None once the agent is deleted."""
-    app_name: str
     variants: tuple[Variant, ...]
     metrics: tuple[MetricName, ...]
     criteria: tuple[str, ...]
@@ -173,6 +213,10 @@ class ClaimedAnswer:
     question: str
     expected_answer: str | None
     criterion: str | None = None
+    workflow_run_id: UUID | None = None
+    """The run that answers it, for a workflow. Chosen before the run exists, so a worker that dies in between leaves
+    an id the next one can start."""
+    asked_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +247,40 @@ class StoredAnswer:
     status: AnswerStatus
     result: AnswerResult
     criterion: str | None = None
+    workflow_run_id: UUID | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowFacts:
+    """What an admin and the checks need to know about a graph before it is asked anything."""
+
+    name: str
+    takes_chat: bool
+    """The question arrives as a chat message; no field is needed."""
+    text_fields: tuple[str, ...]
+    """Start fields that can take the question."""
+    required_fields: tuple[str, ...]
+    writes: tuple[str, ...]
+    """Names of steps that change something outside, those of sub-workflows included. A Reply is not one: it sends
+    nothing in an evaluation."""
+    waits: tuple[str, ...]
+    """Names of steps that wait for a person."""
+
+    @property
+    def default_field(self) -> str | None:
+        """The field that surely means the question: the only required text field, or the only text field."""
+        wanted = [name for name in self.text_fields if name in self.required_fields] or list(self.text_fields)
+        return wanted[0] if len(wanted) == 1 and not self.takes_chat else None
+
+
+@dataclass(frozen=True, slots=True)
+class WorkflowCopy:
+    facts: WorkflowFacts
+    graph: Mapping[str, Any]
+    knowledge_base_ids: tuple[UUID, ...] = ()
+    agent_ids: tuple[UUID, ...] = ()
+    sub_workflows: tuple[Mapping[str, Any], ...] = field(default=())
+    """`{id, name, version}`; they are fixed by version, so the graph is enough to run them again."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -273,6 +351,47 @@ class InvalidQuestionFileError(EvaluationsError):
 
 class EvaluationNotFoundError(EvaluationsError):
     message = "This evaluation does not exist."
+
+
+class WorkflowTakesNoQuestionError(EvaluationsError):
+    message = "This workflow takes neither chat messages nor a text field, so it cannot be asked a question."
+
+
+class QuestionFieldNeededError(EvaluationsError):
+    message = "Choose the field of the workflow that takes the question."
+
+
+class WorkflowNeedsOtherInputsError(EvaluationsError):
+    def __init__(self, fields: Sequence[str]) -> None:
+        super().__init__(f"This workflow also needs {', '.join(fields)}, which an evaluation cannot fill in.")
+
+
+class WorkflowStepsError(EvaluationsError):
+    """Invariant: `steps` is not empty."""
+
+    def __init__(self, steps: Sequence[str]) -> None:
+        super().__init__(f"{self.message} {', '.join(steps)}.")
+        self.steps = tuple(steps)
+
+
+class WorkflowWaitsForPersonError(WorkflowStepsError):
+    message = "Nobody answers a workflow during an evaluation. These steps wait for a person:"
+
+
+class ActionsNotConfirmedError(WorkflowStepsError):
+    message = "These steps really run, once for every question. Confirm that first:"
+
+
+class AnswerRunMissingError(Exception):
+    """The workflow run was never started, or is gone."""
+
+
+class AnswerNotStartedError(Exception):
+    """This question cannot be asked; `code` goes to the answer."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 class EvaluationAgentNotFoundError(EvaluationsError):
@@ -388,12 +507,29 @@ class EvaluationStore(Protocol):
         ...
 
     def delete(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> None:
-        """With its answers and conversations. Raises `EvaluationNotFoundError` or `EvaluationActiveError`."""
+        """With its answers, conversations, and workflow runs.
+
+        Raises `EvaluationNotFoundError` or `EvaluationActiveError`."""
         ...
 
     def claim(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, limit: int) -> list[ClaimedAnswer]:
-        """Take the next answers of an active evaluation and mark it running. Answers a dead worker left are taken
-        again, at most twice. The caller holds the evaluation's `EvaluationLock`."""
+        """Take the next answers of an active evaluation and mark it running. Those of a workflow become `asked`, with
+        the id their run must get. Answers a dead worker left are taken again, at most twice. The caller holds the
+        evaluation's `EvaluationLock`."""
+        ...
+
+    def asked(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> list[ClaimedAnswer]:
+        """Answers that a workflow run gives, oldest first."""
+        ...
+
+    def release(
+        self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, answers: Sequence[AnswerId] | None = None
+    ) -> list[UUID]:
+        """Set `asked` answers, these or all, back to pending; returns the ids of their runs."""
+        ...
+
+    def snapshot(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, variant: int) -> Mapping[str, Any]:
+        """Raises `EvaluationNotFoundError`."""
         ...
 
     def save(
@@ -428,4 +564,46 @@ class EvaluationLock(Protocol):
 
 
 class EvaluationQueue(Protocol):
-    def enqueue(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> None: ...
+    def enqueue(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> None:
+        """Go on as soon as a worker is free."""
+        ...
+
+    def enqueue_later(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, seconds: int) -> None:
+        """Look again after a while: only workflow runs are left to wait for."""
+        ...
+
+
+class WorkflowAnswers(Protocol):
+    """Workflows as an evaluation asks them. Nothing they reply reaches a person."""
+
+    def copy(self, workspace_id: WorkspaceId, workflow_id: WorkflowId, version: int | None) -> WorkflowCopy:
+        """A version, or the draft. Raises a `WorkflowsError` when it is missing or could not be published."""
+        ...
+
+    def begin(
+        self, workspace_id: WorkspaceId, variant: WorkflowVariant, graph: Mapping[str, Any], item: ClaimedAnswer
+    ) -> bool:
+        """Queue the run `item.workflow_run_id`; the same id again starts nothing. False when the workflow's queue is
+        full, so the question has to wait. Raises `AnswerNotStartedError`."""
+        ...
+
+    def result(self, workspace_id: WorkspaceId, run_id: UUID) -> AnswerResult | None:
+        """None while it runs. Raises `AnswerRunMissingError`."""
+        ...
+
+    def stop(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
+        """Does nothing when it ended or never was."""
+        ...
+
+
+class SnapshotSource(Protocol):
+    """What a variant reads and how, as JSON for the record. Scoped by `workspace_id`; ids that are gone are left
+    out."""
+
+    def agent(self, workspace_id: WorkspaceId, app_id: UUID) -> Mapping[str, Any]:
+        """Its name, prompt version, model, retrieval settings, and knowledge bases."""
+        ...
+
+    def knowledge_bases(self, workspace_id: WorkspaceId, ids: Sequence[UUID]) -> list[Mapping[str, Any]]:
+        """Chunking, embedding model, and number of ready documents of each."""
+        ...

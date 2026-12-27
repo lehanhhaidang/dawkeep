@@ -10,6 +10,7 @@ import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import { Badge, FormError, ListCard, ListCardSkeleton, PageHeader, Tabs } from "@/shared/ui";
 
+import { approachNames, useApproachDetail } from "./approach-name";
 import { useEvaluations } from "./evaluation-queries";
 import { LINK_BUTTON_CLASS, STATUS_TONES } from "./evaluation-style";
 import { QuestionSets } from "./question-sets";
@@ -67,6 +68,7 @@ function EvaluationList() {
 function EvaluationRow({ evaluation }: { evaluation: EvaluationResponse }) {
   const { t } = useTranslation();
   const format = useFormat();
+  const detail = useApproachDetail();
   return (
     <div className="relative flex min-w-0 flex-wrap items-center gap-3 px-5 py-4 text-sm transition-colors hover-fill">
       <div className="flex min-w-0 flex-1 flex-col">
@@ -74,10 +76,10 @@ function EvaluationRow({ evaluation }: { evaluation: EvaluationResponse }) {
           href={ROUTES.evaluation(evaluation.id)}
           className="truncate font-semibold after:absolute after:inset-0"
         >
-          {evaluation.app_name} · {evaluation.question_set_name}
+          {approachNames(evaluation.approaches)} · {evaluation.question_set_name}
         </Link>
         <span className="truncate text-xs text-muted">
-          {[...new Set(evaluation.models)].join(", ")}
+          {[...new Set(evaluation.approaches.map(detail))].join(", ")}
         </span>
       </div>
       <span className="hidden shrink-0 text-xs text-muted tabular-nums sm:block">

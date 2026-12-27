@@ -1,7 +1,7 @@
 """Question sets and evaluations of agents (specs P7-02, P7-05a, P7-09, and P7-10)."""
 
 from datetime import datetime
-from typing import Annotated, Any, Self
+from typing import Annotated, Any, Literal, Self
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, Query, Response, UploadFile, status
@@ -17,6 +17,7 @@ from enums.evaluation import (
     QuestionKind,
     QuestionSetStatus,
     ScoreProblem,
+    VariantKind,
 )
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
@@ -30,6 +31,8 @@ from services.evaluation.run_contracts import (
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
     MAX_VARIANTS,
+    AgentInput,
+    AgentVariant,
     Evaluation,
     EvaluationId,
     EvaluationInput,
@@ -40,11 +43,14 @@ from services.evaluation.run_contracts import (
     QuestionSetId,
     StoredAnswer,
     StoredQuestion,
-    VariantInput,
+    Variant,
+    WorkflowInput,
+    WorkflowVariant,
 )
 from services.evaluation.summary import EvaluationSummary
 from services.knowledge.app_knowledge import MAX_KNOWLEDGE_BASES_PER_APP
 from services.knowledge.contracts import DocumentId, KnowledgeBaseId
+from services.workflows.contracts import WorkflowId
 
 router = APIRouter(prefix="/console/api/evaluation", tags=["evaluation"])
 
@@ -159,17 +165,35 @@ class QuestionSetDetailResponse(QuestionSetResponse):
     items: list[QuestionResponse]
 
 
-class VariantBody(BaseModel):
+class AgentVariantBody(BaseModel):
+    kind: Literal[VariantKind.AGENT]
+    app_id: UUID
     prompt: str | None = Field(
         default=None, max_length=MAX_PROMPT_LENGTH, description="None uses the agent's published prompt."
     )
     model: EvaluationModelBody | None = Field(default=None, description="None uses the agent's model.")
 
+    def wanted(self) -> AgentInput:
+        return AgentInput(AppId(self.app_id), self.prompt, self.model.choice() if self.model else None)
+
+
+class WorkflowVariantBody(BaseModel):
+    kind: Literal[VariantKind.WORKFLOW]
+    workflow_id: UUID
+    version: int | None = Field(default=None, ge=1, description="None uses the draft.")
+    question_field: str | None = Field(
+        default=None, max_length=200, description="The Start field that takes the question. None: a chat message."
+    )
+
+    def wanted(self) -> WorkflowInput:
+        return WorkflowInput(WorkflowId(self.workflow_id), self.version, self.question_field)
+
 
 class StartEvaluationBody(BaseModel):
     question_set_id: UUID
-    app_id: UUID
-    variants: list[VariantBody] = Field(min_length=1, max_length=MAX_VARIANTS)
+    variants: list[Annotated[AgentVariantBody | WorkflowVariantBody, Field(discriminator="kind")]] = Field(
+        min_length=1, max_length=MAX_VARIANTS, description="The first is the baseline of the comparison."
+    )
     metrics: list[MetricName] = Field(description="May be empty when there is a criterion to check.")
     criteria: list[str] = Field(
         default=[],
@@ -177,15 +201,39 @@ class StartEvaluationBody(BaseModel):
     )
     judge: EvaluationModelBody | None = None
     embedding: EvaluationModelBody | None = None
-    use_tools: bool = Field(default=True, description="Tools really run. False keeps only reading the knowledge.")
+    use_tools: bool = Field(
+        default=True, description="The agents' tools really run. False keeps only reading the knowledge."
+    )
+    confirm_actions: bool = Field(
+        default=False, description="The writing steps of the workflows really run, once per question."
+    )
+
+
+class WorkflowFactsResponse(BaseModel):
+    """What to know about a workflow before it is asked anything."""
+
+    takes_chat: bool = Field(description="The question arrives as a chat message; no field is needed.")
+    text_fields: list[str] = Field(description="Start fields that can take the question.")
+    default_field: str | None
+    required_fields: list[str]
+    writes: list[str] = Field(description="Steps that change something outside, once per question.")
+    waits: list[str] = Field(description="Steps that wait for a person. With any, it cannot be evaluated.")
+
+
+class ApproachResponse(BaseModel):
+    """What a variant asks. Its agent or workflow may be deleted by now."""
+
+    kind: VariantKind
+    id: UUID
+    name: str
+    version: int | None = Field(description="Of a workflow; null for its draft and for an agent.")
+    model: EvaluationModelBody | None = Field(description="Of an agent.")
 
 
 class EvaluationResponse(BaseModel):
     id: UUID
     question_set_name: str
-    app_id: UUID | None
-    app_name: str
-    models: list[str]
+    approaches: list[ApproachResponse] = Field(description="One per variant, in order.")
     metrics: list[MetricName]
     status: EvaluationStatus
     error_code: str | None
@@ -209,8 +257,8 @@ class VerdictCountResponse(BaseModel):
 
 
 class VariantSummaryResponse(BaseModel):
-    prompt: str
-    model: EvaluationModelBody
+    approach: ApproachResponse
+    prompt: str | None = Field(description="Of an agent.")
     means: list[MetricMeanResponse]
     verdicts: list[VerdictCountResponse]
     answered: int
@@ -221,8 +269,9 @@ class VariantSummaryResponse(BaseModel):
 
 
 class MetricComparisonResponse(BaseModel):
-    """The second variant against the first, over questions where both have the score."""
+    """A variant against the first, over questions where both have the score."""
 
+    variant: int = Field(description="Index into `variants`.")
     metric: MetricName
     compared: int
     difference: float | None
@@ -232,11 +281,12 @@ class MetricComparisonResponse(BaseModel):
 
 
 class VerdictComparisonResponse(BaseModel):
-    """Over questions judged for both variants."""
+    """A variant against the first, over questions judged for both."""
 
+    variant: int = Field(description="Index into `variants`.")
     criterion: int | None = Field(description="Index into `criteria`; null sums the criteria of single questions.")
     compared: int
-    better: int = Field(description="Only the second variant passed.")
+    better: int = Field(description="Only this variant passed.")
     worse: int = Field(description="Only the first variant passed.")
     same: int
 
@@ -276,7 +326,10 @@ class EvaluationAnswerResponse(BaseModel):
     problems: list[MetricProblemResponse]
     verdicts: list[VerdictResponse]
     error_code: str | None
+    input_tokens: int
+    output_tokens: int
     latency_ms: int
+    workflow_run_id: UUID | None = Field(description="The run that gave it. Runs are forgotten after a while.")
 
 
 class EvaluationRowsQuery(BaseModel):
@@ -424,18 +477,37 @@ def list_evaluations(caller: AdminDep, services: ServicesDep) -> list[Evaluation
 
 @router.post("/runs", response_model=EvaluationResponse, status_code=status.HTTP_201_CREATED)
 def start_evaluation(body: StartEvaluationBody, caller: AdminDep, services: ServicesDep) -> EvaluationResponse:
-    """Asks the agent every question once per variant, and has the judge score each answer."""
+    """Asks every variant, an agent or a workflow, every question, and has the judge score each answer."""
     wanted = EvaluationInput(
         question_set_id=QuestionSetId(body.question_set_id),
-        app_id=AppId(body.app_id),
-        variants=tuple(VariantInput(v.prompt, v.model.choice() if v.model else None) for v in body.variants),
+        variants=tuple(variant.wanted() for variant in body.variants),
         metrics=tuple(body.metrics),
         judge=body.judge.choice() if body.judge else None,
         embedding=body.embedding.choice() if body.embedding else None,
         use_tools=body.use_tools,
         criteria=tuple(body.criteria),
+        confirm_actions=body.confirm_actions,
     )
     return EvaluationResponse(**_evaluation(services.evaluation_runs.start(caller, wanted)))
+
+
+@router.get("/workflows/{workflow_id}", response_model=WorkflowFactsResponse)
+def check_evaluation_workflow(
+    workflow_id: UUID,
+    caller: AdminDep,
+    services: ServicesDep,
+    version: Annotated[int | None, Query(ge=1, description="None checks the draft.")] = None,
+) -> WorkflowFactsResponse:
+    """What an evaluation of this workflow needs to know, and what it would do. Starts nothing."""
+    facts = services.evaluation_runs.workflow(caller, WorkflowId(workflow_id), version)
+    return WorkflowFactsResponse(
+        takes_chat=facts.takes_chat,
+        text_fields=list(facts.text_fields),
+        default_field=facts.default_field,
+        required_fields=list(facts.required_fields),
+        writes=list(facts.writes),
+        waits=list(facts.waits),
+    )
 
 
 @router.get("/runs/{evaluation_id}", response_model=EvaluationDetailResponse)
@@ -471,7 +543,7 @@ def list_evaluation_rows(
 
 @router.post("/runs/{evaluation_id}/cancel", response_model=EvaluationResponse)
 def cancel_evaluation(evaluation_id: UUID, caller: AdminDep, services: ServicesDep) -> EvaluationResponse:
-    """Answers being made are finished; no new ones start."""
+    """Agents finish the answers they are making, workflow runs stop, and no new ones start."""
     return EvaluationResponse(**_evaluation(services.evaluation_runs.cancel(caller, EvaluationId(evaluation_id))))
 
 
@@ -522,9 +594,7 @@ def _evaluation(record: Evaluation) -> dict[str, Any]:
     return {
         "id": record.id,
         "question_set_name": record.question_set_name,
-        "app_id": record.app_id,
-        "app_name": record.app_name,
-        "models": [v.model.model for v in record.variants],
+        "approaches": [_approach(variant) for variant in record.variants],
         "metrics": list(record.metrics),
         "status": record.status,
         "error_code": record.error_code,
@@ -536,14 +606,23 @@ def _evaluation(record: Evaluation) -> dict[str, Any]:
     }
 
 
+def _approach(variant: Variant) -> ApproachResponse:
+    if isinstance(variant, WorkflowVariant):
+        return ApproachResponse(
+            kind=variant.kind, id=variant.workflow_id, name=variant.name, version=variant.version, model=None
+        )
+    model = EvaluationModelBody(provider=variant.model.provider, model=variant.model.model)
+    return ApproachResponse(kind=variant.kind, id=variant.app_id, name=variant.name, version=None, model=model)
+
+
 def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailResponse:
     return EvaluationDetailResponse(
         **_evaluation(record),
         criteria=list(record.criteria),
         variants=[
             VariantSummaryResponse(
-                prompt=variant.prompt,
-                model=EvaluationModelBody(provider=variant.model.provider, model=variant.model.model),
+                approach=_approach(variant),
+                prompt=variant.prompt if isinstance(variant, AgentVariant) else None,
                 means=[MetricMeanResponse(metric=m.metric, mean=m.mean, scored=m.scored) for m in found.means],
                 verdicts=[
                     VerdictCountResponse(criterion=v.criterion, passed=v.passed, judged=v.judged)
@@ -559,6 +638,7 @@ def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailR
         ],
         comparison=[
             MetricComparisonResponse(
+                variant=c.variant,
                 metric=c.metric,
                 compared=c.compared,
                 difference=c.difference,
@@ -570,7 +650,12 @@ def _detail(record: Evaluation, summary: EvaluationSummary) -> EvaluationDetailR
         ],
         criteria_comparison=[
             VerdictComparisonResponse(
-                criterion=c.criterion, compared=c.compared, better=c.better, worse=c.worse, same=c.same
+                variant=c.variant,
+                criterion=c.criterion,
+                compared=c.compared,
+                better=c.better,
+                worse=c.worse,
+                same=c.same,
             )
             for c in summary.criteria_comparison
         ],
@@ -598,5 +683,8 @@ def _answer(item: StoredAnswer) -> EvaluationAnswerResponse:
             for v in result.verdicts
         ],
         error_code=result.error_code,
+        input_tokens=result.input_tokens,
+        output_tokens=result.output_tokens,
         latency_ms=result.latency_ms,
+        workflow_run_id=item.workflow_run_id,
     )

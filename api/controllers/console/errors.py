@@ -62,6 +62,7 @@ from services.deployments.contracts import (
 )
 from services.evaluation.contracts import InvalidEvaluationRequestError
 from services.evaluation.run_contracts import (
+    ActionsNotConfirmedError,
     EvaluationActiveError,
     EvaluationAgentNotFoundError,
     EvaluationAgentNotReadyError,
@@ -71,6 +72,7 @@ from services.evaluation.run_contracts import (
     InvalidQuestionFileError,
     KnowledgeEmptyError,
     MissingExpectedAnswersError,
+    QuestionFieldNeededError,
     QuestionNotFoundError,
     QuestionSetEmptyError,
     QuestionSetFullError,
@@ -79,6 +81,10 @@ from services.evaluation.run_contracts import (
     QuestionSetNotFoundError,
     QuestionSetNotReadyError,
     TooManyEvaluationsError,
+    WorkflowNeedsOtherInputsError,
+    WorkflowStepsError,
+    WorkflowTakesNoQuestionError,
+    WorkflowWaitsForPersonError,
 )
 from services.external_knowledge.contracts import (
     ExternalApiInUseError,
@@ -450,8 +456,24 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     MissingExpectedAnswersError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "missing_expected_answers"),
     TooManyEvaluationsError: (status.HTTP_429_TOO_MANY_REQUESTS, "too_many_evaluations"),
     EvaluationActiveError: (status.HTTP_409_CONFLICT, "evaluation_active"),
+    WorkflowTakesNoQuestionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_takes_no_question"),
+    QuestionFieldNeededError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "question_field_needed"),
+    WorkflowNeedsOtherInputsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_needs_other_inputs"),
+    WorkflowWaitsForPersonError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "workflow_waits_for_person"),
+    ActionsNotConfirmedError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "confirmation_required"),
     ExternalCallError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "external_call_failed"),
 }
+
+
+def _workflow_details(error: ConsoleError) -> dict[str, object]:
+    """What about a workflow has to change."""
+    if isinstance(error, InvalidWorkflowError):
+        return {"problems": [{"code": p.code, "node": p.node, "setting": p.setting} for p in error.problems]}
+    if isinstance(error, WorkflowStepsError):
+        return {"steps": list(error.steps)}
+    if isinstance(error, InvalidGraphError):
+        return {"reason": error.reason}
+    return {}
 
 
 def console_error_response(error: ConsoleError) -> JSONResponse:
@@ -461,14 +483,11 @@ def console_error_response(error: ConsoleError) -> JSONResponse:
         content |= {"reason": error.reason, "row": error.row}
     if isinstance(error, InvalidEvaluationRequestError):
         status_code, content["code"] = status.HTTP_422_UNPROCESSABLE_CONTENT, error.code
-    if isinstance(error, InvalidWorkflowError):
-        content["problems"] = [{"code": p.code, "node": p.node, "setting": p.setting} for p in error.problems]
     if isinstance(error, TestProblemError):
         content["code"] = error.message
         if error.message in {"test_plan_stale", "request_conflict", "outcome_unknown"}:
             status_code = status.HTTP_409_CONFLICT
-    if isinstance(error, InvalidGraphError):
-        content["reason"] = error.reason
+    content |= _workflow_details(error)
     if isinstance(error, ConnectionInUseError | AppInUseError | ManagedModelInUseError | WorkflowInUseError):
         content["used_by"] = [{"kind": u.kind, "id": str(u.id), "name": u.name} for u in error.used_by]
     if isinstance(error, PropertyFieldInUseError):

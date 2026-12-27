@@ -10,7 +10,7 @@ export const STATUS_TONES: Record<EvaluationStatus, BadgeTone> = {
 };
 
 /** Names of the variants, in order. */
-export const VARIANT_NAMES = ["A", "B"] as const;
+export const VARIANT_NAMES = ["A", "B", "C", "D"] as const;
 
 /** Links that look like the shared buttons: the main action, and a quieter one. */
 export const LINK_BUTTON_CLASS =

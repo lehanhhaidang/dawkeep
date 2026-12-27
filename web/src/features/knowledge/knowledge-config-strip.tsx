@@ -33,7 +33,7 @@ export function KnowledgeConfigStrip({
         {showEdit ? (
           <Link
             href={ROUTES.knowledgeSettings(kb.id)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-primary/40 hover:bg-primary/5 hover:text-primary"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-control border border-border bg-surface px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover-fill hover:text-primary"
           >
             <Settings2 size={13} aria-hidden="true" />
             {t("knowledge.configStrip.editSettings")}

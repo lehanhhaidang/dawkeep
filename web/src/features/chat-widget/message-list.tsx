@@ -106,7 +106,7 @@ export function MessageList({
           onSelectPrompt={onSelectPrompt}
         />
       ) : (
-        <ol ref={contentRef} className="flex flex-col gap-3.5">
+        <ol ref={contentRef} className="flex flex-col gap-4">
           {messages.map((message) => (
             <MessageBubble
               key={message.id}
@@ -142,8 +142,8 @@ function EmptyWelcome({
         >
           <Sparkles size={20} />
         </span>
-        <div className="text-sm font-semibold">{title}</div>
-        <p className="max-w-xs text-xs leading-relaxed text-muted">{welcomeMessage}</p>
+        <div className="text-base font-semibold tracking-tight">{title}</div>
+        <p className="max-w-xs text-[13px] leading-relaxed text-muted">{welcomeMessage}</p>
       </div>
       {starterPrompts && starterPrompts.length > 0 && onSelectPrompt ? (
         <div className="flex flex-col gap-1.5">
@@ -152,13 +152,13 @@ function EmptyWelcome({
               key={prompt}
               type="button"
               onClick={() => onSelectPrompt(prompt)}
-              className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-left text-xs text-foreground transition-colors hover:border-muted/55 hover:bg-foreground/4"
+              className="group flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3.5 py-3 text-left text-[13px] text-foreground shadow-xs transition-colors hover-fill"
             >
               <span className="line-clamp-2">{prompt}</span>
               <ArrowRight
                 size={13}
                 aria-hidden="true"
-                className="shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                className="shrink-0 text-muted transition-transform group-hover:text-foreground"
               />
             </button>
           ))}
@@ -199,7 +199,7 @@ function isThinking(message: ChatMessage, parts: AnswerPart[]): boolean {
   return "lines" in last && last.lines.every((line) => line.status !== "running");
 }
 
-const BUBBLE = "max-w-[85%] rounded-panel px-3 py-2 text-sm";
+const BUBBLE = "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere";
 
 function MessageBubble({
   message,

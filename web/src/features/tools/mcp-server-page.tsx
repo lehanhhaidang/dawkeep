@@ -175,7 +175,7 @@ export function ReviewPanel({ server }: { server: McpServerResponse }) {
       ) : null}
       <FormError>{approve.isError ? errorText(approve.error) : null}</FormError>
       {tools.length ? (
-        <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-end gap-2 rounded-panel border border-border bg-surface/95 px-4 py-3 shadow-md backdrop-blur-xs">
+        <div className="sticky bottom-4 z-20 md:mr-16 flex flex-wrap items-center justify-end gap-2 rounded-panel border border-border bg-surface/95 px-4 py-3 shadow-md backdrop-blur-xs">
           <Button disabled={approve.isPending} onClick={save}>
             {t("tools.mcp.approveSelected", { count: chosen.size })}
           </Button>
@@ -235,7 +235,7 @@ function ReviewToolbar({
                 "cursor-pointer rounded-control border px-2.5 py-1 text-xs font-medium transition-colors",
                 filter === key
                   ? "border-primary/40 bg-primary/10 text-primary"
-                  : "border-border bg-surface text-muted hover:text-foreground",
+                  : "border-border bg-surface text-muted hover-fill hover:text-foreground",
               )}
             >
               {t(`tools.mcp.filters.${key}`)} ({counts[key]})

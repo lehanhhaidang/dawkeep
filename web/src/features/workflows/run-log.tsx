@@ -217,7 +217,7 @@ function LogBody({ workflowId, runId, graph, onOpenStep }: LogBodyProps) {
                   type="button"
                   aria-pressed={name === part}
                   onClick={() => setPart(name)}
-                  className="-mb-px cursor-pointer border-b-2 border-transparent py-1.5 font-medium text-muted hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
+                  className="-mb-px cursor-pointer border-b-2 border-transparent py-1.5 font-medium text-muted hover-fill rounded-t-control hover:text-foreground aria-pressed:border-primary aria-pressed:text-foreground"
                 >
                   {t(`workflows.editor.${name}`)}
                 </button>
@@ -395,7 +395,7 @@ function StepRow({ step, name, kind, inside, picked, from, span, onPick }: StepR
       className={cx(
         "flex w-full cursor-pointer flex-col gap-1 py-1.5 pr-3 text-left",
         inside ? "pl-8" : "pl-3",
-        picked ? "bg-primary/8" : "hover:bg-foreground/4",
+        picked ? "bg-primary/8" : "hover-fill",
       )}
     >
       <span className="flex w-full items-center gap-2 text-sm">

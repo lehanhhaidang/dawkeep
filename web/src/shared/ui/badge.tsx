@@ -3,10 +3,10 @@ import type { ReactNode } from "react";
 import { cx } from "./class-names";
 
 const tones = {
-  neutral: "border-border text-muted",
-  success: "border-success/40 text-success",
-  warning: "border-warning/40 text-warning",
-  danger: "border-danger/40 text-danger",
+  neutral: "border-border bg-foreground/3 text-muted",
+  success: "border-success/20 bg-success/8 text-success",
+  warning: "border-warning/20 bg-warning/8 text-warning",
+  danger: "border-danger/20 bg-danger/8 text-danger",
 } as const;
 
 export type BadgeTone = keyof typeof tones;
@@ -16,7 +16,7 @@ export function Badge({ tone = "neutral", children }: { tone?: BadgeTone; childr
   return (
     <span
       className={cx(
-        "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
+        "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
         tones[tone],
       )}
     >

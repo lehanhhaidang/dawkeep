@@ -65,7 +65,7 @@ function VersionItem({
   const { t } = useTranslation();
   const format = useFormat();
   return (
-    <li className="rounded-control border border-border p-3">
+    <li className="hover-fill rounded-control border border-border p-3">
       <details>
         <summary className="flex cursor-pointer flex-wrap items-center gap-3 text-sm">
           <span className="font-medium">{t("prompt.version", { version: version.version })}</span>

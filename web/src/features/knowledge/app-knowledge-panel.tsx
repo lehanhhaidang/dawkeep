@@ -475,13 +475,13 @@ function BaseChoices({
               ) : null}
               <Link
                 href={ROUTES.knowledgeBase(kb.id)}
-                className="group/open inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                className="group/open inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-primary transition-colors hover-fill"
               >
                 {t("knowledge.app.openBase")}
                 <ArrowRight
                   size={12}
                   aria-hidden="true"
-                  className="transition-transform duration-150 group-hover/open:translate-x-0.5 motion-reduce:transition-none"
+                  className="transition-transform duration-150 motion-reduce:transition-none"
                 />
               </Link>
             </div>

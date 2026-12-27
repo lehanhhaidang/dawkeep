@@ -32,10 +32,10 @@ export function SelectTrigger({ className, children, ...props }: SelectTriggerPr
   return (
     <BaseSelect.Trigger
       className={cx(
-        "h-9 rounded-control border border-border bg-background/50 px-3 text-sm shadow-[inset_0_1px_2px_rgb(0_0_0/0.1)] transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
+        "h-9 rounded-control border border-border bg-surface px-3 text-sm shadow-xs transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none",
         !hasCustomWidth && "w-full",
         "flex cursor-pointer items-center justify-between gap-2 text-left",
-        "not-data-disabled:hover:border-muted/60 not-data-disabled:hover:bg-surface/80 data-popup-open:border-primary data-popup-open:bg-surface data-popup-open:shadow-[inset_0_1px_2px_rgb(0_0_0/0.1),0_0_0_3px_color-mix(in_oklch,var(--color-primary)_18%,transparent)] data-invalid:border-danger",
+        "hover-fill data-popup-open:border-primary data-popup-open:bg-surface data-popup-open:shadow-[0_0_0_3px_color-mix(in_oklch,var(--color-primary)_12%,transparent)] data-invalid:border-danger",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         "data-placeholder:text-muted",
         className,
@@ -67,8 +67,8 @@ export function SelectContent({ className, children, ...props }: SelectContentPr
         <BaseSelect.Popup
           className={cx(
             "max-h-(--available-height) min-w-(--anchor-width) max-w-(--available-width)",
-            "overflow-y-auto rounded-control border border-border bg-surface p-1 shadow-md outline-hidden",
-            "popup-fade",
+            "overflow-y-auto border border-border bg-surface p-1 shadow-md outline-hidden",
+            "popup-fade popup-list",
             className,
           )}
           {...props}
@@ -89,8 +89,8 @@ export function SelectItem({ className, children, ...props }: SelectItemProps) {
   return (
     <BaseSelect.Item
       className={cx(
-        "flex cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 py-1.5 text-sm outline-hidden select-none",
-        "data-highlighted:bg-background data-selected:font-medium",
+        "flex cursor-pointer items-center justify-between gap-2 px-2.5 py-1.5 text-sm outline-hidden select-none",
+        "popup-option data-selected:font-medium",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
         className,
       )}

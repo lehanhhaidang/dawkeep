@@ -27,7 +27,7 @@ export function SignOutButton({
       <Button
         {...rest}
         variant="ghost"
-        className="size-8 px-0"
+        className="size-9 px-0"
         aria-label={label}
         disabled={signOut.isPending}
         onClick={() => signOut.mutate({}, { onSettled: () => router.replace(redirectTo) })}

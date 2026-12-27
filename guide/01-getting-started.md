@@ -37,9 +37,15 @@ The first time you open the Admin UI, it shows **Set up Dawkeep**:
 
 Email addresses on reserved domains such as `.test` or `.local` are rejected.
 
-After you sign in, the **Setup Agent** opens in the bottom-right corner. It first asks for an AI provider key, then can set up your first chatbot with you by chat. You can also skip it and set things up yourself; see [13-setup-agent.md](13-setup-agent.md).
+The **Setup Agent** introduces itself on the Agents page if it still needs a model. After closing it, use the sparkle button beside your account to reopen it. It first asks for an AI provider key, then can set up your first chatbot with you by chat. You can also skip it and set things up yourself; see [13-setup-agent.md](13-setup-agent.md).
 
 ## Finding your way around
+
+On a phone, open the menu at the top left. On a computer, press `[` to collapse or expand the sidebar. You can change the language and switch between dark and light on workspace lists. Dawkeep starts in dark mode and remembers your choice in this browser.
+
+When switching sections, the current page can stay visible while the next one loads. A thin blue line at the top indicates a longer wait. You can choose another section while waiting. When changing filters in the audit log, a smaller line above the results means the previous rows are still visible.
+
+Hovering over a table row highlights it for reading. Use the links and buttons in the row to take an action. In a dropdown, use the arrow keys to move the outline and Enter to select the highlighted option. Escape closes the list.
 
 The sidebar on the left is grouped by what the workspace holds:
 
@@ -63,7 +69,7 @@ The sidebar on the left is grouped by what the workspace holds:
 
     - **Workspaces**, **Provider keys**, and **Sign-up**: only for the person who ran the first-time setup. See [Running a server for several workspaces](#running-a-server-for-several-workspaces).
 
-At the bottom, your name opens **My account**, next to **Sign out**. Widgets on the same site follow the language you choose.
+Your name or initials open **My account**. On a phone, **Sign out** is inside the menu. Widgets on the same site follow the language you choose.
 
 Most settings save on their own when you leave a field or change a choice.
 

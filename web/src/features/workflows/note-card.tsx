@@ -59,7 +59,7 @@ export function NoteCard({ id, data, selected }: NodeProps<NoteNode>) {
                   aria-label={t(`workflows.canvas.noteColors.${name}`)}
                   aria-pressed={name === color}
                   onClick={() => actions?.colorNote(id, name)}
-                  className="group/color flex size-6 cursor-pointer items-center justify-center rounded-full"
+                  className="group/color hover-fill flex size-6 cursor-pointer items-center justify-center rounded-full"
                 >
                   <span
                     className={cx(

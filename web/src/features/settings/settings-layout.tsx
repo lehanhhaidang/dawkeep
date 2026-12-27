@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { useCurrentAdmin } from "@/features/session";
 import { ROUTES } from "@/shared/routes";
-import { cx } from "@/shared/ui";
+import { PendingDestination, cx, revealNavigationLink } from "@/shared/ui";
 
 const GROUPS = [
   {
@@ -46,32 +46,37 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
   const groups = admin.is_system_admin ? [...GROUPS, SYSTEM_GROUP] : GROUPS;
 
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:gap-8">
-      <aside className="flex shrink-0 flex-col gap-4 md:sticky md:top-7 md:w-44 md:self-start">
+    <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:gap-8">
+      <aside
+        data-navigation-strip=""
+        className="flex min-w-0 shrink-0 gap-3 max-lg:overflow-x-scroll lg:sticky lg:top-7 lg:w-48 lg:flex-col lg:gap-5 lg:self-start"
+      >
         {groups.map((group) => (
-          <div key={group.label} className="flex flex-col gap-1">
+          <div key={group.label} className="flex shrink-0 flex-col gap-1">
             <p
               aria-hidden="true"
-              className="px-3 text-[11px] font-medium tracking-wide text-muted uppercase"
+              className="px-3 pb-1 text-xs font-medium text-muted max-lg:sr-only"
             >
               {t(group.label)}
             </p>
-            <nav aria-label={t(group.label)} className="flex flex-wrap gap-0.5 md:flex-col">
+            <nav aria-label={t(group.label)} className="flex gap-0.5 lg:flex-col">
               {group.items.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
+                    ref={active ? revealNavigationLink : undefined}
                     aria-current={active ? "page" : undefined}
                     className={cx(
-                      "rounded-control px-3 py-1.5 text-sm transition-colors duration-150 motion-reduce:transition-none",
+                      "rounded-control px-3 py-2 text-[13px] transition-colors duration-150 motion-reduce:transition-none",
                       active
-                        ? "bg-foreground/8 font-medium text-foreground"
-                        : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                        ? "bg-primary/10 font-semibold text-primary dark:text-focus"
+                        : "text-muted hover-fill hover:text-foreground",
                     )}
                   >
                     {t(item.label)}
+                    <PendingDestination />
                   </Link>
                 );
               })}

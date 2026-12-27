@@ -18,7 +18,7 @@ export function CitationMark({ source }: { source: RetrievedSource }) {
         openOnHover
         delay={150}
         aria-label={t("widget.openSource", { number: source.position, name })}
-        className="mx-0.5 inline-flex h-4 min-w-4 cursor-pointer items-center justify-center rounded-full bg-foreground/8 px-1 align-[0.15em] text-[10px] leading-none font-medium text-muted hover:bg-primary hover:text-primary-foreground focus-visible:outline-2 focus-visible:outline-primary data-popup-open:bg-primary data-popup-open:text-primary-foreground"
+        className="mx-0.5 inline-flex h-4 min-w-4 cursor-pointer items-center justify-center rounded-full border border-border px-1 align-[0.15em] text-[10px] leading-none font-medium text-muted hover-fill hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary data-popup-open:bg-primary data-popup-open:text-primary-foreground"
       >
         {source.position}
       </Popover.Trigger>

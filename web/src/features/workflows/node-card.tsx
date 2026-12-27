@@ -190,7 +190,7 @@ export function NodeCard({ id, data, selected }: NodeProps<FlowNode>) {
       </span>
       <StatusIcon status={status} elapsedMs={step.elapsedMs} />
       <div className="pointer-events-none absolute top-full left-1/2 flex w-48 -translate-x-1/2 flex-col gap-0.5 pt-2 text-center">
-        <span className="line-clamp-2 text-sm leading-tight font-semibold break-words">
+        <span className="line-clamp-2 text-[13px] leading-snug font-semibold break-words">
           {node.title || t(`workflows.nodes.${node.type}`)}
           {node.disabled ? (
             <span className="font-normal text-muted"> ({t("workflows.canvas.off")})</span>
@@ -244,7 +244,7 @@ export function CardToolbar({
       onDoubleClick={(event) => event.stopPropagation()}
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="flex items-center gap-0.5 rounded-control border border-border bg-surface p-0.5 shadow-md">
+      <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1 shadow-md">
         {step.disabled || trigger ? null : (
           <IconButton
             size="sm"

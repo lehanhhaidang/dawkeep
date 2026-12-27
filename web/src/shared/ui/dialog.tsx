@@ -41,14 +41,16 @@ export function DialogContent({
           "popup-fade center-on-screen z-50 w-full max-w-[calc(100vw-2rem)]",
           DIALOG_WIDTH[size],
           "max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-none",
-          "rounded-panel border border-border bg-surface p-6 shadow-xl outline-hidden",
+          "rounded-panel border border-border bg-surface p-5 shadow-xl sm:p-6 outline-hidden",
           className,
         )}
         {...props}
       >
-        <BaseDialog.Title className="text-lg font-semibold">{title}</BaseDialog.Title>
+        <BaseDialog.Title className="text-lg font-semibold tracking-tight wrap-anywhere">
+          {title}
+        </BaseDialog.Title>
         {description ? (
-          <BaseDialog.Description className="mt-1 text-sm text-muted">
+          <BaseDialog.Description className="mt-1.5 text-sm leading-relaxed text-muted wrap-anywhere">
             {description}
           </BaseDialog.Description>
         ) : null}

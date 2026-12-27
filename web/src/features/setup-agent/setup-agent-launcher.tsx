@@ -29,12 +29,9 @@ export function SetupAgentLauncher({ docked = false }: { docked?: boolean }) {
   if (!settings.data?.enabled) return null;
   const close = () => setOpen(false);
   return (
-    <>
-      <PanelFrame open={open} docked={docked}>
-        {ready ? <SetupAgentChat open={open} onClose={close} /> : <Welcome onClose={close} />}
-      </PanelFrame>
-      {docked ? null : <FloatingButton open={open} onToggle={() => setOpen(!open)} />}
-    </>
+    <PanelFrame open={open} docked={docked}>
+      {ready ? <SetupAgentChat open={open} onClose={close} /> : <Welcome onClose={close} />}
+    </PanelFrame>
   );
 }
 
@@ -48,12 +45,12 @@ export function SetupAgentButton() {
     <IconButton
       variant="secondary"
       label={t("setupAgent.title")}
-      side="left"
+      side="top"
       aria-expanded={open}
       aria-controls={PANEL_ID}
       onClick={() => setOpen(!open)}
     >
-      <Sparkles size={16} aria-hidden="true" className="text-primary" />
+      <Sparkles size={16} aria-hidden="true" className="text-primary dark:text-focus" />
     </IconButton>
   );
 }
@@ -74,31 +71,15 @@ function PanelFrame({
       aria-label={t("setupAgent.title")}
       hidden={!open}
       className={cx(
-        "flex-col overflow-hidden border-border bg-surface",
+        "flex-col overflow-hidden border-border bg-surface motion-safe:animate-tab-in",
         open && "flex",
         docked
           ? "fixed inset-0 z-40 md:sticky md:top-0 md:z-auto md:h-dvh md:w-[380px] md:shrink-0 md:border-l"
-          : "fixed right-4 bottom-20 z-40 h-[min(640px,calc(100dvh-6rem))] w-[min(380px,calc(100vw-2rem))] rounded-panel border shadow-xl",
+          : "fixed right-4 bottom-4 z-40 h-[min(640px,calc(100dvh-5rem))] w-[min(380px,calc(100vw-2rem))] rounded-panel border shadow-xl",
       )}
     >
       {children}
     </section>
-  );
-}
-
-function FloatingButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-controls={PANEL_ID}
-      aria-label={t("setupAgent.title")}
-      className="fixed right-4 bottom-4 z-40 flex size-12 cursor-pointer items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg hover:brightness-110"
-    >
-      <Sparkles size={20} aria-hidden="true" />
-    </button>
   );
 }
 

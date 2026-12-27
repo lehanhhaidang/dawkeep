@@ -23,16 +23,19 @@ import { useTranslation } from "react-i18next";
 
 import { type AppResponse, listAppDeploymentsOptions, useApiErrorText } from "@/shared/api";
 import {
+  PendingDestination,
+  AgentAvatar,
   Breadcrumbs,
   type BreadcrumbItem,
   cx,
   FormError,
   ListCardSkeleton,
+  revealNavigationLink,
   Skeleton,
 } from "@/shared/ui";
 
 import { useApp, useApps } from "./app-queries";
-import { ReadinessBadge, ReadinessDot, useRefreshReadinessOnChange } from "./app-readiness";
+import { ReadinessBadge, useRefreshReadinessOnChange } from "./app-readiness";
 
 /** Sections of an app, grouped like Vercel's project sidebar: what you build, then what you ship. */
 const APP_NAV_GROUPS = [
@@ -56,8 +59,6 @@ const APP_NAV_GROUPS = [
     ],
   },
 ] as const;
-/** Sections that show two things side by side. */
-const WIDE_SECTIONS = new Set(["prompt", "conversations"]);
 const APP_NAV = [...APP_NAV_GROUPS[0].items, ...APP_NAV_GROUPS[1].items] as const;
 
 /** Top-level section of the current app path, e.g. `deployments` for `/agents/1/deployments/2`. */
@@ -77,11 +78,11 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
   const pathname = usePathname();
   useRefreshReadinessOnChange(appId);
   const base = `/agents/${appId}`;
-  const widthClass = WIDE_SECTIONS.has(sectionOf(pathname, base)) ? "max-w-6xl" : "max-w-5xl";
+  const widthClass = sectionOf(pathname, base) === "prompt" ? "max-w-6xl" : "max-w-5xl";
 
   return (
-    <div className="flex min-h-screen flex-1 flex-col md:flex-row">
-      <aside className="flex shrink-0 flex-col gap-4 border-b border-border bg-background px-2.5 py-2.5 md:sticky md:top-0 md:h-screen md:w-[212px] md:overflow-y-auto md:border-r md:border-b-0">
+    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <aside className="flex min-w-0 shrink-0 flex-col gap-2 border-b border-border bg-surface px-3 py-3 lg:sticky lg:top-0 lg:h-screen lg:w-[210px] lg:gap-5 lg:overflow-y-auto lg:border-r lg:border-b-0">
         <AppSwitcher appId={appId} appName={app.data?.name} />
         <AppNav base={base} />
       </aside>
@@ -95,7 +96,7 @@ export function AppShell({ appId, children }: { appId: string; children: ReactNo
         <div
           key={pathname}
           className={cx(
-            "mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 px-6 py-7 animate-tab-in motion-reduce:animate-none md:px-8",
+            "mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 animate-tab-in motion-reduce:animate-none md:px-8",
             widthClass,
           )}
         >
@@ -116,10 +117,14 @@ function AppNav({ base }: { base: string }) {
   const visual = pending && pending.from === pathname ? pending.to : current;
 
   return (
-    <nav aria-label={t("appNav.label")} className="flex flex-col gap-4">
+    <nav
+      data-navigation-strip=""
+      aria-label={t("appNav.label")}
+      className="relative flex min-w-0 gap-2 max-lg:overflow-x-scroll lg:flex-col lg:gap-5"
+    >
       {APP_NAV_GROUPS.map((group) => (
-        <div key={group.label} className="flex flex-col gap-0.5">
-          <span className="px-2.5 pb-1 text-[10px] font-semibold tracking-wider text-muted/70 uppercase">
+        <div key={group.label} className="flex shrink-0 gap-0.5 lg:flex-col">
+          <span className="px-2.5 pb-1 text-xs font-medium text-muted max-lg:sr-only">
             {t(group.label)}
           </span>
           {group.items.map((item) => {
@@ -130,6 +135,7 @@ function AppNav({ base }: { base: string }) {
               <Link
                 key={item.segment}
                 href={href}
+                ref={current === item.segment ? revealNavigationLink : undefined}
                 aria-current={current === item.segment ? "page" : undefined}
                 onClick={(event) => {
                   if (item.segment !== current && isPlainLeftClick(event)) {
@@ -137,15 +143,16 @@ function AppNav({ base }: { base: string }) {
                   }
                 }}
                 className={cx(
-                  "flex h-9 items-center gap-2.5 rounded-control px-2.5 text-sm",
+                  "flex h-9 items-center gap-2.5 rounded-control px-2.5 text-[13px]",
                   "transition-colors duration-150 motion-reduce:transition-none",
                   active
-                    ? "bg-foreground/8 font-medium text-foreground"
-                    : "text-muted hover:bg-foreground/5 hover:text-foreground",
+                    ? "bg-primary/10 font-semibold text-primary dark:text-focus"
+                    : "text-muted hover-fill hover:text-foreground",
                 )}
               >
                 <Icon size={15} aria-hidden="true" className="shrink-0" />
                 <span className="truncate">{t(item.label)}</span>
+                <PendingDestination />
               </Link>
             );
           })}
@@ -166,10 +173,10 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
     <Menu.Root>
       <Menu.Trigger
         aria-label={t("appNav.switchApp")}
-        className="flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 text-left transition-colors hover:bg-foreground/5 data-popup-open:bg-foreground/5 motion-reduce:transition-none"
+        className="flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-border bg-surface px-2 shadow-xs text-left transition-colors hover-fill data-popup-open:bg-foreground/5 motion-reduce:transition-none"
       >
         <span className="flex min-w-0 items-center gap-2">
-          <ReadinessDot appId={appId} />
+          <AgentAvatar id={appId} small />
           <span className="truncate text-sm font-semibold">
             {appName ?? <Skeleton className="h-4 w-28" />}
           </span>
@@ -180,8 +187,8 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
         <Menu.Positioner align="start" sideOffset={4} className="z-50">
           <Menu.Popup
             className={cx(
-              "w-(--anchor-width) min-w-52 rounded-control border border-border bg-surface p-1 shadow-md outline-hidden",
-              "popup-fade",
+              "max-h-(--available-height) max-w-(--available-width) overflow-y-auto w-(--anchor-width) min-w-52 border border-border bg-surface p-1 shadow-md outline-hidden",
+              "popup-fade popup-list",
             )}
           >
             <Menu.Group>
@@ -197,7 +204,7 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
                       href={section ? `/agents/${other.id}/${section}` : `/agents/${other.id}`}
                     />
                   }
-                  className="flex cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-[13px] outline-hidden select-none data-highlighted:bg-foreground/5"
+                  className="flex cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-[13px] outline-hidden select-none popup-option"
                 >
                   <span className={cx("truncate", other.id === appId && "font-medium")}>
                     {other.name}
@@ -212,7 +219,7 @@ function AppSwitcher({ appId, appName }: { appId: string; appName: string | unde
             <Menu.LinkItem
               closeOnClick
               render={<Link href="/agents" />}
-              className="flex cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-[13px] text-muted outline-hidden select-none data-highlighted:bg-foreground/5 data-highlighted:text-foreground"
+              className="flex cursor-pointer items-center justify-between gap-2 px-2 py-1.5 text-[13px] text-muted outline-hidden select-none popup-option data-highlighted:text-foreground"
             >
               {t("appNav.allApps")}
               <ArrowRight size={13} aria-hidden="true" className="shrink-0" />
@@ -259,10 +266,10 @@ function AppTopBar({
   }
 
   return (
-    <div className="sticky top-0 z-20 shrink-0 border-b border-border bg-background/80 backdrop-blur-sm">
+    <div className="sticky top-0 z-20 shrink-0 border-b border-border bg-surface/95 backdrop-blur-sm">
       <div
         className={cx(
-          "mx-auto flex h-12 w-full items-center justify-between gap-4 px-6 md:px-8",
+          "mx-auto flex min-h-14 w-full min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-8",
           widthClass,
         )}
       >

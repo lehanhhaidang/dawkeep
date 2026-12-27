@@ -44,7 +44,7 @@ export function Checklist({
             : t("workflows.checklist.empty")
         }
         className={cx(
-          "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium tabular-nums hover:bg-foreground/6",
+          "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-control px-2.5 text-sm font-medium tabular-nums hover-fill",
           problems.length ? "text-warning" : "text-muted",
         )}
       >
@@ -82,7 +82,7 @@ export function Checklist({
                           onSelect(problem.node);
                           onOpenChange(false);
                         }}
-                        className="flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-control px-2 py-1.5 text-left hover:bg-foreground/6 disabled:cursor-default"
+                        className="flex w-full cursor-pointer flex-col items-start gap-0.5 rounded-control px-2 py-1.5 text-left hover-fill disabled:cursor-default"
                       >
                         <span className="text-sm font-medium">{titleOf(problem.node)}</span>
                         <span className="text-xs text-muted">

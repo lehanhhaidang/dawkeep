@@ -1,6 +1,6 @@
 "use client";
 
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +18,7 @@ import {
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import {
+  ListProgress,
   Badge,
   type BadgeTone,
   Button,
@@ -59,6 +60,7 @@ function actionKey(action: AuditAction) {
 function useAuditEvents(filters: AuditFilters) {
   return useInfiniteQuery({
     queryKey: ["auditEvents", filters],
+    placeholderData: keepPreviousData,
     queryFn: async ({ pageParam, signal }) => {
       const query = { ...filters, before: pageParam, limit: PAGE };
       return (await listAuditEvents({ query, signal, throwOnError: true })).data;
@@ -84,7 +86,7 @@ export function AuditLogPage({ apps }: { apps: AppResponse[] }) {
           <a
             href={exportHref(filters)}
             download
-            className="inline-flex h-9 items-center rounded-control border border-border bg-surface px-4 text-sm font-medium hover:bg-background"
+            className="inline-flex h-9 items-center rounded-control border border-border bg-surface px-4 text-sm font-medium hover-fill"
           >
             {t("audit.export")}
           </a>
@@ -97,6 +99,7 @@ export function AuditLogPage({ apps }: { apps: AppResponse[] }) {
         />
       </Panel>
       <Panel title={t("audit.events")}>
+        <ListProgress pending={events.isPlaceholderData} />
         <FormError>{events.isError ? errorText(events.error) : null}</FormError>
         {!rows && !events.isError ? (
           <ListCard className="px-4">
@@ -113,7 +116,7 @@ export function AuditLogPage({ apps }: { apps: AppResponse[] }) {
             </ul>
           </ListCard>
         ) : null}
-        {events.hasNextPage ? (
+        {events.hasNextPage && !events.isPlaceholderData ? (
           <Button
             variant="secondary"
             className="self-center"
@@ -139,7 +142,7 @@ function Filters({
   const all = { value: ALL, label: t("audit.all") };
   const chosen = (value: string) => (value === ALL ? undefined : value);
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <SelectField
         label={t("audit.app")}
         defaultValue={ALL}
@@ -194,10 +197,13 @@ function EventRow({ event, apps }: { event: AuditEventResponse; apps: AppRespons
   const member = members.data?.find((candidate) => candidate.account_id === event.actor_id);
   const app = apps.find((candidate) => candidate.id === event.app_id);
   return (
-    <li className="px-4">
+    <li className="px-4 transition-colors hover-fill">
       <details>
-        <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 py-3 text-sm">
-          <time dateTime={event.created_at} className="w-44 shrink-0 text-muted tabular-nums">
+        <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1.5 py-4 text-sm">
+          <time
+            dateTime={event.created_at}
+            className="w-44 shrink-0 text-xs text-muted tabular-nums"
+          >
             {format.dateTime(event.created_at)}
           </time>
           <Badge tone={TONES[event.action]}>{t(`audit.actions.${actionKey(event.action)}`)}</Badge>
@@ -207,7 +213,7 @@ function EventRow({ event, apps }: { event: AuditEventResponse; apps: AppRespons
             {app ? ` · ${app.name}` : ""}
           </span>
         </summary>
-        <div className="mb-3 flex flex-col gap-3 rounded-control border border-border bg-background p-3 text-sm">
+        <div className="mb-3 flex flex-col gap-3 rounded-lg border border-border bg-background p-4 motion-safe:animate-tab-in text-sm">
           {event.error_code ? (
             <p>
               <span className="text-muted">{t("audit.errorCode")}</span>{" "}

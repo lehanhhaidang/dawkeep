@@ -6,12 +6,11 @@ import { Tooltip } from "./tooltip";
 
 const variants = {
   ghost:
-    "text-muted not-data-disabled:hover:bg-foreground/6 not-data-disabled:hover:text-foreground aria-expanded:bg-foreground/6 aria-expanded:text-foreground aria-pressed:bg-foreground/8 aria-pressed:text-foreground",
+    "text-muted hover-fill not-data-disabled:hover:text-foreground aria-expanded:bg-foreground/8 aria-expanded:text-foreground aria-pressed:bg-foreground/8 aria-pressed:text-foreground",
   secondary:
-    "border border-border bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)] not-data-disabled:hover:border-muted/55 not-data-disabled:hover:bg-background",
-  primary:
-    "border border-primary/80 bg-primary text-primary-foreground shadow-[0_1px_2px_rgb(0_0_0/0.2)] not-data-disabled:hover:brightness-110",
-  danger: "text-muted not-data-disabled:hover:bg-danger/10 not-data-disabled:hover:text-danger",
+    "border border-border bg-surface text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08)] hover-fill",
+  primary: "border border-primary/80 bg-primary text-primary-foreground shadow-xs hover-solid",
+  danger: "text-muted not-data-disabled:hover:bg-danger/9 not-data-disabled:hover:text-danger",
 } as const;
 
 export type IconButtonProps = Omit<
@@ -49,7 +48,7 @@ export function IconButton({
         aria-label={label}
         className={cx(
           "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-control select-none",
-          "transition-[background-color,border-color,color,filter] duration-150 motion-reduce:transition-none",
+          "transition-[scale,background-color,border-color,color,filter] duration-150 ease-out motion-safe:not-data-disabled:active:scale-95 motion-reduce:transition-none",
           "data-disabled:cursor-not-allowed data-disabled:opacity-50",
           size === "sm" ? "size-7" : "size-9",
           variants[variant],

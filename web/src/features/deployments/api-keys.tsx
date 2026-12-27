@@ -44,7 +44,7 @@ export function ApiKeys({ deployment }: Props) {
       ) : null}
       <ul className="flex flex-col divide-y divide-border text-sm">
         {keys.data?.map((key: ApiKeyResponse) => (
-          <li key={key.id} className="flex items-center justify-between gap-3 py-2">
+          <li key={key.id} className="hover-fill flex items-center justify-between gap-3 py-2">
             <span className="flex min-w-0 flex-col">
               <span className="font-medium">{key.name}</span>
               <span className="text-xs text-muted">

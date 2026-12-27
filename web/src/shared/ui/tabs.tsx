@@ -36,19 +36,19 @@ export function Tabs({
             className={cx(
               "-mb-px cursor-pointer border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted",
               "transition-colors duration-150 motion-reduce:transition-none",
-              "hover:text-foreground data-selected:text-foreground",
+              "hover-fill rounded-t-control hover:text-foreground data-selected:text-primary dark:data-selected:text-focus",
             )}
           >
             {item.label}
           </BaseTabs.Tab>
         ))}
-        <BaseTabs.Indicator className="pointer-events-none absolute bottom-0 left-[var(--active-tab-left)] h-0.5 w-[var(--active-tab-width)] bg-primary transition-[left,width] duration-200 ease-out motion-reduce:transition-none" />
+        <BaseTabs.Indicator className="pointer-events-none absolute bottom-0 left-[var(--active-tab-left)] h-0.5 w-[var(--active-tab-width)] bg-primary transition-[left,width] duration-150 ease-out motion-reduce:transition-none" />
       </BaseTabs.List>
       {items.map((item) => (
         <BaseTabs.Panel
           key={item.value}
           value={item.value}
-          className="flex flex-col gap-6 animate-tab-in motion-reduce:animate-none"
+          className="flex min-w-0 flex-col gap-6 animate-tab-in motion-reduce:animate-none"
         >
           {item.content}
         </BaseTabs.Panel>

@@ -32,11 +32,13 @@ export function CatalogToolbar({
   filters,
   search,
   children,
+  loading = false,
 }: {
   catalog: ReturnType<typeof useCatalog>;
   filters: { value: string; label: string; count: number }[];
   search: string;
   children?: ReactNode;
+  loading?: boolean;
 }) {
   return (
     <div className="flex min-w-0 flex-col-reverse gap-1 border-b border-border xl:flex-row xl:items-end xl:justify-between">
@@ -46,12 +48,12 @@ export function CatalogToolbar({
             key={value}
             type="button"
             aria-pressed={catalog.filter === value}
-            className="flex h-11 cursor-pointer items-center gap-1.5 border-b-2 border-transparent text-xs font-medium text-muted transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:text-primary motion-reduce:transition-none sm:text-[13px]"
+            className="flex h-11 cursor-pointer items-center gap-1.5 border-b-2 border-transparent text-xs font-medium text-muted rounded-t-control transition-colors hover-fill hover:text-foreground aria-pressed:border-primary aria-pressed:text-primary dark:aria-pressed:text-focus motion-reduce:transition-none sm:text-[13px]"
             onClick={() => catalog.setFilter(value)}
           >
             {label}{" "}
             <span className="rounded bg-current/5 px-1.5 py-0.5 text-[11px] tabular-nums">
-              {count}
+              {loading ? <span aria-hidden className="inline-block w-2" /> : count}
             </span>
           </button>
         ))}

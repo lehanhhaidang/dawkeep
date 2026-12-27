@@ -53,7 +53,7 @@ export function ConversationList({
               "group flex items-center gap-1 rounded-control px-2 py-1.5 text-sm transition",
               active
                 ? "bg-background font-medium text-foreground"
-                : "text-muted hover:bg-background/60 hover:text-foreground",
+                : cx("text-muted", !busy && "hover-fill hover:text-foreground"),
             )}
           >
             <button
@@ -70,7 +70,7 @@ export function ConversationList({
               disabled={busy}
               onClick={() => onDelete(conv.id)}
               aria-label={t("widget.deleteChat", { title: label })}
-              className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-xs text-muted opacity-70 hover:bg-surface hover:text-danger hover:opacity-100 disabled:cursor-not-allowed"
+              className="shrink-0 cursor-pointer rounded px-1.5 py-0.5 text-xs text-muted opacity-70 enabled:hover:bg-danger/9 enabled:hover:text-danger enabled:hover:opacity-100 disabled:cursor-not-allowed"
             >
               ×
             </button>

@@ -146,7 +146,7 @@ function AllowedUserChips({
               disabled={pending}
               aria-label={t("deployments.channel.removePerson", { name: label })}
               onClick={() => onRemove(user.id)}
-              className="rounded-full p-0.5 text-muted transition-colors hover:bg-foreground/10 hover:text-foreground disabled:opacity-40"
+              className="rounded-full p-0.5 text-muted transition-colors hover-fill enabled:hover:text-foreground disabled:opacity-40"
             >
               <X size={12} aria-hidden="true" />
             </button>

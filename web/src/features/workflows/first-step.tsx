@@ -17,7 +17,7 @@ export function FirstStep({ onAdd }: { onAdd: () => void }) {
       >
         <span
           style={{ width: CARD_SIZE, height: CARD_SIZE }}
-          className="flex items-center justify-center rounded-panel border-2 border-dashed border-border bg-surface transition-colors duration-150 group-hover:border-primary group-hover:text-primary motion-reduce:transition-none"
+          className="flex items-center justify-center rounded-panel border-2 border-dashed border-border bg-surface transition-colors duration-150 hover-fill group-hover:text-foreground motion-reduce:transition-none"
         >
           <Plus size={36} strokeWidth={1.5} aria-hidden="true" />
         </span>

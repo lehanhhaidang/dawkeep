@@ -128,7 +128,7 @@ function BotCard({ bot, workflowId }: { bot: DeploymentResponse; workflowId: str
     return (
       <Link
         href={page}
-        className="flex flex-col gap-1 rounded-control border border-border p-3 text-sm hover:bg-foreground/4"
+        className="flex flex-col gap-1 rounded-control border border-border p-3 text-sm hover-fill"
       >
         <span className="font-medium">{bot.name}</span>
         <span className="text-xs text-muted">

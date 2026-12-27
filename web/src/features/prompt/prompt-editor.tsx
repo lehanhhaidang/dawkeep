@@ -53,7 +53,6 @@ export function PromptEditor({ state }: { state: PromptStateResponse }) {
 
   return (
     <Panel
-      title={t("prompt.title")}
       description={t("prompt.description")}
       saveState={indicator.status}
       savingLabel={t("prompt.savingDraft")}

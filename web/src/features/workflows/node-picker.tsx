@@ -163,7 +163,12 @@ export function NodePicker({
             }
           }}
         />
-        <button type="button" aria-label={t("workflows.editor.close")} onClick={close}>
+        <button
+          className="hover-fill rounded-control p-1"
+          type="button"
+          aria-label={t("workflows.editor.close")}
+          onClick={close}
+        >
           <X size={16} />
         </button>
       </div>
@@ -183,7 +188,7 @@ export function NodePicker({
               <button
                 key={kind}
                 type="button"
-                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm hover:bg-foreground/5"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm hover-fill"
                 onClick={() => onTrigger?.(kind)}
               >
                 <span className="wf-node" data-kind="start" data-group="flow">
@@ -227,8 +232,8 @@ export function NodePicker({
                 <div
                   id={"pick-" + i}
                   className={cx(
-                    "group flex items-center rounded-control px-2 hover:bg-foreground/5",
-                    index === i && "bg-primary/10",
+                    "group flex items-center rounded-control px-2",
+                    index === i ? "bg-primary/10" : "hover-fill",
                   )}
                 >
                   <button
@@ -254,7 +259,7 @@ export function NodePicker({
                   </button>
                   <button
                     type="button"
-                    className="cursor-pointer rounded-control p-1 text-muted hover:text-foreground focus-visible:opacity-100 aria-pressed:text-warning aria-pressed:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0"
+                    className="cursor-pointer rounded-control p-1 text-muted transition-[color,opacity,background-color] duration-150 hover-fill hover:text-foreground focus-visible:opacity-100 aria-pressed:text-warning aria-pressed:opacity-100 group-hover:opacity-100 pointer-fine:opacity-0"
                     aria-pressed={favorites.includes(def.type)}
                     aria-label={t("workflows.editor.favorites") + " " + label(def.type)}
                     onClick={() => toggle(def.type)}
@@ -275,7 +280,7 @@ export function NodePicker({
               <button
                 key={preset.id}
                 type="button"
-                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm hover:bg-foreground/5"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-2 text-left text-sm hover-fill"
                 onClick={() => onPreset?.(preset)}
               >
                 <span className="wf-node" data-kind="http_request" data-group="resources">

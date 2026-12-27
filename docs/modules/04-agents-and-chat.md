@@ -12,7 +12,7 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 - Streaming answers with stop and reconnect.
 - Conversation memory with a token budget and automatic summaries.
 - A readiness checklist that names what still blocks a working chat, with a link to fix it.
-- A read-only view of real conversations for admins, and token usage per day.
+- A read-only view of real conversations for admins, and token usage per day. Conversations shares the Usage page width. Wide screens show the thread beside the list, while smaller screens show one at a time.
 - Deleting an agent is refused while something uses it, and the places are listed.
 
 **Not supported yet:** showing files or images to the model, memory across conversations, and permissions per end user.

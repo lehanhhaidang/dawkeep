@@ -133,7 +133,7 @@ function KeyRow({
   const path = { credential_id: credential.id };
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
+    <li className="hover-fill flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm">
       <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
         <span className="truncate font-medium">{credential.label}</span>
         <span className="text-xs text-muted">

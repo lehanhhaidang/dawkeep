@@ -55,7 +55,7 @@ export function CopyIcon({
   return (
     <button
       type="button"
-      className={cx("rounded p-1 text-muted hover:bg-foreground/10", className)}
+      className={cx("rounded p-1 text-muted hover-fill", className)}
       aria-label={label}
       title={text}
       onClick={copy}

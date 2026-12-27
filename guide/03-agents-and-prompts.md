@@ -92,6 +92,8 @@ The agent's **Usage** page shows, per day in UTC, over the last 7, 30, or 90 day
 
 The agent's **Conversations** page lists what people asked it, last active first. Filter by deployment, day, or failed answers, or search in questions, answers, and user ids.
 
+On wide screens, the selected conversation opens beside the list. On smaller screens, use the back arrow above the messages to return to the list and filters.
+
 Open a conversation to read it with the sources, the tools that were called with their data, the model, tokens, and time of each answer. Sources and tools show here even when you hide them from users.
 
 **Add to question set** under an answer keeps the question for an evaluation. See [15-evaluation.md](15-evaluation.md).

@@ -80,9 +80,9 @@ function DocumentsTable({
           />
         </div>
       ) : null}
-      <div className="overflow-x-scroll">
+      <div className="overflow-x-scroll rounded-lg border border-border bg-surface px-3">
         <table className="w-full text-left text-sm">
-          <thead className="text-muted">
+          <thead className="text-xs text-muted">
             <tr>
               {selectable ? (
                 <th className="py-2 pr-3">

@@ -21,7 +21,7 @@ function Labelled({
   children,
 }: LabelledProps & { id: string; children: ReactNode }) {
   return (
-    <div className={cx("flex flex-col gap-1.5", className)}>
+    <div className={cx("flex min-w-0 flex-col gap-1.5", className)}>
       <label htmlFor={id} className="text-sm font-medium">
         {label}
       </label>
@@ -32,7 +32,7 @@ function Labelled({
         </p>
       ) : null}
       {description ? (
-        <p id={`${id}-description`} className="text-xs text-muted">
+        <p id={`${id}-description`} className="text-xs leading-relaxed text-muted">
           {description}
         </p>
       ) : null}

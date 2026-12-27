@@ -178,7 +178,7 @@ function Questions({ set }: { set: QuestionSetDetailResponse }) {
     );
   }
   return (
-    <ol className="flex flex-col divide-y divide-border rounded-panel border border-border bg-surface text-sm">
+    <ol className="flex flex-col divide-y divide-border rounded-panel border border-border bg-surface text-sm shadow-xs">
       {set.items.map((item, index) => (
         <Question
           key={item.id}
@@ -210,7 +210,7 @@ function Question({
   const remove = useRemoveQuestion();
   const path = { set_id: setId, question_id: item.id };
   return (
-    <li className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:gap-4">
+    <li className="flex flex-col gap-3 px-5 py-4 transition-colors hover-fill sm:flex-row sm:items-start sm:gap-4">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="font-medium break-words whitespace-pre-wrap">
           {number}. {item.question}

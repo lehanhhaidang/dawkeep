@@ -47,7 +47,7 @@ function UsageItem({
   const full = use.limit !== null && use.used >= use.limit;
 
   return (
-    <li className="flex flex-col gap-1.5 text-sm">
+    <li className="flex min-w-0 flex-col gap-2 text-sm tabular-nums">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
         <span className="font-medium">{label}</span>
         <span className={full ? "text-danger" : "text-muted"}>
@@ -63,10 +63,13 @@ function UsageItem({
           aria-valuemin={0}
           aria-valuemax={use.limit}
           aria-valuenow={Math.min(use.used, use.limit)}
-          className="h-1.5 overflow-hidden rounded-full bg-foreground/8"
+          className="h-2 overflow-hidden rounded-full bg-foreground/8"
         >
           <div
-            className={cx("h-full rounded-full", full ? "bg-danger" : "bg-primary")}
+            className={cx(
+              "h-full rounded-full motion-safe:transition-[width,background-color] motion-safe:duration-200",
+              full ? "bg-danger" : "bg-primary",
+            )}
             style={{ width: `${Math.min(100, (use.used / use.limit) * 100)}%` }}
           />
         </div>

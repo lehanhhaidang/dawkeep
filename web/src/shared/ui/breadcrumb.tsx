@@ -21,7 +21,7 @@ export function BackButton({ href, label, className }: BackButtonProps) {
         className={cx(
           "inline-flex size-7 shrink-0 items-center justify-center rounded-control text-muted",
           "transition-colors motion-reduce:transition-none",
-          "hover:bg-foreground/5 hover:text-foreground",
+          "hover-fill hover:text-foreground",
           className,
         )}
       >

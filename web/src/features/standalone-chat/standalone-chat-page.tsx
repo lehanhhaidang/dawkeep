@@ -122,15 +122,17 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
         <aside
           aria-label={t("widget.history")}
           className={cx(
-            "z-20 flex w-72 shrink-0 flex-col border-r border-border bg-surface",
-            sidebarOpen ? "fixed inset-y-0 left-0 md:static" : "hidden md:flex",
+            "z-20 flex w-72 max-w-[88vw] shrink-0 flex-col border-r border-border bg-background",
+            sidebarOpen
+              ? "fixed inset-y-0 left-0 max-md:motion-safe:animate-tab-in md:static"
+              : "hidden md:flex",
           )}
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
+                className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
               >
                 <Sparkles size={13} />
               </span>
@@ -170,7 +172,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
           className="fixed inset-0 z-10 bg-black/40 md:hidden"
         />
       ) : null}
-      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background">
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-surface">
         <header className="flex shrink-0 items-center gap-3 border-b border-border bg-surface/80 px-4 py-3 backdrop-blur-xs">
           {settings.history_enabled ? (
             <Button
@@ -246,7 +248,7 @@ function SidebarFooter({ email, signInHref }: { email: string | null; signInHref
               onClick={() => setLanguage(lang)}
               className={cx(
                 "cursor-pointer rounded px-2 py-0.5 uppercase",
-                activeLang === lang ? "bg-background text-foreground" : "text-muted",
+                activeLang === lang ? "bg-background text-foreground" : "text-muted hover-fill",
               )}
             >
               {lang}

@@ -26,8 +26,8 @@ export function MenuContent({ align = "end", side, anchor, children }: MenuConte
       >
         <BaseMenu.Popup
           className={cx(
-            "max-h-(--available-height) min-w-48 overflow-y-auto rounded-control border border-border bg-surface p-1 shadow-md outline-hidden",
-            "popup-fade",
+            "max-h-(--available-height) min-w-48 max-w-(--available-width) overflow-y-auto border border-border bg-surface p-1 shadow-md outline-hidden",
+            "popup-fade popup-list",
           )}
         >
           {children}
@@ -48,9 +48,9 @@ export function MenuItem({ icon, shortcut, danger = false, children, ...props }:
   return (
     <BaseMenu.Item
       className={cx(
-        "flex cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-sm outline-hidden select-none",
+        "flex cursor-pointer items-center gap-2.5 px-2.5 py-2 text-sm outline-hidden select-none",
         "data-disabled:cursor-not-allowed data-disabled:opacity-50",
-        danger ? "text-danger data-highlighted:bg-danger/10" : "data-highlighted:bg-foreground/6",
+        danger ? "popup-option popup-danger text-danger" : "popup-option",
       )}
       {...props}
     >

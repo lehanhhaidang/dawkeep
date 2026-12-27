@@ -26,7 +26,17 @@ One Next.js application with two separate parts: the **Admin UI**, where a works
 | Structure | One folder per feature with one public entry | Features do not depend on each other's internals |
 | Tooling | Oxlint, Oxfmt, Vitest, Testing Library | Fast checks |
 
-The Agents, Knowledge and Approvals indexes share a workspace header with the existing language and theme preferences. Only these indexes use the bundled Inter subsets. The sidebar keeps the same routes and collapse shortcut. The search and filter controls live in `shared/ui/catalog.tsx`.
+Workspace lists share a header with language and theme controls. The Admin UI defaults to dark and respects the saved browser preference. A mobile dialog and desktop sidebar share the same destinations and counts in `features/console-shell`. The workflow editor keeps its own toolbar. The search and filter controls live in `shared/ui/catalog.tsx`.
+
+The app loads local Latin and Vietnamese Inter subsets in `app/globals.css`. The language provider starts with the server language during hydration and then reads the browser preference. Popups fade in and out. Reduced motion disables transitions in both the app and the external widget launcher. Widget deployments retain their own appearance settings.
+
+### Navigation and loading
+
+Signed-in pages keep their current content during route transitions. Workspace links warm the main list query on hover or focus. When navigating without cached data, `WorkspaceNavigation` waits up to three seconds for that query before handing loading and errors to the destination. Next owns the URL and navigation history. A 2 px bar appears after 200 ms. Keep prefetch keys in sync with the generated options used by each list. Polling and background refreshes must not drive the bar.
+
+Use local placeholders only where data is missing. Keep previous results within the same resource during filtering and pagination, with `ListProgress` for delayed responses. Popup rows use Base UI's highlight state for immediate keyboard and pointer feedback. The popup itself fades. Floating lists use a 4 px inset inside the border, a 36 px minimum option height and a subtle hover fill. Keyboard navigation outlines the highlighted row. Only floating lists use an automatic scrollbar gutter.
+
+Neutral controls, cards, menu options and table bodies use a shared 5% foreground tint. Use `hover-fill` for rows and neutral buttons, and `hover-solid` on branded actions. Preserve selection and disabled states. Keep static table headers and totals unchanged.
 
 ## Where the code is
 

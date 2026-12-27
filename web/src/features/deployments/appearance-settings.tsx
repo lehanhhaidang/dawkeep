@@ -174,7 +174,7 @@ export function AppearanceSettings({ deployment }: { deployment: DeploymentRespo
                     aria-pressed={selected}
                     onClick={() => updateField("accent_color", hex)}
                     className={cx(
-                      "size-7 cursor-pointer rounded-full border border-foreground/15 transition-transform active:scale-90",
+                      "size-7 cursor-pointer rounded-full border border-foreground/15 hover-solid transition-[transform,filter] active:scale-90",
                       selected && "ring-2 ring-foreground ring-offset-2 ring-offset-surface",
                     )}
                     style={{ backgroundColor: hex }}
@@ -327,7 +327,7 @@ function SegmentGroup<T extends string>({
               "cursor-pointer rounded px-2.5 py-1 text-xs font-medium transition-colors",
               value === option.value
                 ? "bg-surface text-foreground shadow-xs"
-                : "text-muted hover:text-foreground",
+                : "text-muted hover-fill hover:text-foreground",
             )}
           >
             {option.label}

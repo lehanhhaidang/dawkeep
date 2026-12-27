@@ -6,7 +6,7 @@ export type SkeletonProps = Omit<ComponentProps<"span">, "className"> & {
   className?: string;
 };
 
-/** Shimmering placeholder bar; defaults to `h-4 w-full` unless sized via `className`. */
+/** Local placeholder bar; defaults to `h-4 w-full` unless sized via `className`. */
 export function Skeleton({ className, ...props }: SkeletonProps) {
   const hasHeight = className ? /\b(h|size)-\S+/.test(className) : false;
   const hasWidth = className ? /\b(w|size)-\S+/.test(className) : false;
@@ -14,7 +14,7 @@ export function Skeleton({ className, ...props }: SkeletonProps) {
     <span
       aria-hidden="true"
       className={cx(
-        "skeleton-shimmer block rounded-control",
+        "skeleton-block block rounded-[4px]",
         !hasHeight && "h-4",
         !hasWidth && "w-full",
         className,
@@ -174,7 +174,7 @@ export function CardGridSkeleton({ cards = 3, label }: { cards?: number; label?:
       role={label ? "status" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : "true"}
-      className="skeleton-reveal grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
+      className="skeleton-reveal grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
     >
       {Array.from({ length: cards }, (_, index) => (
         <div

@@ -48,9 +48,9 @@ export function ToolPickerCard({
   return (
     <div
       className={cx(
-        "flex flex-col gap-2 rounded-panel border p-3 transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
-        checked ? "border-primary/55 bg-primary/[0.03]" : "border-border bg-surface",
-        !checked && !blocked && "hover:border-foreground/20",
+        "flex min-w-0 flex-col gap-2.5 rounded-panel border p-4 shadow-xs transition-[border-color,background-color] duration-150 motion-reduce:transition-none",
+        checked ? "border-primary/55 bg-primary/6" : "border-border bg-surface",
+        !checked && !blocked && "hover-fill",
         blocked && "bg-background/40 opacity-70",
       )}
     >

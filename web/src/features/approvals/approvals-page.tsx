@@ -74,7 +74,7 @@ function ApprovalList({ status }: { status: Tab }) {
             key={item.id}
             onClick={() => select(item.id)}
             aria-pressed={item.id === current.id}
-            className="w-64 shrink-0 cursor-pointer border-border p-4 text-left transition-colors hover:bg-foreground/4 focus-visible:-outline-offset-2 aria-pressed:bg-primary/8 aria-pressed:text-primary motion-reduce:transition-none max-lg:border-r lg:w-full lg:border-b"
+            className="w-64 shrink-0 cursor-pointer border-border p-4 text-left transition-colors hover-fill focus-visible:-outline-offset-2 aria-pressed:bg-primary/8 aria-pressed:text-primary dark:aria-pressed:text-focus motion-reduce:transition-none max-lg:border-r lg:w-full lg:border-b"
           >
             <span className="flex items-center gap-2 text-xs text-muted">
               <AgentAvatar small id={item.app_id} />
@@ -139,7 +139,7 @@ function ApprovalRow({ approval }: { approval: ApprovalResponse }) {
     ? `${approval.user_name} (${approval.user_subject})`
     : approval.user_subject;
   return (
-    <article className="flex min-w-0 flex-col gap-5 p-4 wrap-anywhere lg:p-7">
+    <article className="flex min-w-0 flex-col gap-5 p-4 wrap-anywhere motion-safe:animate-tab-in lg:p-7">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex flex-wrap items-center gap-2">

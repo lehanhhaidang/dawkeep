@@ -31,7 +31,7 @@ type PanelProps = {
 
 const iconBtnClass = cx(
   "flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted",
-  "transition-colors hover:bg-foreground/6 hover:text-foreground",
+  "transition-[background-color,color,scale] duration-150 hover-fill enabled:hover:text-foreground motion-safe:enabled:active:scale-95",
   "disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none",
 );
 
@@ -88,7 +88,7 @@ export function ChatPanel({
           <div className="flex min-w-0 items-center gap-2.5">
             <span
               aria-hidden="true"
-              className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs"
+              className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-xs"
             >
               <Sparkles size={15} />
             </span>
@@ -148,7 +148,7 @@ export function ChatPanel({
         {historyEnabled && drawerOpen ? (
           <aside
             aria-label={t("widget.history")}
-            className="absolute inset-x-0 top-[57px] bottom-0 z-10 flex flex-col border-b border-border bg-background"
+            className="absolute inset-x-0 top-[57px] bottom-0 z-10 flex flex-col motion-safe:animate-tab-in border-b border-border bg-background"
           >
             <ConversationList
               conversations={history.data}

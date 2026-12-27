@@ -83,7 +83,7 @@ function TemplateCard({ template }: { template: Template }) {
           <ArrowRight
             size={13}
             aria-hidden="true"
-            className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
+            className="transition-transform duration-150 motion-reduce:transition-none"
           />
         </span>
       </DialogTrigger>

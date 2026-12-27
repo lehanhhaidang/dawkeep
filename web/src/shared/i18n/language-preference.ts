@@ -47,14 +47,14 @@ function subscribeLanguage(callback: () => void): () => void {
 }
 
 /** Persisted UI language (`en` or `vi`), SSR-safe with `fallbackLanguage` server snapshot. */
-export function useLanguagePreference(): {
+export function useLanguagePreference(serverLanguage: Language = fallbackLanguage): {
   language: Language;
   setLanguage: (next: Language) => void;
 } {
   const language = useSyncExternalStore<Language>(
     subscribeLanguage,
     readStoredLanguage,
-    () => fallbackLanguage,
+    () => serverLanguage,
   );
   return { language, setLanguage: setLanguagePreference };
 }

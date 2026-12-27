@@ -7,14 +7,17 @@ import { AppsPage } from "./apps-page";
 
 vi.mock("@/features/templates", () => ({ TemplateSection: () => null }));
 vi.mock("./create-app-dialog", () => ({ CreateAppDialog: () => null }));
+const state = vi.hoisted(() => ({ loading: false }));
 vi.mock("./app-queries", () => ({
   useApps: () => ({
-    data: ["Support", "Finance", "Sales", "Research"].map((name) => ({
-      id: name,
-      name,
-      model: { model: "Model" },
-      created_at: "2026-01-01T00:00:00Z",
-    })),
+    data: state.loading
+      ? undefined
+      : ["Support", "Finance", "Sales", "Research"].map((name) => ({
+          id: name,
+          name,
+          model: { model: "Model" },
+          created_at: "2026-01-01T00:00:00Z",
+        })),
   }),
   useAppDeployments: () => ({ data: [] }),
 }));
@@ -27,7 +30,10 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
     { isError: true },
   ],
 }));
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  state.loading = false;
+});
 it("filters on actionable checks and keeps unknown readiness out of both counts", () => {
   render(
     <I18nextProvider i18n={createI18n("en")}>
@@ -41,4 +47,26 @@ it("filters on actionable checks and keeps unknown readiness out of both counts"
   fireEvent.click(screen.getByRole("button", { name: "List" }));
   expect(screen.getByRole("link").getAttribute("href")).toBe("/agents/Finance");
   expect(screen.getByText("2 to fix")).toBeTruthy();
+});
+
+it("keeps the toolbar and typed search when the first response arrives", () => {
+  state.loading = true;
+  const i18n = createI18n("en");
+  const page = (
+    <I18nextProvider i18n={i18n}>
+      <AppsPage />
+    </I18nextProvider>
+  );
+  const view = render(page);
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "Finance" } });
+  expect(screen.queryByRole("link")).toBeNull();
+  state.loading = false;
+  view.rerender(
+    <I18nextProvider i18n={i18n}>
+      <AppsPage />
+    </I18nextProvider>,
+  );
+  expect(screen.getByRole("searchbox")).toBe(search);
+  expect(screen.getByRole("link").textContent).toContain("Finance");
 });

@@ -152,23 +152,21 @@ function VariableMenu({ variables }: { variables: string[] }) {
         return createPortal(
           <ul
             role="listbox"
-            className="z-50 mt-6 max-h-60 w-64 overflow-y-auto rounded-control border border-border bg-surface p-1 text-xs shadow-lg"
+            className="z-50 mt-6 max-h-60 w-64 overflow-y-auto popup-list border border-border bg-surface p-1 text-xs shadow-lg"
           >
             {options.map((option, index) => (
               <li
                 key={option.key}
                 role="option"
                 aria-selected={index === selectedIndex}
+                data-highlighted={index === selectedIndex || undefined}
                 ref={(element) => option.setRefElement(element)}
                 onMouseEnter={() => setHighlightedIndex(index)}
                 onMouseDown={(event) => {
                   event.preventDefault();
                   selectOptionAndCleanUp(option);
                 }}
-                className={cx(
-                  "cursor-pointer rounded px-2 py-1 font-mono",
-                  index === selectedIndex && "bg-foreground/8",
-                )}
+                className="popup-option flex items-center cursor-pointer px-2 py-1 font-mono"
               >
                 {option.name}
               </li>

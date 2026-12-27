@@ -11,6 +11,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import {
+  ListProgress,
   Badge,
   Button,
   cx,
@@ -60,6 +61,7 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
           </label>
         ) : null}
       </div>
+      <ListProgress pending={rows.isPlaceholderData} />
       <FormError>{rows.isError ? errorText(rows.error) : null}</FormError>
       {!rows.data && !rows.isError ? <ListCardSkeleton label={t("common.loading")} /> : null}
       {rows.data ? (

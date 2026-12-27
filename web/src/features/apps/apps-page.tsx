@@ -10,12 +10,13 @@ import { type AppResponse, getAppReadinessOptions, useApiErrorText } from "@/sha
 import { useFormat } from "@/shared/i18n";
 import { TemplateSection } from "@/features/templates";
 import {
+  PendingDestination,
   AgentAvatar,
   CatalogToolbar,
   NoResults,
   useCatalog,
   cx,
-  CardGridSkeleton,
+  Skeleton,
   FormError,
   PageHeader,
 } from "@/shared/ui";
@@ -33,21 +34,21 @@ export function AppsPage() {
     <>
       <PageHeader title={t("apps.title")} actions={<CreateAppDialog />} />
       <FormError>{apps.isError ? errorText(apps.error) : null}</FormError>
-      {!apps.data && !apps.isError ? (
-        <CardGridSkeleton cards={3} label={t("common.loading")} />
-      ) : null}
+
       {apps.data?.length === 0 ? (
         <p className="rounded-panel border border-border bg-surface px-4 py-8 text-center text-sm text-muted">
           {t("apps.empty")}
         </p>
       ) : null}
-      {apps.data?.length ? <AppsGrid apps={apps.data} /> : null}
+      {apps.data?.length || (!apps.data && !apps.isError) ? (
+        <AppsGrid apps={apps.data ?? []} loading={!apps.data} />
+      ) : null}
       <TemplateSection kind="agent" />
     </>
   );
 }
 
-function AppsGrid({ apps }: { apps: AppResponse[] }) {
+function AppsGrid({ apps, loading = false }: { apps: AppResponse[]; loading?: boolean }) {
   const { t } = useTranslation();
   const catalog = useCatalog();
   const [list, setList] = useState(false);
@@ -67,6 +68,7 @@ function AppsGrid({ apps }: { apps: AppResponse[] }) {
     <>
       <CatalogToolbar
         catalog={catalog}
+        loading={loading}
         search={t("catalog.searchAgents")}
         filters={[
           { value: "all", label: t("catalog.all"), count: apps.length },
@@ -84,12 +86,22 @@ function AppsGrid({ apps }: { apps: AppResponse[] }) {
       >
         <LayoutSwitch list={list} setList={setList} />
       </CatalogToolbar>
-      {!visible.length && <NoResults reset={catalog.reset} />}
-      <div className={list ? "grid gap-2" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-3"}>
-        {visible.map(({ app, fixes, loading }) => (
-          <AgentCard key={app.id} app={app} list={list} fixes={fixes} loading={loading} />
-        ))}
-      </div>
+      {!loading && !visible.length && <NoResults reset={catalog.reset} />}
+      {loading ? (
+        <AgentPlaceholders list={list} />
+      ) : (
+        <div
+          key={list ? "list" : "grid"}
+          className={cx(
+            "grid motion-safe:animate-tab-in",
+            list ? "gap-2" : "gap-4 sm:grid-cols-2 xl:grid-cols-3",
+          )}
+        >
+          {visible.map(({ app, fixes, loading }) => (
+            <AgentCard key={app.id} app={app} list={list} fixes={fixes} loading={loading} />
+          ))}
+        </div>
+      )}
     </>
   );
 }
@@ -110,7 +122,7 @@ function LayoutSwitch({ list, setList }: { list: boolean; setList: (value: boole
           aria-label={i ? t("catalog.list") : t("catalog.grid")}
           aria-pressed={list === Boolean(i)}
           onClick={() => setList(Boolean(i))}
-          className="cursor-pointer rounded-control p-2 text-muted transition-[color,background-color,scale] duration-150 hover:text-foreground active:scale-95 aria-pressed:bg-foreground/8 aria-pressed:text-foreground motion-reduce:transition-none motion-reduce:active:scale-100"
+          className="cursor-pointer rounded-control p-2 text-muted transition-[color,background-color,scale] duration-150 hover-fill hover:text-foreground active:scale-95 aria-pressed:bg-foreground/8 aria-pressed:text-foreground motion-reduce:transition-none motion-reduce:active:scale-100"
         >
           <Icon size={16} />
         </button>
@@ -163,13 +175,14 @@ function AgentCard({
     <Link
       href={`/agents/${app.id}`}
       className={cx(
-        "grid min-w-0 items-center gap-x-3 rounded-xl border border-border bg-surface shadow-xs transition-colors hover:border-primary/50 motion-reduce:transition-none",
+        "grid min-w-0 items-center gap-x-3 rounded-xl border border-border bg-surface shadow-xs transition-colors hover-fill motion-reduce:transition-none",
         list
           ? "grid-cols-[auto_minmax(0,1fr)] gap-y-2 p-4 lg:grid-cols-[auto_minmax(0,1fr)_auto_auto]"
           : "grid-cols-[auto_1fr] gap-y-4 p-5 pb-0",
       )}
     >
       <AgentAvatar id={app.id} small={list} />
+      <PendingDestination />
       <AgentStatus fixes={fixes} loading={loading} list={list} />
       <div
         className={list ? "col-start-2 row-start-1 min-w-0" : "col-span-full min-w-0 self-start"}
@@ -207,5 +220,56 @@ function EnabledDeployments({ appId }: { appId: string }) {
       <Radio size={15} />
       {t("apps.deploymentsOn")}: {count}
     </span>
+  );
+}
+
+function AgentPlaceholders({ list }: { list: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="status"
+      aria-label={t("common.loading")}
+      className={cx("skeleton-reveal grid", list ? "gap-2" : "gap-4 sm:grid-cols-2 xl:grid-cols-3")}
+    >
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className={cx(
+            "grid min-w-0 items-center gap-x-3 rounded-xl border border-border bg-surface",
+            list
+              ? "grid-cols-[auto_1fr] gap-y-2 p-4 lg:grid-cols-[auto_1fr_auto_auto]"
+              : "grid-cols-[auto_1fr] gap-y-4 p-5 pb-0",
+          )}
+        >
+          <Skeleton className={list ? "size-7 rounded-lg" : "size-11 rounded-xl"} />
+          <Skeleton
+            className={cx(
+              "h-2.5 w-16",
+              list ? "col-start-2 row-start-2 lg:col-start-3 lg:row-start-1" : "justify-self-end",
+            )}
+          />
+          <div
+            className={cx(
+              "flex h-12 flex-col justify-center gap-3",
+              list ? "col-start-2 row-start-1" : "col-span-full",
+            )}
+          >
+            <Skeleton className={i === 1 ? "h-3.5 w-1/2" : "h-3.5 w-3/5"} />
+            <Skeleton className="h-2.5 w-1/3" />
+          </div>
+          <div
+            className={cx(
+              "col-span-full flex flex-wrap items-center justify-between gap-x-2 gap-y-3",
+              list
+                ? "lg:col-span-1 lg:ml-5 lg:flex-col lg:items-end"
+                : "border-t border-border py-4",
+            )}
+          >
+            <Skeleton className="h-3 w-32" />
+            <Skeleton className="h-3 w-36" />
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }

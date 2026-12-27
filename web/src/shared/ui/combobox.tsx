@@ -93,7 +93,7 @@ export function ComboboxInput(props: ComboboxInputProps) {
         <Autocomplete.Trigger
           tabIndex={-1}
           aria-label="Toggle options"
-          className="group absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center text-muted transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          className="group absolute inset-y-0 right-0 flex w-9 cursor-pointer items-center justify-center text-muted rounded-control transition-colors hover-fill enabled:hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
           <ChevronDown
             size={15}
@@ -107,8 +107,8 @@ export function ComboboxInput(props: ComboboxInputProps) {
           <Autocomplete.Popup
             className={cx(
               "flex max-h-[min(15rem,var(--available-height))] w-(--anchor-width) flex-col",
-              "rounded-control border border-border bg-surface shadow-md outline-hidden",
-              "popup-fade",
+              "border border-border bg-surface shadow-md outline-hidden",
+              "popup-fade popup-list",
             )}
           >
             <Autocomplete.List className="min-h-0 overflow-y-auto p-1 outline-hidden">
@@ -144,7 +144,7 @@ function SuggestionRow({ item, chosen, listed, onRemove }: SuggestionRowProps) {
     <Autocomplete.Item
       value={item}
       className={cx(
-        "flex cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 py-2 outline-hidden select-none data-highlighted:bg-foreground/8",
+        "flex cursor-pointer items-center justify-between gap-2 px-2.5 py-2 outline-hidden select-none popup-option",
         listed ? "text-sm" : "border-t border-border/60 text-xs text-muted",
         listed && chosen && "font-medium",
       )}
@@ -168,7 +168,7 @@ function SuggestionRow({ item, chosen, listed, onRemove }: SuggestionRowProps) {
               }}
               onMouseUp={stop}
               onClick={stop}
-              className="flex size-5 cursor-pointer items-center justify-center rounded text-muted transition-colors hover:bg-foreground/10 hover:text-danger"
+              className="flex size-5 cursor-pointer items-center justify-center rounded text-muted transition-colors hover:bg-danger/9 hover:text-danger"
             >
               <X size={13} aria-hidden="true" />
             </button>

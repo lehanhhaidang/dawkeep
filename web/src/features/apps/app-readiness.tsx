@@ -113,21 +113,6 @@ export function ReadinessBadge({ appId }: { appId: string }) {
   );
 }
 
-/** Small status dot: green when ready, red when something blocks a chat. */
-export function ReadinessDot({ appId }: { appId: string }) {
-  const readiness = useAppReadiness(appId);
-  const ready = readiness.data ? toFix(readiness.data) === 0 : null;
-  return (
-    <span
-      aria-hidden="true"
-      className={cx(
-        "size-2 shrink-0 rounded-full",
-        ready === null ? "bg-muted/40" : ready ? "bg-success" : "bg-danger",
-      )}
-    />
-  );
-}
-
 /** One calm list: a row per area with its worst status; failing checks (with a fix link) first. */
 export function ReadinessPanel({ appId }: { appId: string }) {
   const { t } = useTranslation();
@@ -232,13 +217,13 @@ function CheckRow({ check }: { check: ReadinessCheckResponse }) {
       </span>
       <Link
         href={check.fix}
-        className="group/fix inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-0.5 font-medium text-primary transition-colors hover:bg-primary/10"
+        className="group/fix inline-flex shrink-0 items-center gap-1 rounded-control px-2 py-0.5 font-medium text-primary transition-colors hover-fill"
       >
         {t("readiness.fix")}
         <ArrowRight
           size={12}
           aria-hidden="true"
-          className="transition-transform duration-150 group-hover/fix:translate-x-0.5 motion-reduce:transition-none"
+          className="transition-transform duration-150 motion-reduce:transition-none"
         />
       </Link>
     </li>

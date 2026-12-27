@@ -157,9 +157,12 @@ function Prompts({ evaluation }: { evaluation: EvaluationDetailResponse }) {
   const compares = evaluation.variants.length > 1;
   return (
     <Disclosure title={t("evaluation.result.prompts")}>
-      <div className={compares ? "grid gap-4 md:grid-cols-2" : "grid gap-4"}>
+      <div className={compares ? "grid min-w-0 gap-4 xl:grid-cols-2" : "grid gap-4"}>
         {evaluation.variants.map((variant, index) => (
-          <div key={index} className="flex min-w-0 flex-col gap-1 text-sm">
+          <div
+            key={index}
+            className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-surface p-4 text-sm"
+          >
             <span className="text-xs font-medium text-muted">
               {compares ? `${t("evaluation.variant", { name: VARIANT_NAMES[index] })} · ` : null}
               {variant.model.model}

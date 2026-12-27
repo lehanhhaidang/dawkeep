@@ -74,13 +74,17 @@ function WorkflowRow({ workflow }: { workflow: WorkflowSummaryResponse }) {
   const { t } = useTranslation();
   const format = useFormat();
   return (
-    <div className="relative flex items-center gap-4 px-4 py-2.5 text-sm hover:bg-foreground/4">
-      <Workflow size={16} aria-hidden="true" className="shrink-0 text-muted" />
-      <div className="flex min-w-0 flex-1 items-baseline gap-3">
+    <div className="relative flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-4 text-sm transition-colors hover-fill sm:px-5">
+      <Workflow
+        size={34}
+        aria-hidden="true"
+        className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary dark:text-focus"
+      />
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
         <Link
           href={ROUTES.workflow(workflow.id)}
           title={workflow.description || undefined}
-          className="truncate font-medium after:absolute after:inset-0"
+          className="max-w-full truncate font-semibold after:absolute after:inset-0"
         >
           {workflow.name}
         </Link>
@@ -92,7 +96,7 @@ function WorkflowRow({ workflow }: { workflow: WorkflowSummaryResponse }) {
       </div>
       <Triggers kinds={workflow.triggers} />
       <LastRun workflow={workflow} />
-      <span className="hidden w-48 shrink-0 text-right text-xs text-muted tabular-nums lg:block">
+      <span className="hidden w-40 shrink-0 text-right text-xs text-muted tabular-nums lg:block">
         {workflow.next_run_at
           ? t("workflows.canvas.nextRun", { at: format.dateTime(workflow.next_run_at) })
           : t("workflows.canvas.edited", { at: format.dateTime(workflow.updated_at) })}
@@ -106,7 +110,7 @@ function WorkflowRow({ workflow }: { workflow: WorkflowSummaryResponse }) {
 function Triggers({ kinds }: { kinds: RunTrigger[] }) {
   const { t } = useTranslation();
   return (
-    <span className="hidden w-16 shrink-0 items-center gap-2 text-muted sm:flex">
+    <span className="flex shrink-0 items-center gap-2 text-muted sm:w-16">
       {kinds.map((kind) => {
         const Icon = TRIGGER_ICONS[kind];
         const name = t(`workflows.triggers.${kind}`);
@@ -126,7 +130,7 @@ function LastRun({ workflow }: { workflow: WorkflowSummaryResponse }) {
   const format = useFormat();
   const run = workflow.last_run;
   return (
-    <span className="hidden w-56 shrink-0 text-xs text-muted tabular-nums md:block">
+    <span className="order-last w-full pl-12 text-xs text-muted tabular-nums xl:order-none xl:w-48 xl:pl-0">
       {run ? (
         <Link
           href={ROUTES.workflowRuns(workflow.id, run.id)}
@@ -134,7 +138,7 @@ function LastRun({ workflow }: { workflow: WorkflowSummaryResponse }) {
             status: t(`workflows.states.${run.status}`),
             at: format.dateTime(run.created_at),
           })}
-          className="relative z-10 inline-flex items-center gap-2 hover:text-foreground"
+          className="relative z-10 inline-flex items-center gap-2 rounded-control hover-fill hover:text-foreground"
         >
           <Badge tone={RUN_TONES[run.status]}>{t(`workflows.states.${run.status}`)}</Badge>
           {format.dateTime(run.created_at)}

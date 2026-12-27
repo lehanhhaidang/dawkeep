@@ -38,7 +38,7 @@ export function DocumentRow({
     .map((field) => `${field.name}: ${doc.properties[field.name]}`);
 
   return (
-    <tr className="border-t border-border align-top transition-colors hover:bg-foreground/4">
+    <tr className="border-t border-border align-top transition-colors">
       {selection ? (
         <td className="py-2.5 pr-3">
           <Checkbox

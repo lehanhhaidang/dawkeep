@@ -32,12 +32,18 @@ export function ConfirmButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={variant} disabled={disabled} onClick={() => setOpen(true)}>
+      <Button
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        variant={variant}
+        disabled={disabled}
+        onClick={() => setOpen(true)}
+      >
         {children}
       </Button>
       <DialogRoot open={open} onOpenChange={setOpen}>
         <DialogContent title={title} description={description}>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
             <Button variant="secondary" onClick={() => setOpen(false)}>
               {cancelLabel}
             </Button>

@@ -66,10 +66,10 @@ function ManagedProviderRow({ provider }: { provider: ProviderResponse }) {
     { kind: "rerank", models: provider.rerank_models ?? [] },
   ] as const;
   return (
-    <div className="flex flex-col gap-2 px-4 py-3.5">
+    <div className="flex min-w-0 flex-col gap-2 px-5 py-4">
       <div className="flex items-center gap-2.5">
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
-        <h2 className="text-sm font-medium">{provider.label}</h2>
+        <h2 className="text-sm font-semibold wrap-anywhere">{provider.label}</h2>
         <Badge>{t("providers.managed.badge")}</Badge>
       </div>
       <p className="pl-4.5 text-xs text-muted">{t("providers.managed.description")}</p>
@@ -100,7 +100,7 @@ function ProviderRow({ provider }: { provider: ProviderResponse }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-4 px-4 py-3.5 transition-colors hover:bg-foreground/3">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover-fill">
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="flex items-center gap-2.5">
             <span
@@ -110,7 +110,7 @@ function ProviderRow({ provider }: { provider: ProviderResponse }) {
                 provider.configured ? "bg-success" : "bg-muted/35",
               )}
             />
-            <h2 className="text-sm font-medium">{provider.label}</h2>
+            <h2 className="text-sm font-semibold wrap-anywhere">{provider.label}</h2>
           </div>
           {provider.description ? (
             <p className="pl-4.5 text-xs text-muted">{provider.description}</p>
@@ -122,7 +122,8 @@ function ProviderRow({ provider }: { provider: ProviderResponse }) {
           </span>
           <Button
             variant="secondary"
-            className="h-8 px-3 text-xs"
+            aria-expanded={editing}
+            size="sm"
             onClick={() => setEditing((open) => !open)}
           >
             {editing
@@ -138,7 +139,7 @@ function ProviderRow({ provider }: { provider: ProviderResponse }) {
       </div>
 
       {editing ? (
-        <div className="border-t border-border bg-background/50 px-4 py-4">
+        <div className="border-t border-border bg-background/50 p-5 motion-safe:animate-tab-in">
           <div className="flex max-w-xl flex-col gap-4">
             <FormError>{credentials.isError ? errorText(credentials.error) : null}</FormError>
             {!ready && !credentials.isError ? (

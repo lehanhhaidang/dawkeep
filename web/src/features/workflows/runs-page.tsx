@@ -18,7 +18,7 @@ import {
 } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
-import { Badge, Button, cx, FormError, PanelSkeleton } from "@/shared/ui";
+import { ListProgress, Badge, Button, cx, FormError, PanelSkeleton } from "@/shared/ui";
 
 import { CanvasViewProvider } from "./canvas-context";
 import { CanvasControls } from "./canvas-controls";
@@ -86,6 +86,7 @@ function Runs({ workflow }: { workflow: WorkflowResponse }) {
             errors={(runs.data ?? []).flatMap((run) => run.error_code ?? [])}
             onChange={setFilter}
           />
+          <ListProgress pending={runs.isPlaceholderData} />
           {runs.isError ? (
             <div className="p-4">
               <FormError>{errorText(runs.error)}</FormError>
@@ -134,7 +135,7 @@ function RunRow({ run, workflowId, active }: RunRowProps) {
       aria-current={active || undefined}
       className={cx(
         "flex flex-col gap-1.5 border-b border-border px-4 py-3 text-sm",
-        active ? "bg-primary/8" : "hover:bg-foreground/4",
+        active ? "bg-primary/8" : "hover-fill",
       )}
     >
       <span className="flex items-center justify-between gap-2">

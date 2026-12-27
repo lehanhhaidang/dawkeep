@@ -7,18 +7,20 @@ so nothing is made up: what is not known says so.
 import csv
 import io
 import zipfile
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import asdict, dataclass
 from itertools import starmap
 from typing import Any
 from uuid import UUID
 
 from domain.workflows.graph import Graph, parse
-from enums.evaluation import ACTIVE_EVALUATIONS, Compared
+from enums.evaluation import ACTIVE_EVALUATIONS
+from enums.knowledge import RetrievalMethod
 from enums.workflows import NodeType
 from libs.caller import AdminCaller, WorkspaceId
 from services.evaluation import handoff_flow as flow
 from services.evaluation.handoff_behavior import BEHAVIORS, Used
+from services.evaluation.handoff_steps import CHECK_NOTES, METRIC_NOTES
 from services.evaluation.question_files import HEADERS, SEPARATOR
 from services.evaluation.run_contracts import (
     AgentVariant,
@@ -37,6 +39,7 @@ from services.evaluation.run_contracts import (
     WorkflowVariant,
 )
 from services.evaluation.summary import EvaluationSummary, VerdictCount, summarize
+from services.knowledge.contracts import AppRetrievalSettings
 from services.workflows.contracts import WorkflowId, WorkflowsError
 
 MAX_NOTE = 20_000
@@ -221,7 +224,11 @@ is a description, not code, and it asks for no particular framework.
 
 def _build(material: _Material, wanted: HandoffInput) -> str:
     summary = material.summary.variants[material.evaluation.variants.index(material.variant)]
-    goals = [f"- {name}: at least {value}" for name, value in _results(material, summary) if value != "–"]
+    goals = [
+        f"- {name}: at least {value}"
+        for name, value in _results(material, summary)
+        if value != "–" and not value.startswith("0 of ")
+    ]
     if summary.mean_latency_ms is not None:
         goals.append(f"- Average time per answer: about {summary.mean_latency_ms / 1000:.1f} s, on Dawkeep's server")
     questions = "`questions.csv`" if wanted.with_questions else "the same questions, which are not in this package: ask"
@@ -289,7 +296,8 @@ def _simple_flow(material: _Material, files: flow.FlowFiles) -> str:
         if asks
         else "Every question searches first; the passages go into the prompt at `{{knowledge}}`, or after it."
     )
-    chart = 'flowchart TD\n  question["Question"] --> search[("Search")] --> model["Model"] --> answer["Answer"]'
+    first = 'search[("Search")] --> ' if _bases(material.snapshot) else ""
+    chart = f'flowchart TD\n  question["Question"] --> {first}model["Model"] --> answer["Answer"]'
     if tools or asks:
         chart += '\n  model -->|calls| tools["Tools"] --> model'
     used = material.evaluation.use_tools
@@ -311,16 +319,31 @@ def _used(material: _Material) -> Used:
     graphs = [graph for graph in (material.graph, *(graph for _, graph in material.called)) if graph]
     kinds = frozenset(node.type for graph in graphs for node in graph.nodes)
     agent = material.snapshot.get("agent", {})
+    searches = _searches(material, graphs)
+    hybrid = [search for search in searches if search.get("method", "hybrid") == RetrievalMethod.HYBRID]
     tools = bool(agent.get("tools")) or bool(kinds & {NodeType.TOOL, NodeType.AGENT})
     chat = any(node.settings.get("chat") is not None for graph in graphs for node in graph.nodes)
     return Used(
         agent=isinstance(material.variant, AgentVariant),
         steps=kinds,
         chat=chat,
-        retrieval=agent.get("retrieval", {}),
+        retrieval=(hybrid or searches or [{}])[0],
         bases=_bases(material.snapshot),
+        hybrid=bool(hybrid),
         tools=tools,
     )
+
+
+def _searches(material: _Material, graphs: Sequence[Graph]) -> list[Mapping[str, Any]]:
+    """How each search of the approach is set. What is missing has its default."""
+    variant = material.variant
+    if isinstance(variant, KnowledgeVariant):
+        return [{"method": variant.method}]
+    agents = [material.snapshot.get("agent", {}), *material.snapshot.get("agents", [])]
+    return [
+        *(agent.get("retrieval", {}) for agent in agents if agent.get("knowledge_bases")),
+        *(node.settings for graph in graphs for node in graph.nodes if node.type is NodeType.KNOWLEDGE),
+    ]
 
 
 def _behavior(material: _Material) -> str:
@@ -336,7 +359,10 @@ def _config(material: _Material) -> dict[str, Any]:
     if isinstance(variant, AgentVariant):
         chosen["model"] = {"provider": variant.model.provider, "model": variant.model.model}
         agent = material.snapshot.get("agent", {})
-        chosen |= {name: agent[name] for name in ("retrieval", "tools") if agent.get(name)}
+        if _bases(material.snapshot):
+            chosen["retrieval"] = {**asdict(AppRetrievalSettings()), **agent.get("retrieval", {})}
+        if agent.get("tools"):
+            chosen["tools"] = agent["tools"]
         if filters := agent.get("filters"):
             chosen["filters"] = {material.names.get(base, base): rules for base, rules in filters.items()}
     elif isinstance(variant, WorkflowVariant):
@@ -366,12 +392,25 @@ def _question_count(material: _Material) -> int:
 
 
 def _check_name(check: Check) -> str:
-    settings = (check.text, check.number, check.step and f"{check.step}.{check.path}")
+    limit = None if check.number is None else f"{check.number:g}"
+    settings = (check.text, limit, check.step and f"{check.step}.{check.path}")
     return " ".join([check.kind.value, *(str(value) for value in settings if value is not None)])
+
+
+def _meanings(evaluation: Evaluation) -> list[str]:
+    kinds = dict.fromkeys(check.kind for check in evaluation.checks)
+    return [
+        *(f"- `{metric}`: {METRIC_NOTES[metric]}" for metric in evaluation.metrics),
+        *(f"- `{kind}`: {CHECK_NOTES[kind]}" for kind in kinds),
+    ]
 
 
 def _share(count: VerdictCount) -> str:
     return f"{count.passed} of {count.judged} passed" if count.judged else "–"
+
+
+def _criterion_name(evaluation: Evaluation, index: int | None) -> str:
+    return "Criteria of single questions" if index is None else f"Criterion: {evaluation.criteria[index]}"
 
 
 def _results(material: _Material, summary: Any) -> list[tuple[str, str]]:
@@ -379,15 +418,7 @@ def _results(material: _Material, summary: Any) -> list[tuple[str, str]]:
     evaluation = material.evaluation
     means = [(mean.metric.value, "–" if mean.mean is None else f"{mean.mean:.2f}") for mean in summary.means]
     checks = [(f"Check: {_check_name(evaluation.checks[c.criterion or 0])}", _share(c)) for c in summary.checks]
-    criteria = [
-        (
-            f"Criterion: {evaluation.criteria[c.criterion]}"
-            if c.criterion is not None
-            else "Criteria of single questions",
-            _share(c),
-        )
-        for c in summary.verdicts
-    ]
+    criteria = [(_criterion_name(evaluation, c.criterion), _share(c)) for c in summary.verdicts]
     return [*means, *checks, *criteria]
 
 
@@ -413,13 +444,15 @@ def _evidence(material: _Material, wanted: HandoffInput) -> str:
 
 {chr(10).join(table)}
 
-A judge is a model and makes mistakes. Scores run from 0 to 1.
+{chr(10).join(_meanings(evaluation))}
+
+A judge is a model and makes mistakes. Scores run from 0 to 1. A dash means that nothing was measured.
 
 ## Which differences count
 
 Every variant against A. "Could be chance" means: do not build a decision on it.
 
-{chr(10).join(_certainties(material)) or "- Nothing was compared, or the evaluation did not finish."}
+{chr(10).join(_differences(material)) or "- Nothing was compared, or the evaluation did not finish."}
 
 ## Tried and not chosen
 
@@ -431,20 +464,27 @@ Why not:
 """
 
 
-def _certainties(material: _Material) -> list[str]:
-    evaluation = material.evaluation
-    titles: Mapping[Compared, Callable[[Certainty], str]] = {
-        Compared.METRIC: lambda c: str(c.key),
-        Compared.CHECK: lambda c: f"check {_check_name(evaluation.checks[int(c.key or 0)])}",
-        Compared.CRITERION: lambda c: (
-            "criteria of single questions" if c.key is None else f"criterion {evaluation.criteria[int(c.key)]}"
-        ),
-    }
-    return [
-        f"- {LETTERS[c.variant]}, {flow.cell(titles[c.of](c))}: {'clear' if c.clear else 'could be chance'}"
-        + (f" (difference between {c.low:+.2f} and {c.high:+.2f})" if c.low is not None and c.high is not None else "")
-        for c in evaluation.certainty
+def _differences(material: _Material) -> list[str]:
+    evaluation, summary = material.evaluation, material.summary
+    verdicts = [
+        *((f"Check: {_check_name(evaluation.checks[c.criterion or 0])}", c) for c in summary.checks_comparison),
+        *((_criterion_name(evaluation, c.criterion), c) for c in summary.criteria_comparison),
     ]
+    named = [*((c.metric.value, c) for c in summary.comparison), *verdicts]
+    return [
+        f"- {LETTERS[c.variant]}, {flow.cell(name)}: better on {c.better}, worse on {c.worse}, same on {c.same} "
+        f"questions{_sure(c.certainty) if c.better or c.worse else ''}"
+        for name, c in named
+        if c.compared
+    ]
+
+
+def _sure(certainty: Certainty | None) -> str:
+    if certainty is None:
+        return ""
+    low, high = certainty.low, certainty.high
+    between = f", on average between {low:+.2f} and {high:+.2f}" if low is not None and high is not None else ""
+    return f". {'Clear' if certainty.clear else 'Could be chance'}{between}"
 
 
 def _row(cells: Sequence[str]) -> str:

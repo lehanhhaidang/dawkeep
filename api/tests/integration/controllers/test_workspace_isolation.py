@@ -160,6 +160,8 @@ GRAPH = {
 CHUNKING = {"chunking": {"mode": "general"}}
 NIL = "00000000-0000-0000-0000-000000000000"
 BODIES: dict[str, Any] = {
+    "POST /evaluation/runs/{evaluation_id}/handoff": {"variant": 0},
+    "POST /evaluation/runs/{evaluation_id}/handoff/archive": {"variant": 0},
     "PUT /system/workspaces/{workspace_id}/lock": {"locked": True},
     "PUT /system/workspaces/{workspace_id}/quotas": {"agents": 1},
     "POST /system/workspaces/{workspace_id}/models": {

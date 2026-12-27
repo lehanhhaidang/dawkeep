@@ -8,12 +8,19 @@ import { PassedTable } from "./passed-table";
 
 /** A check in words, with its setting. */
 export function useCheckName() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const settingOf = ({ kind, number, step, path, text }: CheckBody) => {
+    if (kind === "step_gives") return `${step}.${path}`;
+    if (number == null) return text;
+    return new Intl.NumberFormat(
+      i18n.language,
+      kind === "max_seconds" ? { style: "unit", unit: "second" } : {},
+    ).format(number);
+  };
   return (check: CheckBody) => {
-    const setting =
-      check.kind === "step_gives" ? `${check.step}.${check.path}` : (check.text ?? check.number);
+    const setting = settingOf(check);
     const name = t(`evaluation.checks.kinds.${check.kind}.name`);
-    return setting == null ? name : `${name}: ${setting}`;
+    return setting ? `${name}: ${setting}` : name;
   };
 }
 

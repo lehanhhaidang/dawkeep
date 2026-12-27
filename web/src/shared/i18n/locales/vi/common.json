@@ -2855,7 +2855,6 @@
       "embeddingHint": "Đo mức độ gần nghĩa của hai đoạn văn.",
       "chooseModel": "Chọn nhà cung cấp",
       "start": "Bắt đầu",
-      "cost": "Các phương án trả lời {{answers}} lượt. Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
       "gaps": {
         "questions": "Hãy chọn bộ câu hỏi.",
         "prompt": "Hãy viết prompt muốn thử.",
@@ -2911,7 +2910,10 @@
       "repeatsHint": "Model không phải lúc nào cũng trả lời giống nhau. Hỏi nhiều lần để biết nó ổn định tới đâu, và tốn gấp bấy nhiêu lần.",
       "times_one": "1 lần",
       "times_other": "{{count}} lần",
-      "costSearches": "Trong đó {{searches}} lượt chỉ tìm kiếm, mỗi lượt embedding câu hỏi một lần."
+      "costSearches": "Trong đó {{searches}} lượt chỉ tìm kiếm, mỗi lượt embedding câu hỏi một lần.",
+      "costAnswers": "Các phương án trả lời {{answers}} lượt.",
+      "costJudge": "Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
+      "costNoJudge": "Các kiểm tra không gọi model chấm."
     },
     "result": {
       "metric": "Điểm trung bình",

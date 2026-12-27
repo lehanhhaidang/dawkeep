@@ -468,7 +468,9 @@ def test_an_approach_is_handed_over(world: World, migrated_engine: Engine) -> No
     assert "Not given" in files["BUILD.md"]
     assert '"Law"' in files["FLOW.md"]
     assert "k = 60" in files["BEHAVIOR.md"]
-    assert "Criterion: Polite." in files["EVIDENCE.md"]
+    assert "B, Criterion: Polite.: better on 0, worse on 0, same on 3 questions\n" in files["EVIDENCE.md"]
+    assert "`context_relevance`: " in files["EVIDENCE.md"]
+    assert "at least 0 of" not in files["BUILD.md"]
     assert kb not in "".join(files.values())
 
     agent = {item["path"] for item in ask(variant=0, with_questions=True).json()}

@@ -7,14 +7,17 @@ import pytest
 
 from domain.workflows.graph import Graph, parse
 from domain.workflows.nodes import REGISTRY
+from enums.evaluation import CheckKind, MetricName
 from enums.workflows import NodeType
 from services.evaluation import handoff_flow as flow
 from services.evaluation.handoff_behavior import BEHAVIORS, Used
-from services.evaluation.handoff_steps import STEP_NOTES
+from services.evaluation.handoff_steps import CHECK_NOTES, METRIC_NOTES, STEP_NOTES
 
 
-def test_every_step_type_is_explained() -> None:
+def test_every_step_score_and_check_is_explained() -> None:
     assert set(STEP_NOTES) == set(NodeType)
+    assert set(METRIC_NOTES) == set(MetricName)
+    assert set(CHECK_NOTES) == set(CheckKind)
 
 
 SECRET = "s3cr3t-value"
@@ -116,8 +119,16 @@ def test_prompts_and_schemas_become_files() -> None:
 
 
 def used(**changes: object) -> Used:
-    nothing = {"agent": False, "steps": frozenset(), "chat": False, "retrieval": {}, "bases": [], "tools": False}
-    return Used(**{**nothing, **changes})  # pyrefly: ignore[bad-argument-type]
+    nothing = {
+        "agent": False,
+        "steps": frozenset(),
+        "chat": False,
+        "retrieval": {},
+        "bases": [],
+        "hybrid": True,
+        "tools": False,
+    }
+    return Used(**{**nothing, "hybrid": True, **changes})  # pyrefly: ignore[bad-argument-type]
 
 
 def titles(what: Used) -> set[str]:
@@ -128,6 +139,10 @@ def test_only_what_is_used_is_described() -> None:
     base = {"name": "Law", "chunk_mode": "general", "chunk_settings": {}, "embedding_model": None}
     assert titles(used()) == set()
     assert "Joining two searches" in titles(used(bases=[base]))
+    assert "Joining two searches" not in titles(used(bases=[base], hybrid=False))
+    assert "Follow-up questions" not in titles(
+        used(bases=[base], agent=True, retrieval={"query_rewrite_enabled": False})
+    )
     assert "Citations" not in titles(used(bases=[base]))
     assert "Citations" in titles(used(bases=[base], agent=True))
     assert "Which step runs next" in titles(used(steps=frozenset({NodeType.SWITCH})))

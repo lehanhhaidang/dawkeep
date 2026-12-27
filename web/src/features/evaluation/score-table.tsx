@@ -121,6 +121,7 @@ export function ScoreTable({ evaluation }: { evaluation: EvaluationDetailRespons
 function Against({ comparison }: { comparison: MetricComparisonResponse }) {
   const { t, i18n } = useTranslation();
   const { difference, better, worse, same } = comparison;
+  if (comparison.compared === 0) return null;
   const shown = difference == null ? 0 : Math.round(difference * 100);
   return (
     <div className="text-xs whitespace-nowrap text-muted">
@@ -129,7 +130,7 @@ function Against({ comparison }: { comparison: MetricComparisonResponse }) {
       </span>
       {" · "}
       {t("evaluation.result.counts", { better, worse, same })}
-      {difference == null ? null : <CertaintyText certainty={comparison.certainty} />}
+      {better + worse === 0 ? null : <CertaintyText certainty={comparison.certainty} />}
     </div>
   );
 }

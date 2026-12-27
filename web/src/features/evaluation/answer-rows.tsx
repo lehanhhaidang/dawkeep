@@ -119,6 +119,45 @@ export function AnswerRows({ evaluation }: { evaluation: EvaluationDetailRespons
   );
 }
 
+/** One variant's answers to a question in a few words. Repeats count together. */
+function useSummary() {
+  const { t, i18n } = useTranslation();
+  return (answers: EvaluationAnswerResponse[]) => {
+    const done = answers.filter((answer) => answer.status === "done");
+    const scores = new Map<string, number[]>();
+    for (const [metric, score] of done.flatMap((answer) => Object.entries(answer.scores))) {
+      scores.set(metric, [...(scores.get(metric) ?? []), score]);
+    }
+    const found = [...scores.values()].map((all) =>
+      scoreText(all.reduce((sum, score) => sum + score, 0) / all.length, i18n.language),
+    );
+    const judged = done
+      .flatMap((answer) => answer.verdicts)
+      .filter(({ passed }) => passed !== null);
+    if (judged.length > 0) {
+      found.push(
+        t("evaluation.result.criteriaMet", {
+          passed: judged.filter(({ passed }) => passed).length,
+          judged: judged.length,
+        }),
+      );
+    }
+    const checked = done.flatMap((answer) => answer.checks);
+    if (checked.length > 0) {
+      found.push(
+        t("evaluation.checks.met", {
+          passed: checked.filter(({ passed }) => passed).length,
+          checked: checked.length,
+        }),
+      );
+    }
+    const other = answers.find((answer) => answer.status !== "done") ?? answers[0];
+    return found.length > 0 || !other
+      ? found.join(" · ")
+      : t(`evaluation.answerStatus.${other.status}`);
+  };
+}
+
 function AnswerRow({
   row,
   criteria,
@@ -130,7 +169,8 @@ function AnswerRow({
   checks: CheckBody[];
   approaches: ApproachResponse[];
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const summaryOf = useSummary();
   const compares = row.answers.length > 1;
   const repeats = row.answers.some((answer) => answer.repeat > 1);
   const nameOf = ({ variant, repeat }: EvaluationAnswerResponse) =>
@@ -144,32 +184,12 @@ function AnswerRow({
             {row.position}. {row.question}
           </span>
         }
-        description={row.answers
-          .map((answer) => {
-            const scores = Object.values(answer.scores);
-            const judged = answer.verdicts.filter((verdict) => verdict.passed !== null);
-            const found = scores.map((score) => scoreText(score, i18n.language));
-            if (judged.length > 0) {
-              found.push(
-                t("evaluation.result.criteriaMet", {
-                  passed: judged.filter((verdict) => verdict.passed).length,
-                  judged: judged.length,
-                }),
-              );
-            }
-            if (answer.checks.length > 0) {
-              found.push(
-                t("evaluation.checks.met", {
-                  passed: answer.checks.filter((check) => check.passed).length,
-                  checked: answer.checks.length,
-                }),
-              );
-            }
-            const text =
-              answer.status === "done" && found.length > 0
-                ? found.join(" · ")
-                : t(`evaluation.answerStatus.${answer.status}`);
-            return compares ? `${nameOf(answer)}: ${text}` : text;
+        description={approaches
+          .map((_, variant) => {
+            const answers = row.answers.filter((answer) => answer.variant === variant);
+            return compares
+              ? `${VARIANT_NAMES[variant]}: ${summaryOf(answers)}`
+              : summaryOf(answers);
           })
           .join(" | ")}
       >

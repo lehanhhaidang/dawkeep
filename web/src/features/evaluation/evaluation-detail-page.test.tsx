@@ -308,3 +308,22 @@ it("shows checks, how steady they are, and whether a difference is clear", () =>
   expect(document.body.textContent).toContain("A 2 · Support");
   expect(document.body.textContent).toContain("Law.pdf");
 });
+
+it("counts repeats of a variant together in the line of a question", () => {
+  const check = (passed: boolean) => [{ check: 0, passed, detail: "" }];
+  ROWS[0]!.answers = [
+    answer({ checks: check(true) }),
+    answer({ repeat: 2, checks: check(false) }),
+    answer({ variant: 1, checks: check(true) }),
+    answer({ variant: 1, repeat: 2, status: "failed" }),
+  ];
+  show({
+    repeats: 2,
+    answers: 4,
+    checks: [{ kind: "max_seconds", number: 20 }],
+    variants: [variant("small", 0.5), variant("large", 0.75)],
+  });
+  expect(document.body.textContent).toMatch(
+    /A: [^|]*1 of 2 checks passed \| B: [^|]*1 of 1 checks/,
+  );
+});

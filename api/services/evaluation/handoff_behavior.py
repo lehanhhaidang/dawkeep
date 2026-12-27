@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from domain.retrieval.scoring import RRF_K
+from enums.knowledge import FusionMode
 from enums.workflows import NodeType
 
 
@@ -21,6 +22,7 @@ class Used:
     chat: bool
     retrieval: Mapping[str, Any]
     bases: Sequence[Mapping[str, Any]]
+    hybrid: bool
     tools: bool
 
     @property
@@ -41,6 +43,12 @@ class Behavior:
 
 def _joined(used: Used) -> str:
     weight = used.retrieval.get("vector_weight", 0.7)
+    if used.retrieval.get("fusion_mode") == FusionMode.WEIGHTED:
+        return (
+            "Hybrid search asks twice: once by meaning (vectors), once by words. The candidates of both are scored "
+            "again on one scale: the similarity of the vectors, and the cosine of TF-IDF weights counted over the "
+            f"candidates. The two are added, the vector score weighing {weight} and the word score the rest."
+        )
     return (
         "Hybrid search asks twice: once by meaning (vectors), once by words. Each list holds more candidates than are "
         f"needed. The lists are joined by position, not by score: Reciprocal Rank Fusion with k = {RRF_K}, the vector "
@@ -63,7 +71,7 @@ def _split(used: Used) -> str:
 
 
 BEHAVIORS: tuple[Behavior, ...] = (
-    Behavior("Joining two searches", lambda used: used.searches, _joined),
+    Behavior("Joining two searches", lambda used: used.searches and used.hybrid, _joined),
     Behavior("Splitting documents", lambda used: used.searches, _split),
     Behavior(
         "The same text in two forms",
@@ -93,7 +101,7 @@ BEHAVIORS: tuple[Behavior, ...] = (
     ),
     Behavior(
         "Follow-up questions",
-        lambda used: used.agent and used.searches,
+        lambda used: used.agent and used.searches and used.retrieval.get("query_rewrite_enabled", True),
         lambda _: (
             "Before searching, a model rewrites a follow-up into a question that stands alone, from the last turns of "
             "the chat. An evaluation asks each question alone, so its numbers say nothing about this."

@@ -5,6 +5,7 @@ One entry per step type. A test fails when a type has none, so that a new step c
 
 from collections.abc import Mapping
 
+from enums.evaluation import CheckKind, MetricName
 from enums.workflows import NodeType
 
 STEP_NOTES: Mapping[NodeType, str] = {
@@ -54,4 +55,26 @@ STEP_NOTES: Mapping[NodeType, str] = {
     NodeType.X: "Reads or writes X.",
     NodeType.GOOGLE_SHEETS: "Reads or writes Google Sheets.",
     NodeType.GMAIL: "Reads or sends mail with Gmail.",
+}
+
+METRIC_NOTES: Mapping[MetricName, str] = {
+    MetricName.FAITHFULNESS: "is every statement of the answer supported by the passages found? By a judge.",
+    MetricName.ANSWER_RELEVANCY: "does the answer address the question? By a judge.",
+    MetricName.ANSWER_CORRECTNESS: "does the answer state the same facts as the expected answer? By a judge.",
+    MetricName.SEMANTIC_SIMILARITY: "how close is the answer's meaning to the expected answer? By embeddings.",
+    MetricName.CONTEXT_PRECISION: "are the useful passages ranked above the others? By a judge.",
+    MetricName.CONTEXT_RECALL: "do the passages cover the expected answer? By a judge.",
+    MetricName.CONTEXT_RELEVANCE: "are the passages about the question? By a judge.",
+}
+
+CHECK_NOTES: Mapping[CheckKind, str] = {
+    CheckKind.MUST_CONTAIN: "the answer has every text the question lists. Case does not matter.",
+    CheckKind.CONTAINS: "the answer has this text. Case does not matter.",
+    CheckKind.NOT_CONTAINS: "the answer does not have this text. Case does not matter.",
+    CheckKind.EQUALS_EXPECTED: "the answer is the expected answer, except for case and spaces.",
+    CheckKind.JSON: "the whole answer is JSON, and fits the schema if one was given.",
+    CheckKind.MAX_SECONDS: "the answer took at most this many seconds.",
+    CheckKind.MAX_TOKENS: "the answer used at most this many tokens, in and out.",
+    CheckKind.FOUND_DOCUMENTS: "every document the question expects is among the passages found.",
+    CheckKind.STEP_GIVES: "this value of this step is the label the question expects.",
 }

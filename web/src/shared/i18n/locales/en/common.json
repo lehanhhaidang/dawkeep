@@ -2861,7 +2861,6 @@
       "embeddingHint": "Measures how close two texts are in meaning.",
       "chooseModel": "Choose a provider",
       "start": "Start",
-      "cost": "The variants give {{answers}} answers. Scoring takes about {{calls}} judge calls.",
       "gaps": {
         "questions": "Choose a question set.",
         "prompt": "Write the prompt to try.",
@@ -2917,7 +2916,10 @@
       "repeatsHint": "Models do not always answer the same. More times show how steady they are, and cost as many times more.",
       "times_one": "Once",
       "times_other": "{{count}} times",
-      "costSearches": "{{searches}} of them only search; each embeds the question once."
+      "costSearches": "{{searches}} of them only search; each embeds the question once.",
+      "costAnswers": "The variants give {{answers}} answers.",
+      "costJudge": "Scoring takes about {{calls}} judge calls.",
+      "costNoJudge": "Checks cost no judge calls."
     },
     "result": {
       "metric": "Average score",

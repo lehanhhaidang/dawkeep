@@ -126,7 +126,7 @@ function Files({ files }: { files: HandoffFileResponse[] }) {
       </p>
       {files.map((file) => (
         <Disclosure key={file.path} variant="inline" title={file.path}>
-          <pre className="max-h-96 overflow-auto rounded-md bg-background p-3 text-xs whitespace-pre-wrap wrap-anywhere">
+          <pre className="max-h-96 overflow-y-auto rounded-md bg-background p-3 text-xs whitespace-pre-wrap wrap-anywhere">
             {file.content}
           </pre>
         </Disclosure>

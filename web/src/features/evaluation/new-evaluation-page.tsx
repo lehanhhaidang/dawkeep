@@ -26,6 +26,7 @@ import { CriteriaFields } from "./criteria-fields";
 import {
   costOf,
   EMPTY_DRAFT,
+  type EvaluationCost,
   type EvaluationDraft,
   MAX_VARIANTS,
   needsJudge,
@@ -301,7 +302,6 @@ function StartPanel({
   onChange: Change;
 }) {
   const { t } = useTranslation();
-  const format = useFormat();
   const errorText = useApiErrorText();
   const router = useRouter();
   const start = useStartEvaluation();
@@ -321,18 +321,11 @@ function StartPanel({
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p role="status" className="text-sm text-muted">
-          {"gap" in request || !cost
-            ? t(`evaluation.new.gaps.${"gap" in request ? request.gap : "questions"}`)
-            : t("evaluation.new.cost", {
-                answers: format.number(cost.answers),
-                calls: format.number(cost.judgeCalls),
-              })}
-          {!("gap" in request) && cost && cost.workflowRuns > 0
-            ? ` ${t("evaluation.new.costWorkflows", { runs: format.number(cost.workflowRuns) })}`
-            : null}
-          {!("gap" in request) && cost && cost.searches > 0
-            ? ` ${t("evaluation.new.costSearches", { searches: format.number(cost.searches) })}`
-            : null}
+          {"gap" in request || !cost ? (
+            t(`evaluation.new.gaps.${"gap" in request ? request.gap : "questions"}`)
+          ) : (
+            <CostText cost={cost} />
+          )}
         </p>
         <Button
           disabled={"gap" in request || start.isPending}
@@ -350,4 +343,23 @@ function StartPanel({
       <FormError>{start.isError ? errorText(start.error) : null}</FormError>
     </Panel>
   );
+}
+
+function CostText({ cost }: { cost: EvaluationCost }) {
+  const { t } = useTranslation();
+  const format = useFormat();
+  return [
+    t("evaluation.new.costAnswers", { answers: format.number(cost.answers) }),
+    cost.judgeCalls > 0
+      ? t("evaluation.new.costJudge", { calls: format.number(cost.judgeCalls) })
+      : t("evaluation.new.costNoJudge"),
+    cost.workflowRuns > 0
+      ? t("evaluation.new.costWorkflows", { runs: format.number(cost.workflowRuns) })
+      : null,
+    cost.searches > 0
+      ? t("evaluation.new.costSearches", { searches: format.number(cost.searches) })
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }

@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Breadcrumbs, type BreadcrumbItem, PageHeader, RouteTabs, Skeleton } from "@/shared/ui";
+import { PageTrail, type BreadcrumbItem, PageHeader, RouteTabs, Skeleton } from "@/shared/ui";
 
 import { useDocument, useKnowledgeBase } from "./knowledge-queries";
 
@@ -44,7 +44,7 @@ function KnowledgeBreadcrumbs({ kbId, kbLabel }: { kbId: string; kbLabel: ReactN
   const pathname = usePathname();
   const base = `/knowledge/${kbId}`;
   const docId = pathname.match(/^\/knowledge\/[^/]+\/documents\/([^/]+)/)?.[1];
-  const items: BreadcrumbItem[] = [{ label: t("nav.knowledge"), href: "/knowledge" }];
+  const items: BreadcrumbItem[] = [];
 
   if (docId) {
     items.push(
@@ -60,14 +60,7 @@ function KnowledgeBreadcrumbs({ kbId, kbLabel }: { kbId: string; kbLabel: ReactN
     items.push({ label: kbLabel });
   }
 
-  return (
-    <Breadcrumbs
-      ariaLabel={t("nav.breadcrumb")}
-      backHref={docId ? base : "/knowledge"}
-      backLabel={docId ? t("knowledge.segments.back") : t("knowledge.backToList")}
-      items={items}
-    />
-  );
+  return <PageTrail items={items} />;
 }
 
 function DocumentCrumbLabel({ kbId, docId }: { kbId: string; docId: string }) {

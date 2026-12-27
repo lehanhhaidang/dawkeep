@@ -43,7 +43,7 @@ export function sectionFor(pathname: string) {
     const found = group.items.find(
       (item) => pathname === item.href || pathname.startsWith(item.href + "/"),
     );
-    if (found) return found.label;
+    if (found) return found;
   }
   return undefined;
 }

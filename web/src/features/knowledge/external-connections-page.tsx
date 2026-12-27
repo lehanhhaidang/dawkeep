@@ -10,7 +10,7 @@ import {
   useApiErrorText,
 } from "@/shared/api";
 import {
-  Breadcrumbs,
+  PageTrail,
   ConfirmButton,
   Field,
   FieldControl,
@@ -52,15 +52,7 @@ export function ExternalConnectionsPage() {
 
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref="/knowledge"
-        backLabel={t("knowledge.backToList")}
-        items={[
-          { label: t("nav.knowledge"), href: "/knowledge" },
-          { label: t("knowledge.external.title") },
-        ]}
-      />
+      <PageTrail items={[{ label: t("knowledge.external.title") }]} />
       <PageHeader
         title={t("knowledge.external.title")}
         description={t("knowledge.external.description")}

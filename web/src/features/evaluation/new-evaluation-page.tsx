@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { type QuestionSetResponse, useApiErrorText } from "@/shared/api";
 import { ROUTES } from "@/shared/routes";
 import {
-  Breadcrumbs,
+  PageTrail,
   Button,
   FormError,
   PageHeader,
@@ -21,6 +21,7 @@ import {
   draftFrom,
   type EvaluationDraft,
   MAX_VARIANTS,
+  REPEATS,
   usableMetrics,
   type VariantDraft,
   withAnother,
@@ -57,12 +58,7 @@ export function NewEvaluationPage() {
 
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref={ROUTES.evaluations}
-        backLabel={t("evaluation.title")}
-        items={[{ label: t("evaluation.title"), href: ROUTES.evaluations }, { label: title }]}
-      />
+      <PageTrail items={[{ label: title }]} />
       <PageHeader title={title} description={t("evaluation.new.description")} />
       <FormError>{error ? errorText(error) : null}</FormError>
       {!error && (!metrics.data || !sets.data) ? <PanelSkeleton lines={3} /> : null}
@@ -180,21 +176,33 @@ function CasesPanel({
           label: `${item.name} (${t("evaluation.sets.size", { count: item.questions })})`,
         }))}
       />
-      {set && set.questions > 1 ? (
+      <div className="grid gap-4 sm:grid-cols-2">
+        {set && set.questions > 1 ? (
+          <SelectField
+            label={t("evaluation.new.first")}
+            description={t("evaluation.new.firstHint")}
+            value={String(draft.first ?? "all")}
+            onValueChange={(first) => onChange({ first: first === "all" ? null : Number(first) })}
+            options={[
+              { value: "all", label: t("evaluation.new.allCases", { count: set.questions }) },
+              ...FIRST.filter((count) => count < set.questions).map((count) => ({
+                value: String(count),
+                label: t("evaluation.new.firstCases", { count }),
+              })),
+            ]}
+          />
+        ) : null}
         <SelectField
-          label={t("evaluation.new.first")}
-          description={t("evaluation.new.firstHint")}
-          value={String(draft.first ?? "all")}
-          onValueChange={(first) => onChange({ first: first === "all" ? null : Number(first) })}
-          options={[
-            { value: "all", label: t("evaluation.new.allCases", { count: set.questions }) },
-            ...FIRST.filter((count) => count < set.questions).map((count) => ({
-              value: String(count),
-              label: t("evaluation.new.firstCases", { count }),
-            })),
-          ]}
+          label={t("evaluation.new.repeats")}
+          description={t("evaluation.new.repeatsHint")}
+          value={String(draft.repeats)}
+          onValueChange={(repeats) => onChange({ repeats: Number(repeats) })}
+          options={REPEATS.map((count) => ({
+            value: String(count),
+            label: t("evaluation.new.times", { count }),
+          }))}
         />
-      ) : null}
+      </div>
       <div className="flex flex-wrap gap-2">
         <a href={ROUTES.questionSets} className={QUIET_LINK_BUTTON_CLASS}>
           {t("evaluation.new.addCases")}

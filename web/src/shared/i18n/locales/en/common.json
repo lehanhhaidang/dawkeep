@@ -879,7 +879,6 @@
       "deleteTitle": "Delete {{name}}?",
       "deleteHint": "Only connections no knowledge base uses can be deleted."
     },
-    "backToList": "All knowledge bases",
     "tabs": {
       "label": "Knowledge base sections",
       "documents": "Documents",
@@ -2920,7 +2919,7 @@
       "topK": "Passages (Top K)",
       "threshold": "Score threshold (optional)",
       "repeats": "Repeat each case",
-      "repeatsHint": "Models do not always answer the same. More times show how steady they are, and cost as many times more.",
+      "repeatsHint": "Shows how steady the answers are. Costs as many times more.",
       "times_one": "Once",
       "times_other": "{{count}} times",
       "costSearches": "{{searches}} of them only search; each embeds the question once.",
@@ -2939,10 +2938,13 @@
       "sameMeaning": "Let a model recognize the same answer in other words",
       "sameMeaningHint": "For texts that are written differently every time. It costs one judge call for each answer that is not known yet, and never calls an answer wrong.",
       "scores": "Scores for search and answer",
-      "scoresHint": "From 0 to 1, by a judge. Mostly for answers from documents.",
+      "scoresHint": "From 0 to 1, by a judge. For answers from documents.",
       "chosen_one": "{{count}} chosen",
       "chosen_other": "{{count}} chosen",
-      "run": "Run"
+      "run": "Run",
+      "off": "Off",
+      "checksShort": "Fixed rules. Free, always the same.",
+      "criteriaShort": "What a good answer must do, in your words. A judge decides."
     },
     "result": {
       "metric": "Average score",

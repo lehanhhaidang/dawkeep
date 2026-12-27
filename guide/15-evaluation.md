@@ -100,12 +100,12 @@ An evaluation asks each question alone. If a question only makes sense after the
    - **Workflow:** choose a version, or the draft. See "Testing a workflow" below.
 3. Optionally click **Add a variant to compare**, up to four in all. The first one, variant A, is the baseline: the others are compared with it.
 4. Decide whether the agents may use their tools. **Tools really run:** a tool that sends a message sends it, once for every question that leads to it. Tool calls that need approval are refused, because nobody is there to approve. With tools off, an agent still reads its knowledge.
-5. Choose the cases. Under **How to check** you may open more cards: checks without a judge, your own criteria, scores, and repeats. All of them are optional. Criteria and scores need a judge model, and some scores also an embedding model.
+5. Choose the cases. Below **How to check** are three optional cards: checks without a judge, your own criteria, and scores. Click one to set it up; each says whether it is off or how many are chosen. Criteria and scores need a judge model, and some scores also an embedding model.
 6. Read the cost line above **Start**: it says how many answers are made and about how many times the judge is called. How many model calls a workflow makes is not known beforehand. All of them use your own provider keys. Then click **Start**.
 
 ### Asking more than once
 
-A model does not always give the same answer. Under **Repeat each case** choose 3, 5, or 10 times to see how steady the answers are. It costs as many times more.
+A model does not always give the same answer. In the **Cases** card, under **Repeat each case**, choose 3, 5, or 10 times to see how steady the answers are. It costs as many times more.
 
 ### Testing a search alone
 

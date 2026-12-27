@@ -1,17 +1,18 @@
 "use client";
 
+import { Gauge, ListChecks, MessageSquareText } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { ModelChoiceFields } from "@/features/providers";
 import type { MetricResponse, QuestionSetResponse } from "@/shared/api";
-import { CheckboxField, Disclosure, PairedModelFields, Panel, SelectField } from "@/shared/ui";
+import { PairedModelFields, Panel, Switch } from "@/shared/ui";
 
+import { CheckTiles } from "./check-tiles";
 import { ChecksFields } from "./checks-fields";
 import { CriteriaFields } from "./criteria-fields";
 import {
   type EvaluationDraft,
   needsJudge,
-  REPEATS,
   usableMetrics,
   writtenCriteria,
 } from "./evaluation-draft";
@@ -25,7 +26,7 @@ type Props = {
   onChange: (change: Partial<EvaluationDraft>) => void;
 };
 
-/** Ways to check that need nobody, each in a card that stays closed until it is wanted. */
+/** Ways to check that need nobody, each in a tile that stays closed until it is wanted. */
 export function ScoringCards({ draft, metrics, set, onChange }: Props) {
   const { t } = useTranslation();
   const facts = useFactsOfVariants(draft.variants);
@@ -34,70 +35,70 @@ export function ScoringCards({ draft, metrics, set, onChange }: Props) {
       [...facts.values()].flatMap((found) => found.steps).map((step) => [step.key, step]),
     ).values(),
   ];
-  const chosen = (count: number) => (count > 0 ? t("evaluation.new.chosen", { count }) : undefined);
   return (
     <>
       <Panel title={t("evaluation.new.scoring")} description={t("evaluation.new.scoringHint")}>
-        <CheckboxField
-          label={t("evaluation.new.sameMeaning")}
-          checked={draft.sameMeaning}
-          onCheckedChange={(sameMeaning) => onChange({ sameMeaning })}
-        />
-        <p className="text-xs text-muted">{t("evaluation.new.sameMeaningHint")}</p>
+        <label className="flex cursor-pointer items-start gap-3 text-sm">
+          <Switch
+            checked={draft.sameMeaning}
+            onCheckedChange={(sameMeaning) => onChange({ sameMeaning })}
+            aria-label={t("evaluation.new.sameMeaning")}
+          />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium">{t("evaluation.new.sameMeaning")}</span>
+            <span className="text-xs text-muted">{t("evaluation.new.sameMeaningHint")}</span>
+          </span>
+        </label>
       </Panel>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Disclosure
-          title={t("evaluation.checks.title")}
-          description={t("evaluation.checks.hint")}
-          badge={chosen(draft.checks.length)}
-        >
-          <ChecksFields
-            checks={draft.checks}
-            steps={steps}
-            onChange={(checks) => onChange({ checks })}
-          />
-        </Disclosure>
-        <Disclosure
-          title={t("evaluation.new.criteria")}
-          description={t("evaluation.new.criteriaHint")}
-          badge={chosen(writtenCriteria(draft).length)}
-        >
-          <CriteriaFields
-            criteria={draft.criteria}
-            ofQuestions={set?.with_criterion ?? 0}
-            onChange={(criteria) => onChange({ criteria })}
-          />
-        </Disclosure>
-        <Disclosure
-          title={t("evaluation.new.scores")}
-          description={t("evaluation.new.scoresHint")}
-          badge={chosen(draft.metrics.length)}
-        >
-          <MetricFields
-            metrics={metrics}
-            chosen={draft.metrics}
-            hasExpectedAnswers={set === undefined || set.with_expected_answer > 0}
-            onChange={(next) => onChange({ metrics: next })}
-          />
-        </Disclosure>
-        <Disclosure
-          title={t("evaluation.new.repeats")}
-          description={t("evaluation.new.repeatsHint")}
-          badge={
-            draft.repeats > 1 ? t("evaluation.new.times", { count: draft.repeats }) : undefined
-          }
-        >
-          <SelectField
-            label={t("evaluation.new.repeats")}
-            value={String(draft.repeats)}
-            onValueChange={(repeats) => onChange({ repeats: Number(repeats) })}
-            options={REPEATS.map((count) => ({
-              value: String(count),
-              label: t("evaluation.new.times", { count }),
-            }))}
-          />
-        </Disclosure>
-      </div>
+      <CheckTiles
+        tiles={[
+          {
+            key: "checks",
+            icon: ListChecks,
+            title: t("evaluation.checks.title"),
+            hint: t("evaluation.new.checksShort"),
+            count: draft.checks.length,
+            settings: (
+              <ChecksFields
+                checks={draft.checks}
+                steps={steps}
+                onChange={(checks) => onChange({ checks })}
+              />
+            ),
+          },
+          {
+            key: "criteria",
+            icon: MessageSquareText,
+            title: t("evaluation.new.criteria"),
+            hint: t("evaluation.new.criteriaShort"),
+            count: writtenCriteria(draft).length,
+            settings: (
+              <CriteriaFields
+                criteria={draft.criteria}
+                ofQuestions={set?.with_criterion ?? 0}
+                onChange={(criteria) => onChange({ criteria })}
+              />
+            ),
+          },
+          {
+            key: "scores",
+            icon: Gauge,
+            title: t("evaluation.new.scores"),
+            hint: t("evaluation.new.scoresHint"),
+            count: draft.metrics.length,
+            settings: (
+              <div className="grid gap-6 lg:grid-cols-2">
+                <MetricFields
+                  metrics={metrics}
+                  chosen={draft.metrics}
+                  hasExpectedAnswers={set === undefined || set.with_expected_answer > 0}
+                  onChange={(next) => onChange({ metrics: next })}
+                />
+              </div>
+            ),
+          },
+        ]}
+      />
       <Models draft={draft} metrics={metrics} set={set} onChange={onChange} />
     </>
   );

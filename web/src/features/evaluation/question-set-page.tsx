@@ -12,7 +12,7 @@ import {
 import { ROUTES } from "@/shared/routes";
 import {
   Badge,
-  Breadcrumbs,
+  PageTrail,
   ConfirmButton,
   Field,
   FieldControl,
@@ -43,14 +43,10 @@ export function QuestionSetPage({ setId }: { setId: string }) {
   const set = useQuestionSet(setId);
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref={ROUTES.questionSets}
-        backLabel={t("evaluation.sets.title")}
+      <PageTrail
         items={[
-          { label: t("evaluation.title"), href: ROUTES.evaluations },
           { label: t("evaluation.sets.title"), href: ROUTES.questionSets },
-          { label: set.data?.name ?? "" },
+          { label: set.data?.name ?? "…" },
         ]}
       />
       <FormError>{set.isError ? errorText(set.error) : null}</FormError>

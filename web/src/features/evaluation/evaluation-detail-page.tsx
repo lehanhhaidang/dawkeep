@@ -9,7 +9,7 @@ import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import {
   Badge,
-  Breadcrumbs,
+  PageTrail,
   Button,
   ConfirmButton,
   Disclosure,
@@ -37,7 +37,6 @@ import { ScoreTable } from "./score-table";
 
 /** One evaluation: how far it is, its scores, and every answer. */
 export function EvaluationDetailPage({ evaluationId }: { evaluationId: string }) {
-  const { t } = useTranslation();
   const errorText = useApiErrorText();
   const evaluation = useEvaluation(evaluationId);
   const name = evaluation.data
@@ -45,12 +44,7 @@ export function EvaluationDetailPage({ evaluationId }: { evaluationId: string })
     : "…";
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref={ROUTES.evaluations}
-        backLabel={t("evaluation.title")}
-        items={[{ label: t("evaluation.title"), href: ROUTES.evaluations }, { label: name }]}
-      />
+      <PageTrail items={[{ label: name }]} />
       <FormError>{evaluation.isError ? errorText(evaluation.error) : null}</FormError>
       {!evaluation.data && !evaluation.isError ? <PanelSkeleton lines={4} /> : null}
       {evaluation.data ? <Result evaluation={evaluation.data} name={name} /> : null}

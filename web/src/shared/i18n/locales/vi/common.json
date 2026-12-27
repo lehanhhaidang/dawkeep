@@ -879,7 +879,6 @@
       "deleteTitle": "Xoá {{name}}?",
       "deleteHint": "Chỉ xoá được kết nối mà không knowledge base nào dùng."
     },
-    "backToList": "Tất cả knowledge base",
     "tabs": {
       "label": "Các mục của knowledge base",
       "documents": "Tài liệu",
@@ -2914,7 +2913,7 @@
       "topK": "Số đoạn (Top K)",
       "threshold": "Ngưỡng điểm (không bắt buộc)",
       "repeats": "Lặp lại mỗi ca",
-      "repeatsHint": "Model không phải lúc nào cũng trả lời giống nhau. Hỏi nhiều lần để biết nó ổn định tới đâu, và tốn gấp bấy nhiêu lần.",
+      "repeatsHint": "Cho biết kết quả ổn định tới đâu. Tốn gấp bấy nhiêu lần.",
       "times_one": "1 lần",
       "times_other": "{{count}} lần",
       "costSearches": "Trong đó {{searches}} lượt chỉ tìm kiếm, mỗi lượt embedding câu hỏi một lần.",
@@ -2933,10 +2932,13 @@
       "sameMeaning": "Cho model nhận ra câu trả lời cùng ý nhưng khác chữ",
       "sameMeaningHint": "Dùng cho kết quả mỗi lần viết một kiểu. Tốn một lượt model chấm cho mỗi kết quả chưa biết, và không bao giờ tự chấm sai.",
       "scores": "Điểm tìm kiếm và trả lời",
-      "scoresHint": "Từ 0 đến 1, do model chấm. Chủ yếu cho câu trả lời dựa trên tài liệu.",
+      "scoresHint": "Từ 0 đến 1, do model chấm. Cho câu trả lời từ tài liệu.",
       "chosen_one": "đã chọn {{count}}",
       "chosen_other": "đã chọn {{count}}",
-      "run": "Chạy"
+      "run": "Chạy",
+      "off": "Tắt",
+      "checksShort": "Luật cố định. Miễn phí, lần nào cũng như nhau.",
+      "criteriaShort": "Câu trả lời tốt phải thế nào, bạn tự viết. Model chấm."
     },
     "result": {
       "metric": "Điểm trung bình",

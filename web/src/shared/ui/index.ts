@@ -5,6 +5,7 @@ export {
   type BreadcrumbItem,
   type BreadcrumbsProps,
 } from "./breadcrumb";
+export { PageTrail, PageTrailProvider, PageTrailSlot } from "./page-trail";
 export { Badge, type BadgeTone } from "./badge";
 export { Button, type ButtonProps, type ButtonVariant } from "./button";
 export { Checkbox, CheckboxField, type CheckboxFieldProps, type CheckboxProps } from "./checkbox";

@@ -142,7 +142,7 @@ def test_a_judge_may_call_an_answer_the_same_but_never_wrong(world: World) -> No
     rows = world.judge.rows[asked:]
     compared = [row for call in rows for row in (call if isinstance(call, list) else [call]) if row.criterion]
     assert len(compared) == 2
-    assert "Good: Read One?" in compared[0].criterion
+    assert "Good: Read One?" in (compared[0].criterion or "")
     assert {o[0] for o in outcomes(board(world, second))} <= {"good", "review"}
 
 

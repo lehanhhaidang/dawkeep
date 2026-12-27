@@ -248,8 +248,9 @@ UNREADABLE = {
     f"{API}/connections/{{connection_id}}/chats",
     f"{API}/workflow-services/{{service}}/choices/{{lookup}}",
     f"{API}/evaluation/runs/{{evaluation_id}}/result",
+    f"{API}/evaluation/workflows/{{workflow_id}}/template",
 }
-"""Routes left out of the comparison: two ask another service, one writes the time into the file it builds."""
+"""Routes left out of the comparison: two ask another service, two write the time into the file they build."""
 
 
 class Seeder:

@@ -2,10 +2,11 @@
 
 # Dawkeep
 
-**Build AI agents, run them on your own server, and keep a person in charge.**
+**A self-hosted platform for AI agents, workflows, and knowledge bases, where you can run them for real or prove an idea before building it elsewhere.**
 
-Give an agent your documents and your tools, then let people reach it on your website, in Telegram or Discord, or through an API.
-Draw the fixed parts of a job as a workflow, and let the agent handle the parts that need judgment.
+**Run it here.** Connect your documents and tools, set what needs a person's approval, and put it on your website, in Telegram or Discord, or behind an API.
+
+**Or build it elsewhere.** Try the idea on real cases, compare approaches, see which step goes wrong, then export what worked as a handoff package for your own project.
 
 [![CI (api)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-api.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-api.yml)
 [![CI (web)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-web.yml/badge.svg?branch=develop)](https://github.com/lehanhhaidang/dawkeep/actions/workflows/ci-web.yml)

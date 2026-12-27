@@ -20,6 +20,7 @@ import {
 
 import { AnswerRows } from "./answer-rows";
 import { approachNames, useApproachDetail } from "./approach-name";
+import { Board } from "./board";
 import { ChecksTable } from "./checks-table";
 import { CriteriaTable } from "./criteria-table";
 import {
@@ -31,6 +32,7 @@ import {
 } from "./evaluation-queries";
 import { QUIET_LINK_BUTTON_CLASS, STATUS_TONES, VARIANT_NAMES } from "./evaluation-style";
 import { HandoffDialog } from "./handoff-dialog";
+import { RunAgainButton } from "./run-again-button";
 import { ScoreTable } from "./score-table";
 
 /** One evaluation: how far it is, its scores, and every answer. */
@@ -106,6 +108,9 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
                 {t("evaluation.stop")}
               </Button>
             ) : null}
+            {!active && evaluation.question_set_id ? (
+              <RunAgainButton evaluation={evaluation} />
+            ) : null}
             {!active && unfinished ? (
               <Button variant="secondary" disabled={busy} onClick={() => resume.mutate({ path })}>
                 {t("evaluation.resume")}
@@ -141,11 +146,18 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
       <FormError>
         {evaluation.status === "failed" ? <FailureText code={evaluation.error_code} /> : null}
       </FormError>
-      <ScoreTable evaluation={evaluation} />
-      <ChecksTable evaluation={evaluation} />
-      <CriteriaTable evaluation={evaluation} />
+      <Board evaluation={evaluation} />
+      <Disclosure
+        title={t("evaluation.result.numbers")}
+        description={t("evaluation.result.numbersHint")}
+        defaultOpen={evaluation.variants.length > 1}
+      >
+        <ScoreTable evaluation={evaluation} />
+        <ChecksTable evaluation={evaluation} />
+        <CriteriaTable evaluation={evaluation} />
+        <AnswerRows evaluation={evaluation} />
+      </Disclosure>
       <Prompts evaluation={evaluation} />
-      <AnswerRows evaluation={evaluation} />
     </>
   );
 }

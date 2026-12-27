@@ -18,6 +18,8 @@ from enums.evaluation import (
     Compared,
     EvaluationStatus,
     MetricName,
+    OutcomeState,
+    PartProblem,
     ScoreProblem,
     VariantKind,
 )
@@ -38,9 +40,11 @@ from repositories.evaluation.expectations import expectations_of
 from repositories.evaluation.room import check_room
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice, Verdict
+from services.evaluation.parts import Part
 from services.evaluation.run_contracts import (
     AgentVariant,
     AnswerId,
+    AnswerNotFoundError,
     AnswerResult,
     Certainty,
     Check,
@@ -54,7 +58,10 @@ from services.evaluation.run_contracts import (
     EvaluationNotFoundError,
     KnowledgeVariant,
     NewEvaluation,
+    Outcome,
+    OutcomeCounts,
     Page,
+    QuestionSetId,
     StoredAnswer,
     Variant,
     WorkflowVariant,
@@ -65,6 +72,8 @@ from services.workflows.contracts import WorkflowId
 TECHNICAL_SUBJECT = "evaluation"
 CHANNEL_NAME = "Evaluations"
 CODE_BYTES = 16
+EARLIER_RUNS = 20
+"""Of the same set, to find the last one of an approach."""
 MAX_ATTEMPTS = 2
 INTERRUPTED = "interrupted"
 """Its workers died while they answered it."""
@@ -106,6 +115,7 @@ class SqlEvaluationStore:
                 criteria=[*new.criteria],
                 checks=[_check_json(check) for check in new.checks],
                 repeats=new.repeats,
+                same_meaning=new.same_meaning,
             )
             session.add(run)
             session.flush()
@@ -116,6 +126,7 @@ class SqlEvaluationStore:
                     EvaluationDatasetRow.dataset_id == new.question_set.id,
                 )
                 .order_by(EvaluationDatasetRow.position)
+                .limit(new.first)
             ).all()
             session.add_all(
                 EvaluationAnswer(
@@ -128,6 +139,8 @@ class SqlEvaluationStore:
                     criterion=row.criterion,
                     expectations=dict(row.expectations),
                     repeat=repeat,
+                    question_id=row.id,
+                    inputs=dict(row.inputs),
                 )
                 # Numbered again: a set has gaps where questions were removed.
                 for position, row in enumerate(rows, start=1)
@@ -145,13 +158,53 @@ class SqlEvaluationStore:
         )
         with self._sessions() as session:
             runs = session.scalars(statement).all()
-            counts = _counts(session, workspace_id, [run.id for run in runs])
-            return [_record(run, counts.get(run.id, Counts())) for run in runs]
+            return _records(session, workspace_id, runs)
 
     def get(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> Evaluation:
         with self._sessions() as session:
             run = _load(session, workspace_id, evaluation_id)
-            return _record(run, _counts(session, workspace_id, [run.id]).get(run.id, Counts()))
+            return _records(session, workspace_id, [run])[0]
+
+    def earlier(self, workspace_id: WorkspaceId, evaluation: Evaluation) -> list[Evaluation]:
+        statement = (
+            select(EvaluationRun)
+            .where(
+                EvaluationRun.workspace_id == workspace_id,
+                EvaluationRun.dataset_id == evaluation.question_set_id,
+                EvaluationRun.created_at < evaluation.created_at,
+                EvaluationRun.status.not_in(ACTIVE_EVALUATIONS),
+            )
+            .order_by(EvaluationRun.created_at.desc())
+            .limit(EARLIER_RUNS)
+        )
+        if evaluation.question_set_id is None:
+            return []
+        with self._sessions() as session:
+            return _records(session, workspace_id, session.scalars(statement).all())
+
+    def answer(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, answer_id: AnswerId) -> StoredAnswer:
+        with self._sessions() as session:
+            _load(session, workspace_id, evaluation_id)
+            row = session.scalar(
+                select(EvaluationAnswer).where(
+                    *_answers_of(workspace_id, evaluation_id), EvaluationAnswer.id == answer_id
+                )
+            )
+            if row is None:
+                raise AnswerNotFoundError
+            return _stored(row)
+
+    def settle(
+        self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, found: Mapping[AnswerId, AnswerResult]
+    ) -> None:
+        with self._sessions.begin() as session:
+            rows = session.scalars(
+                select(EvaluationAnswer)
+                .where(*_answers_of(workspace_id, evaluation_id), EvaluationAnswer.id.in_(found))
+                .with_for_update()
+            )
+            for row in rows:
+                _store_outcome(row, found[AnswerId(row.id)])
 
     def answers(
         self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, page: Page | None = None
@@ -164,22 +217,7 @@ class SqlEvaluationStore:
         if page is not None:
             statement = statement.where(EvaluationAnswer.position.in_(_page(workspace_id, evaluation_id, page)))
         with self._sessions() as session:
-            return [
-                StoredAnswer(
-                    id=AnswerId(row.id),
-                    position=row.position,
-                    variant=row.variant,
-                    question=row.question,
-                    expected_answer=row.expected_answer,
-                    status=row.status,
-                    result=_full_result(row),
-                    criterion=row.criterion,
-                    workflow_run_id=row.workflow_run_id,
-                    repeat=row.repeat,
-                    expectations=expectations_of(row.expectations),
-                )
-                for row in session.scalars(statement)
-            ]
+            return [_stored(row) for row in session.scalars(statement)]
 
     def scores(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> list[StoredAnswer]:
         statement = (
@@ -200,6 +238,13 @@ class SqlEvaluationStore:
                     EvaluationAnswer.input_tokens,
                     EvaluationAnswer.output_tokens,
                     EvaluationAnswer.latency_ms,
+                    EvaluationAnswer.question,
+                    EvaluationAnswer.question_id,
+                    EvaluationAnswer.facts,
+                    EvaluationAnswer.outcome,
+                    EvaluationAnswer.outcome_by,
+                    EvaluationAnswer.outcome_step,
+                    EvaluationAnswer.outcome_reason,
                     raiseload=True,
                 )
             )
@@ -210,12 +255,13 @@ class SqlEvaluationStore:
                     id=AnswerId(row.id),
                     position=row.position,
                     variant=row.variant,
-                    question="",
+                    question=row.question,
                     expected_answer=None,
                     status=row.status,
                     result=_result(row),
                     criterion=row.criterion,
                     repeat=row.repeat,
+                    question_id=row.question_id,
                 )
                 for row in session.scalars(statement)
             ]
@@ -228,7 +274,7 @@ class SqlEvaluationStore:
             session.execute(
                 update(EvaluationAnswer)
                 .where(*_answers_of(workspace_id, evaluation_id), EvaluationAnswer.status == AnswerStatus.FAILED)
-                .values(status=AnswerStatus.PENDING, attempts=0, error_code=None, updated_at=utcnow())
+                .values(status=AnswerStatus.PENDING, attempts=0, error_code=None, outcome=None, updated_at=utcnow())
             )
             waiting = session.scalar(
                 select(func.count())
@@ -458,12 +504,65 @@ def _store(row: EvaluationAnswer, result: AnswerResult) -> None:
     row.input_tokens = result.input_tokens
     row.output_tokens = result.output_tokens
     row.latency_ms = result.latency_ms
+    row.parts = {item.key: item.value for item in result.parts}
+    _store_outcome(row, result)
+
+
+def _store_outcome(row: EvaluationAnswer, result: AnswerResult) -> None:
+    row.facts = [
+        {
+            "key": item.key,
+            "name": item.name,
+            "kind": item.kind,
+            "digest": item.digest,
+            "problem": item.problem,
+            "known": item.known,
+            "free": item.free,
+        }
+        for item in result.parts
+    ]
+    found = result.outcome
+    row.outcome, row.outcome_by = (found.state, found.by) if found else (None, None)
+    row.outcome_step, row.outcome_reason = (found.step, found.reason) if found else (None, "")
+
+
+def _stored(row: EvaluationAnswer) -> StoredAnswer:
+    return StoredAnswer(
+        id=AnswerId(row.id),
+        position=row.position,
+        variant=row.variant,
+        question=row.question,
+        expected_answer=row.expected_answer,
+        status=row.status,
+        result=_full_result(row),
+        criterion=row.criterion,
+        workflow_run_id=row.workflow_run_id,
+        repeat=row.repeat,
+        expectations=expectations_of(row.expectations),
+        inputs=dict(row.inputs),
+        question_id=row.question_id,
+    )
+
+
+def _part(fact: Mapping[str, Any]) -> Part:
+    problem = PartProblem(fact["problem"]) if fact["problem"] else None
+    return Part(
+        fact["key"],
+        fact["name"],
+        fact["kind"],
+        fact["digest"],
+        problem=problem,
+        known=fact["known"],
+        free=fact["free"],
+    )
 
 
 def _full_result(row: EvaluationAnswer) -> AnswerResult:
     """With the long texts that `scores` leaves out."""
+    light = _result(row)
     return replace(
-        _result(row),
+        light,
+        parts=tuple(replace(item, value=row.parts.get(item.key, "")) for item in light.parts),
         answer=row.answer,
         contexts=tuple(row.contexts),
         documents=tuple(row.documents),
@@ -491,7 +590,39 @@ def _result(row: EvaluationAnswer) -> AnswerResult:
         input_tokens=row.input_tokens,
         output_tokens=row.output_tokens,
         latency_ms=row.latency_ms,
+        parts=tuple(map(_part, row.facts)),
+        outcome=Outcome(row.outcome, row.outcome_by, row.outcome_step, row.outcome_reason) if row.outcome else None,
     )
+
+
+def _records(session: Session, workspace_id: WorkspaceId, runs: Sequence[EvaluationRun]) -> list[Evaluation]:
+    ids = [run.id for run in runs]
+    counts, outcomes = _counts(session, workspace_id, ids), _outcomes(session, workspace_id, ids)
+    return [
+        replace(
+            _record(run, counts.get(run.id, Counts())),
+            outcomes=tuple(outcomes.get((run.id, index), OutcomeCounts()) for index in range(len(run.variants))),
+        )
+        for run in runs
+    ]
+
+
+def _outcomes(
+    session: Session, workspace_id: WorkspaceId, ids: Sequence[UUID]
+) -> dict[tuple[UUID, int], OutcomeCounts]:
+    rows = session.execute(
+        select(EvaluationAnswer.run_id, EvaluationAnswer.variant, EvaluationAnswer.outcome, func.count())
+        .where(
+            EvaluationAnswer.workspace_id == workspace_id,
+            EvaluationAnswer.run_id.in_(ids),
+            EvaluationAnswer.outcome.is_not(None),
+        )
+        .group_by(EvaluationAnswer.run_id, EvaluationAnswer.variant, EvaluationAnswer.outcome)
+    )
+    found: dict[tuple[UUID, int], dict[str, int]] = {}
+    for run_id, variant, outcome, number in rows:
+        found.setdefault((run_id, variant), {})[OutcomeState(outcome).value] = number
+    return {key: OutcomeCounts(**counted) for key, counted in found.items()}
 
 
 def _record(run: EvaluationRun, counts: Counts) -> Evaluation:
@@ -512,6 +643,8 @@ def _record(run: EvaluationRun, counts: Counts) -> Evaluation:
         finished_at=run.finished_at,
         checks=tuple(_check(stored) for stored in run.checks),
         repeats=run.repeats,
+        question_set_id=QuestionSetId(run.dataset_id) if run.dataset_id else None,
+        same_meaning=run.same_meaning,
         certainty=tuple(
             Certainty(c["variant"], Compared(c["of"]), c["key"], c["clear"], c["low"], c["high"]) for c in run.certainty
         ),
@@ -584,6 +717,8 @@ def _claimed(row: EvaluationAnswer) -> ClaimedAnswer:
         workflow_run_id=row.workflow_run_id,
         asked_at=row.asked_at,
         expectations=expectations_of(row.expectations),
+        inputs=dict(row.inputs),
+        question_id=row.question_id,
     )
 
 

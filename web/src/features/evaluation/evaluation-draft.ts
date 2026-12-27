@@ -50,6 +50,10 @@ export type EvaluationDraft = {
   useTools: boolean;
   /** The admin knows that writing steps of the workflows really run. */
   confirmActions: boolean;
+  /** The judge compares an answer that needs a look with one marked good before. */
+  sameMeaning: boolean;
+  /** Only this many cases from the start of the set; null for all. */
+  first: number | null;
 };
 
 export const EMPTY_AGENT: AgentDraft = { kind: "agent", appId: null, prompt: null, model: null };
@@ -79,7 +83,21 @@ export const EMPTY_DRAFT: EvaluationDraft = {
   embedding: null,
   useTools: true,
   confirmActions: false,
+  sameMeaning: false,
+  first: null,
 };
+
+/** What the address of the page asks for: a page elsewhere can open the form with its agent or workflow. */
+export function draftFrom(wanted: {
+  compare: boolean;
+  agent: string | null;
+  workflow: string | null;
+}): EvaluationDraft {
+  const first: VariantDraft = wanted.workflow
+    ? { id: 0, ...EMPTY_WORKFLOW, workflowId: wanted.workflow }
+    : { id: 0, ...EMPTY_AGENT, appId: wanted.agent };
+  return { ...EMPTY_DRAFT, variants: wanted.compare ? withAnother([first]) : [first] };
+}
 
 /** Another variant of the same kind, asking the same agent or workflow until the admin changes it. */
 export function withAnother(variants: readonly VariantDraft[]): VariantDraft[] {
@@ -119,6 +137,7 @@ export function needsJudge(
   set: QuestionSetResponse | undefined,
 ): boolean {
   return (
+    draft.sameMeaning ||
     metrics.some((metric) => metric.needs_judge) ||
     writtenCriteria(draft).length > 0 ||
     (set?.with_criterion ?? 0) > 0
@@ -139,11 +158,13 @@ export function costOf(
   metrics: readonly MetricResponse[],
   set: QuestionSetResponse,
 ): EvaluationCost {
+  const cases = Math.min(draft.first ?? set.questions, set.questions);
   const calls = (metric: MetricResponse) =>
-    metric.judge_calls * (metric.needs_expected_answer ? set.with_expected_answer : set.questions);
+    metric.judge_calls *
+    (metric.needs_expected_answer ? Math.min(set.with_expected_answer, cases) : cases);
   const sum = (some: readonly MetricResponse[]) =>
     some.reduce((total, metric) => total + calls(metric), 0);
-  const criteria = writtenCriteria(draft).length * set.questions + set.with_criterion;
+  const criteria = writtenCriteria(draft).length * cases + Math.min(set.with_criterion, cases);
   const written = sum(metrics) + criteria;
   // A search has no answer to judge, only passages.
   const searched = sum(metrics.filter((metric) => metric.group === "retrieval"));
@@ -151,11 +172,11 @@ export function costOf(
     draft.variants.filter((variant) => variant.kind === kind).length;
   const searches = count("knowledge");
   return {
-    answers: set.questions * draft.variants.length * draft.repeats,
+    answers: cases * draft.variants.length * draft.repeats,
     judgeCalls:
       (written * (draft.variants.length - searches) + searched * searches) * draft.repeats,
-    workflowRuns: set.questions * count("workflow") * draft.repeats,
-    searches: set.questions * searches * draft.repeats,
+    workflowRuns: cases * count("workflow") * draft.repeats,
+    searches: cases * searches * draft.repeats,
   };
 }
 
@@ -211,7 +232,6 @@ export type DraftGap =
   | "workflow"
   | "questionField"
   | "confirm"
-  | "metrics"
   | "checks"
   | "sameChecks"
   | "sameCriteria"
@@ -254,7 +274,6 @@ export function requestOf(
   const criteria = writtenCriteria(draft);
   const judged = needsJudge(draft, metrics, set);
   const checks = draft.checks.map(checkBody);
-  if (metrics.length === 0 && !judged && checks.length === 0) return { gap: "metrics" };
   if (checks.includes(null)) return { gap: "checks" };
   if (new Set(checks.map((check) => JSON.stringify(check))).size < checks.length) {
     return { gap: "sameChecks" };
@@ -277,6 +296,8 @@ export function requestOf(
       embedding: needsEmbedding ? draft.embedding : null,
       use_tools: draft.useTools,
       confirm_actions: draft.confirmActions,
+      same_meaning: draft.sameMeaning,
+      first: draft.first,
     },
   };
 }

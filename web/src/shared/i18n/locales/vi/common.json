@@ -228,7 +228,11 @@
     "workflow_waits_for_person": "Workflow này phải chờ người, mà khi đánh giá không có ai trả lời.",
     "confirmation_required": "Hãy xác nhận trước là các bước của workflow sẽ chạy thật.",
     "missing_expectations": "Có kiểm tra cần thông tin mà không câu hỏi nào trong bộ này có. Hãy bổ sung vào câu hỏi, hoặc bỏ kiểm tra đó.",
-    "handoff_unavailable": "Lần đánh giá này có từ trước khi Dawkeep lưu đủ thông tin để xuất. Hãy chạy lại rồi xuất."
+    "handoff_unavailable": "Lần đánh giá này có từ trước khi Dawkeep lưu đủ thông tin để xuất. Hãy chạy lại rồi xuất.",
+    "answer_not_found": "Kết quả này không tồn tại.",
+    "answer_not_ready": "Kết quả này chưa xong, hoặc có từ trước khi Dawkeep lưu kết quả từng bước.",
+    "step_not_in_answer": "Bước đó không chạy trong ca này.",
+    "setup_gone": "Các ca của lần chạy này đã bị xoá nên không chạy lại được."
   },
   "nav": {
     "label": "Chính",
@@ -2600,7 +2604,10 @@
           "Chỉ người cần liên hệ khi sổ tay không có câu trả lời.",
           "Chỉ thành viên workspace vào được, qua trang chat riêng tư."
         ],
-        "needs": ["Một model và một knowledge base chứa sổ tay.", "Một trang chat riêng tư."]
+        "needs": [
+          "Một model và một knowledge base chứa sổ tay.",
+          "Một trang chat riêng tư."
+        ]
       },
       "contentWriter": {
         "title": "Viết nội dung cho thương hiệu",
@@ -2610,7 +2617,10 @@
           "Viết vài phiên bản để bạn chọn.",
           "Chỉ dùng thông tin sản phẩm có trong tài liệu."
         ],
-        "needs": ["Một model.", "Một knowledge base chứa brand guide và thông tin sản phẩm."]
+        "needs": [
+          "Một model.",
+          "Một knowledge base chứa brand guide và thông tin sản phẩm."
+        ]
       },
       "morningDigest": {
         "title": "Bản tin buổi sáng",
@@ -2637,7 +2647,10 @@
           "Kiểm tra có phải khách nóng không.",
           "Gửi khách nóng vào chat của sale trên Telegram."
         ],
-        "needs": ["Một model.", "Một kết nối Telegram, và form gọi tới webhook của workflow."]
+        "needs": [
+          "Một model.",
+          "Một kết nối Telegram, và form gọi tới webhook của workflow."
+        ]
       },
       "reviewReplies": {
         "title": "Trả lời review",
@@ -2675,9 +2688,9 @@
   },
   "evaluation": {
     "title": "Đánh giá",
-    "description": "Hỏi agent và workflow cùng một bộ câu hỏi, chấm điểm câu trả lời, xem bên nào làm tốt hơn.",
-    "runs": "Các lần đánh giá",
-    "empty": "Chưa có lần đánh giá nào. Tải lên một bộ câu hỏi rồi bắt đầu.",
+    "description": "Thử một ý tưởng trên các ca thật, xem nó hỏng ở bước nào, và bản sửa có khá hơn không.",
+    "runs": "Tất cả lần chạy",
+    "empty": "Chưa thử gì cả. Thêm vài ca rồi thử ý tưởng đầu tiên.",
     "variant": "Phương án {{name}}",
     "progress": "{{done}}/{{total}} câu trả lời",
     "failed_one": "{{count}} lỗi",
@@ -2769,18 +2782,17 @@
       }
     },
     "sets": {
-      "title": "Bộ câu hỏi",
-      "description": "File Excel hoặc CSV có cột “question”. Các cột không bắt buộc có trong file mẫu.",
-      "empty": "Chưa có bộ câu hỏi nào. Tải file lên, tự viết hoặc sinh từ tài liệu.",
+      "title": "Ca thử",
+      "description": "Mỗi dòng là một ca. Cột “question” là câu để hỏi; cột khác sẽ điền vào ô cùng tên của workflow.",
+      "empty": "Chưa có ca nào. Tải file lên, tự viết, hoặc sinh câu hỏi từ tài liệu.",
       "template": "Tải file mẫu",
-      "upload": "Tải câu hỏi lên",
-      "uploadHint": "Dòng đầu là tên cột. Các cột khác được bỏ qua.",
+      "upload": "Tải ca thử lên",
+      "uploadHint": "Dòng đầu là tên cột. Cột lạ sẽ điền vào ô cùng tên của workflow.",
       "chooseFile": "Chọn file",
-      "size_one": "{{count}} câu hỏi",
-      "size_other": "{{count}} câu hỏi",
+      "size_one": "{{count}} ca",
+      "size_other": "{{count}} ca",
       "withExpected": "{{count}} câu có đáp án",
       "noExpected": "Không có đáp án mong đợi",
-      "ignoredColumns": "Đã tải lên. Các cột bị bỏ qua: {{columns}}",
       "deleteTitle": "Xoá “{{name}}”?",
       "deleteHint": "Các lần đánh giá đã dùng bộ này vẫn giữ bản riêng.",
       "problems": {
@@ -2794,17 +2806,17 @@
         "too_many_questions": "File có quá nhiều câu hỏi. Hãy chia thành nhiều bộ nhỏ hơn.",
         "no_questions": "File không có câu hỏi nào."
       },
-      "new": "Bộ câu hỏi mới",
-      "newHint": "Bộ trống để bạn tự viết câu hỏi.",
+      "new": "Bộ ca mới",
+      "newHint": "Danh sách trống để bạn tự viết.",
       "newName": "Tên bộ mới",
       "rename": "Đổi tên",
       "question": "Câu hỏi",
       "expectedAnswer": "Đáp án mong đợi (không bắt buộc)",
       "expectedAnswerHint": "Câu trả lời bạn muốn. Nếu để trống, các điểm cần so với đáp án sẽ không được tính.",
-      "addQuestion": "Thêm câu hỏi",
-      "editQuestion": "Sửa câu hỏi",
-      "removeQuestionTitle": "Bỏ câu hỏi {{number}}?",
-      "noQuestions": "Chưa có câu hỏi nào. Hãy thêm câu đầu tiên.",
+      "addQuestion": "Thêm ca",
+      "editQuestion": "Sửa ca",
+      "removeQuestionTitle": "Bỏ ca {{number}}?",
+      "noQuestions": "Chưa có ca nào. Hãy thêm ca đầu tiên.",
       "addTo": "Thêm vào bộ câu hỏi",
       "set": "Bộ câu hỏi",
       "added": "Đã thêm vào bộ câu hỏi.",
@@ -2825,18 +2837,23 @@
       "documents": "Tài liệu cần tìm ra",
       "onePerLine": "Mỗi dòng một mục.",
       "label": "Nhãn",
-      "labelHint": "Kết quả đúng của một bước trong workflow, ví dụ: hop_dong."
+      "labelHint": "Kết quả đúng của một bước trong workflow, ví dụ: hop_dong.",
+      "inputColumns": "Đã tải lên. Các cột này điền vào ô của workflow: {{columns}}",
+      "addInput": "Thêm ô của workflow",
+      "inputName": "Tên ô",
+      "inputNameHint": "Đúng như tên trong bước Start.",
+      "inputValue": "Giá trị"
     },
     "new": {
-      "title": "Đánh giá mới",
-      "description": "Mỗi câu được hỏi trong một hội thoại mới, không nhớ câu trước.",
-      "subject": "Câu hỏi",
-      "subjectHint": "Mọi phương án bên dưới nhận cùng một bộ câu hỏi.",
+      "title": "Lần thử mới",
+      "description": "Mỗi ca chạy riêng, không nhớ các ca khác.",
+      "subject": "Các ca thử",
+      "subjectHint": "5 đến 10 ca là đủ để bắt đầu. Chưa cần đáp án.",
       "agent": "Agent",
       "chooseAgent": "Chọn agent",
-      "questions": "Bộ câu hỏi",
-      "chooseQuestions": "Chọn bộ câu hỏi",
-      "noSets": "Hãy tải lên một bộ câu hỏi trước.",
+      "questions": "Ca thử",
+      "chooseQuestions": "Chọn các ca thử",
+      "noSets": "Hãy thêm vài ca trước.",
       "useTools": "Cho các agent dùng công cụ",
       "useToolsHint": "Công cụ chạy thật với từng câu hỏi cần đến: công cụ gửi tin sẽ gửi tin thật. Lệnh cần duyệt bị từ chối. Khi tắt, agent chỉ đọc kho tri thức.",
       "answersWith": "Kiểm tra gì",
@@ -2846,8 +2863,8 @@
       "customPromptHint": "Lấy sẵn từ bản nháp của agent. Bản thân agent không bị thay đổi.",
       "agentModel": "Model của agent",
       "compare": "Thêm phương án để so sánh",
-      "scoring": "Chấm thế nào",
-      "scoringHint": "Điểm từ 0 đến 1, càng cao càng tốt. Tiêu chí riêng thì chỉ có đạt hoặc không đạt.",
+      "scoring": "Kiểm tra thế nào",
+      "scoringHint": "Sau khi chạy, bạn chấm đạt hoặc sai, chỉ một lần. Cách này luôn bật. Mọi thứ bên dưới là tùy chọn, giúp máy tự kiểm tra thêm.",
       "needsExpected": "Bộ câu hỏi này không có đáp án mong đợi.",
       "judge": "Model chấm điểm",
       "judgeHint": "Model mạnh chấm chuẩn hơn, nhất là với tiếng Việt và các ngôn ngữ khác tiếng Anh.",
@@ -2859,7 +2876,6 @@
         "questions": "Hãy chọn bộ câu hỏi.",
         "prompt": "Hãy viết prompt muốn thử.",
         "sameVariants": "Có hai phương án giống nhau. Hãy đổi một bên.",
-        "metrics": "Hãy chọn ít nhất một điểm, một tiêu chí hoặc một kiểm tra.",
         "judge": "Hãy chọn model chấm điểm.",
         "embedding": "Hãy chọn model embedding.",
         "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái.",
@@ -2911,9 +2927,25 @@
       "times_one": "1 lần",
       "times_other": "{{count}} lần",
       "costSearches": "Trong đó {{searches}} lượt chỉ tìm kiếm, mỗi lượt embedding câu hỏi một lần.",
-      "costAnswers": "Các phương án trả lời {{answers}} lượt.",
+      "costAnswers": "Tổng cộng {{answers}} kết quả.",
       "costJudge": "Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
-      "costNoJudge": "Các kiểm tra không gọi model chấm."
+      "costNoJudge": "Không gọi model chấm.",
+      "answersWithHint": "Agent hoặc workflow thực hiện ý tưởng của bạn.",
+      "first": "Chạy bao nhiêu ca",
+      "firstHint": "Chạy một ca là đủ biết thiết lập có chạy được không, mà rất rẻ.",
+      "allCases_one": "Ca duy nhất",
+      "allCases_other": "Tất cả {{count}} ca",
+      "firstCases_one": "Chỉ ca đầu tiên",
+      "firstCases_other": "{{count}} ca đầu",
+      "addCases": "Thêm ca thử",
+      "workflowTemplate": "File mẫu theo các ô của workflow này",
+      "sameMeaning": "Cho model nhận ra câu trả lời cùng ý nhưng khác chữ",
+      "sameMeaningHint": "Dùng cho kết quả mỗi lần viết một kiểu. Tốn một lượt model chấm cho mỗi kết quả chưa biết, và không bao giờ tự chấm sai.",
+      "scores": "Điểm tìm kiếm và trả lời",
+      "scoresHint": "Từ 0 đến 1, do model chấm. Chủ yếu cho câu trả lời dựa trên tài liệu.",
+      "chosen_one": "đã chọn {{count}}",
+      "chosen_other": "đã chọn {{count}}",
+      "run": "Chạy"
     },
     "result": {
       "metric": "Điểm trung bình",
@@ -2954,7 +2986,9 @@
       "spread": "±{{value}} giữa các lần hỏi",
       "repeated_one": "hỏi một lần",
       "repeated_other": "mỗi câu hỏi {{count}} lần",
-      "onlySearch": "Chỉ tìm kiếm, không có câu trả lời."
+      "onlySearch": "Chỉ tìm kiếm, không có câu trả lời.",
+      "numbers": "Điểm số và toàn bộ câu trả lời",
+      "numbersHint": "Để so các phương án, và xem các tiêu chí, kiểm tra bạn đã chọn."
     },
     "generate": {
       "title": "Sinh từ tài liệu",
@@ -3091,7 +3125,128 @@
       "download": "Tải về",
       "files": "Các file",
       "warning": "Hãy đọc các file trước khi gửi đi. Khoá đã biết được bỏ ra, nhưng khoá hoặc dữ liệu khách hàng gõ thẳng trong prompt thì không."
-    }
+    },
+    "home": {
+      "test": "Thử một ý tưởng",
+      "testHint": "Chạy một agent hoặc workflow trên các ca của bạn và xem nó hỏng ở đâu.",
+      "compare": "So sánh nhiều cách",
+      "compareHint": "Đưa cùng một việc cho tối đa bốn agent hoặc workflow, xem cạnh nhau.",
+      "cases": "Chuẩn bị ca thử",
+      "casesHint": "Tải file lên, tự viết, hoặc sinh câu hỏi từ tài liệu.",
+      "ideas": "Ý tưởng của bạn",
+      "runs_one": "{{count}} lần chạy",
+      "runs_other": "{{count}} lần chạy"
+    },
+    "outcome": {
+      "good_one": "{{count}} đạt",
+      "good_other": "{{count}} đạt",
+      "wrong_one": "{{count}} sai",
+      "wrong_other": "{{count}} sai",
+      "review_one": "{{count}} cần xem",
+      "review_other": "{{count}} cần xem"
+    },
+    "board": {
+      "approach": "Phương án",
+      "outcome": "Kết quả",
+      "worst_one": "Hay hỏng nhất ở bước “{{step}}”: {{count}} lần.",
+      "worst_other": "Hay hỏng nhất ở bước “{{step}}”: {{count}} lần.",
+      "lookFirst_one": "Hãy chấm {{count}} kết quả bên dưới. Các lần chạy sau sẽ tự kiểm tra.",
+      "lookFirst_other": "Hãy chấm {{count}} kết quả bên dưới. Các lần chạy sau sẽ tự kiểm tra.",
+      "allGood": "Không có gì sai.",
+      "steps": "Hỏng ở bước nào",
+      "stepsHint": "Chỉ tính bước sai đầu tiên, không tính các bước bị kéo theo.",
+      "broken_one": "{{count}} ca hỏng ở đây",
+      "broken_other": "{{count}} ca hỏng ở đây",
+      "reached_one": "đã chạy {{count}} lần",
+      "reached_other": "đã chạy {{count}} lần",
+      "since": "So với lần trước",
+      "firstRun": "Đây là lần chạy đầu tiên với các ca này. Sửa gì đó rồi chạy lại để thấy khác biệt.",
+      "better_one": "{{count}} ca khá lên",
+      "better_other": "{{count}} ca khá lên",
+      "broke_one": "{{count}} ca bị hỏng thêm",
+      "broke_other": "{{count}} ca bị hỏng thêm",
+      "stillWrong_one": "{{count}} ca vẫn sai",
+      "stillWrong_other": "{{count}} ca vẫn sai",
+      "signals": "Dấu hiệu lạ",
+      "signalsHint": "Máy tự thấy, không cần ai chấm.",
+      "noSignals": "Không có gì lạ.",
+      "case": "Ca {{number}}",
+      "cases": "Tất cả các ca",
+      "more_one": "Xem thêm {{count}}",
+      "more_other": "Xem thêm {{count}}",
+      "none": "Không có ca nào như vậy.",
+      "answer": "Kết quả cuối",
+      "tools": "Các lần gọi tool",
+      "filters": {
+        "all": "Tất cả",
+        "good": "Đạt",
+        "wrong": "Sai",
+        "review": "Cần xem"
+      },
+      "states": {
+        "good": "Đạt",
+        "wrong": "Hỏng ở đây",
+        "after": "Sau bước hỏng",
+        "unsure": "Chưa biết"
+      }
+    },
+    "signals": {
+      "failed": "bước này bị lỗi.",
+      "empty": "không ra kết quả gì.",
+      "nothing_found": "tìm kiếm không ra đoạn nào.",
+      "tools_left_out": "agent không nhận được đủ tool của nó.",
+      "tool_refused": "có lần gọi bị từ chối vì cần người duyệt.",
+      "always_the_same": "ca nào cũng ra y như nhau.",
+      "changes_each_time": "cùng một ca mà mỗi lần ra một kiểu.",
+      "short": {
+        "failed": "Bị lỗi",
+        "empty": "Trống",
+        "nothing_found": "Không tìm thấy",
+        "tools_left_out": "Thiếu tool",
+        "tool_refused": "Bị từ chối"
+      }
+    },
+    "review": {
+      "title": "Cần bạn xem",
+      "hint": "Chỉ cần chấm một lần. Lần chạy sau ra y như vậy thì không ai phải xem lại.",
+      "left_one": "còn {{count}}",
+      "left_other": "còn {{count}}",
+      "nothing": "Không còn gì cần xem. Bấm vào một ca bên dưới để xem lại.",
+      "good": "Đạt",
+      "wrong": "Sai",
+      "where": "Bắt đầu sai từ bước nào?",
+      "whereHint": "Các bước trước đó được tính là đạt.",
+      "notSure": "Không rõ",
+      "steps": "Từng bước ra gì",
+      "noAnswer": "Không có kết quả.",
+      "empty": "(trống)",
+      "goodBefore": "Kết quả bạn từng chấm đạt",
+      "at": "ở bước “{{step}}”",
+      "by": {
+        "person": "Bạn đã chấm",
+        "known": "Giống kết quả bạn từng chấm",
+        "meaning": "Model chấm thấy cùng ý với kết quả bạn từng chấm đạt",
+        "rules": "Do kiểm tra hoặc tiêu chí quyết định",
+        "error": "Bị lỗi"
+      }
+    },
+    "again": {
+      "button": "Chạy lại",
+      "title": "Chạy lại các ca này",
+      "hint": "Với agent hoặc workflow như hiện giờ. Những gì bạn đã chấm sẽ được nhận ra.",
+      "hintCompared": "Với đúng các phương án cũ, để xem chúng ổn định tới đâu.",
+      "start": "Chạy",
+      "confirm": "Đồng ý, cho các bước này chạy thật"
+    },
+    "warnings": {
+      "search_tool_missing": "Agent này phải tự tìm kiếm, nhưng tool Knowledge chưa bật. Nó sẽ không tìm được gì.",
+      "tool_needs_approval": "Các tool này cần người duyệt, mà lúc thử không có ai duyệt, nên lần gọi nào cũng bị từ chối: {{names}}",
+      "knowledge_empty": "Chưa có tài liệu nào sẵn sàng trong: {{names}}",
+      "column_unused": "Workflow không có ô nào nhận các cột này: {{names}}",
+      "different_models": "Các bên dùng model khác nhau ({{names}}). Chênh lệch có thể do model chứ không phải do cách làm.",
+      "different_passages": "Mỗi bên đọc số đoạn khác nhau cho một lần tìm ({{names}}). Chênh lệch có thể do chỗ này."
+    },
+    "testThis": "Thử"
   },
   "signUp": {
     "title": "Tạo tài khoản",

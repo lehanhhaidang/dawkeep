@@ -6,6 +6,7 @@ import { checkBody, type CheckDraft, EMPTY_CHECK } from "./check-draft";
 import {
   type AgentDraft,
   costOf,
+  draftFrom,
   EMPTY_AGENT,
   EMPTY_DRAFT,
   EMPTY_KNOWLEDGE,
@@ -66,6 +67,7 @@ const FACTS: WorkflowFactsResponse = {
   writes: [],
   waits: [],
   steps: [],
+  fields: [],
 };
 const READY: EvaluationDraft = {
   ...EMPTY_DRAFT,
@@ -98,7 +100,6 @@ it("names the first thing that is missing", () => {
   expect(gap({ setId: null })).toEqual({ gap: "questions" });
   expect(gap({ variants: [agent(0, { prompt: " " })] })).toEqual({ gap: "prompt" });
   expect(gap({ variants: [agent(0), agent(1)] })).toEqual({ gap: "sameVariants" });
-  expect(gap({}, [])).toEqual({ gap: "metrics" });
   expect(gap({ judge: null })).toEqual({ gap: "judge" });
   expect(gap({ embedding: null })).toEqual({ gap: "embedding" });
 });
@@ -116,6 +117,8 @@ it("sends only the models the chosen metrics use", () => {
       embedding: null,
       use_tools: true,
       confirm_actions: false,
+      same_meaning: false,
+      first: null,
     },
   });
 });
@@ -297,4 +300,31 @@ it("sends a search with its settings, and names what is wrong with them", () => 
   for (const wrong of [{ baseIds: [] }, { topK: "0" }, { topK: "" }, { threshold: "2" }]) {
     expect(sent(wrong)).toEqual({ gap: "approach" });
   }
+});
+
+it("needs nothing to score with, because a person can mark the answers", () => {
+  expect(requestOf({ ...READY, metrics: [], judge: null }, [], SET)).toMatchObject({
+    body: { metrics: [], judge: null },
+  });
+  expect(requestOf({ ...READY, judge: null, sameMeaning: true }, [], SET)).toEqual({
+    gap: "judge",
+  });
+});
+
+it("costs only the first cases when not all are run", () => {
+  expect(costOf({ ...READY, first: 1 }, [FAITHFULNESS], SET)).toMatchObject({
+    answers: 1,
+    judgeCalls: 2,
+  });
+});
+
+it("opens with the agent or workflow another page asked for", () => {
+  const none = { compare: false, agent: null, workflow: null };
+  expect(draftFrom({ ...none, workflow: "wf" }).variants).toMatchObject([
+    { kind: "workflow", workflowId: "wf" },
+  ]);
+  expect(draftFrom({ ...none, agent: "app", compare: true }).variants).toMatchObject([
+    { kind: "agent", appId: "app" },
+    { kind: "agent", appId: "app" },
+  ]);
 });

@@ -131,6 +131,7 @@ from repositories.embeddings.default_embedding_repository import SqlDefaultEmbed
 from repositories.embeddings.embedding_repository import SqlDocumentEmbeddingCache, SqlEmbeddingUsageLedger
 from repositories.evaluation.evaluation_repository import SqlEvaluationStore
 from repositories.evaluation.generation_repository import SqlQuestionGenerationStore
+from repositories.evaluation.known_results import SqlKnownResults
 from repositories.evaluation.passage_repository import SqlPassageSource
 from repositories.evaluation.question_set_repository import SqlQuestionSetStore
 from repositories.evaluation.snapshot_repository import SqlSnapshotSource
@@ -195,6 +196,7 @@ from services.evaluation.agent_answers import AgentAnswers
 from services.evaluation.handoff import HandoffService
 from services.evaluation.knowledge_answers import KnowledgeAnswers
 from services.evaluation.question_generation import QuestionGenerationService, QuestionGenerationWorker
+from services.evaluation.review import ReviewService
 from services.evaluation.runs import EvaluationRunService, QuestionSetService
 from services.evaluation.service import EvaluationService
 from services.evaluation.worker import EvaluationWorker
@@ -371,6 +373,7 @@ class ApplicationServices:
     evaluation_runs: EvaluationRunService
     evaluation_worker: EvaluationWorker
     handoffs: HandoffService
+    evaluation_reviews: ReviewService
     question_generation: QuestionGenerationService
     question_generation_worker: QuestionGenerationWorker
     knowledge: KnowledgeService
@@ -847,6 +850,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         evaluation_runs=evaluation.runs,
         evaluation_worker=evaluation.worker,
         handoffs=evaluation.handoffs,
+        evaluation_reviews=evaluation.reviews,
         question_generation=generation.service,
         question_generation_worker=generation.worker,
         knowledge=KnowledgeService(
@@ -897,6 +901,7 @@ class _EvaluationSlice:
     runs: EvaluationRunService
     worker: EvaluationWorker
     handoffs: HandoffService
+    reviews: ReviewService
 
 
 def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the evaluation slice
@@ -910,11 +915,12 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
     trials: WorkflowTrials,
 ) -> _EvaluationSlice:
     question_sets, store = SqlQuestionSetStore(session_factory), SqlEvaluationStore(session_factory)
-    queue = CeleryEvaluationQueue(settings.REDIS_URL)
+    queue, known = CeleryEvaluationQueue(settings.REDIS_URL), SqlKnownResults(session_factory)
     return _EvaluationSlice(
         scoring=scoring,
         question_sets=QuestionSetService(question_sets, Spreadsheets(), lambda: limits().questions_per_set),
         handoffs=HandoffService(store, trials),
+        reviews=ReviewService(store, known),
         runs=EvaluationRunService(
             store=store,
             question_sets=question_sets,
@@ -936,6 +942,7 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             parallel=settings.EVALUATION_PARALLEL_ROWS,
             workflows=trials,
             searches=KnowledgeAnswers(trials.runs.steps.knowledge),
+            known=known,
             statistics=ScipyStatistics(),
             workflow_timeout=timedelta(seconds=settings.EVALUATION_WORKFLOW_TIMEOUT_SECONDS),
         ),

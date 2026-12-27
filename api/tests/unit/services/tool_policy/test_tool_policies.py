@@ -520,4 +520,4 @@ def test_where_nobody_chats_only_tools_that_ask_are_left_out(app, kind) -> None:
     assert app.offered() == (["call_host", "open_echo"], [])
 
     app.open.asking = frozenset({"open_echo"})
-    assert app.offered() == (["call_host"], [])
+    assert app.offered() == (["call_host"], [ToolNotice("nobody_to_ask", "open_echo")])

@@ -23,20 +23,33 @@ def test_the_template_can_be_uploaded_back() -> None:
     assert ignored == ()
 
 
-def test_columns_are_found_by_name_and_others_are_reported() -> None:
+def test_columns_are_found_by_name_and_others_are_inputs() -> None:
     data = "\ufeffTopic;Expected Answer;Question\nHR;12 ngày;Nghỉ phép mấy ngày?\n;;\nHR;;Ai duyệt?\n".encode()
 
-    questions, ignored = read(data)
+    questions, inputs = read(data)
 
-    assert questions == [Question("Nghỉ phép mấy ngày?", "12 ngày"), Question("Ai duyệt?")]
-    assert ignored == ("Topic",)
+    assert questions == [
+        Question("Nghỉ phép mấy ngày?", "12 ngày", inputs={"Topic": "HR"}),
+        Question("Ai duyệt?", inputs={"Topic": "HR"}),
+    ]
+    assert inputs == ("Topic",)
+
+
+def test_a_case_may_have_inputs_and_no_question() -> None:
+    questions, inputs = read(b"cv,years,expected_answer\nAn,3,fits\nBinh,,\n")
+
+    assert questions == [
+        Question("cv: An\nyears: 3", "fits", inputs={"cv": "An", "years": "3"}),
+        Question("cv: Binh", inputs={"cv": "Binh"}),
+    ]
+    assert inputs == ("cv", "years")
 
 
 def test_a_question_may_have_a_criterion() -> None:
-    questions, ignored = read(b"question,Criteria\nOne?, Mentions project X. \nTwo?,\n")
+    questions, inputs = read(b"question,Criteria\nOne?, Mentions project X. \nTwo?,\n")
 
     assert questions == [Question("One?", criterion="Mentions project X."), Question("Two?")]
-    assert ignored == ()
+    assert inputs == ()
 
 
 def test_a_quoted_cell_may_span_lines() -> None:
@@ -52,7 +65,7 @@ def test_a_number_in_a_spreadsheet_is_text() -> None:
 @pytest.mark.parametrize(
     ("data", "name", "words"),
     [
-        (b"prompt,answer\nHi,Hello\n", "q.csv", "`question`"),
+        (b"expected_answer,criteria\nHi,Hello\n", "q.csv", "`question`"),
         (b"question\n", "q.csv", "no questions"),
         (b"question,expected_answer\n,only an answer\n", "q.csv", "Row 2"),
         (b"question\n1\n2\n3\n4\n", "q.csv", "more than 3"),

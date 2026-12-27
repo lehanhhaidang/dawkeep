@@ -4,7 +4,9 @@ import logging
 import time
 from dataclasses import dataclass
 
+from enums.evaluation import PartProblem
 from libs.caller import WorkspaceId
+from services.evaluation.parts import ANSWER, part
 from services.evaluation.run_contracts import AnswerResult, KnowledgeVariant
 from services.workflows.run_contracts import KnowledgeSearch, NodeFailedError, WorkflowKnowledge
 
@@ -36,7 +38,10 @@ class KnowledgeAnswers:
         except Exception:
             logger.exception("a search of an evaluation failed unexpectedly")
             return AnswerResult(error_code=UNEXPECTED)
+        passages = [{"document": passage.document, "text": passage.text} for passage in found]
+        problem = None if passages else PartProblem.NOTHING_FOUND
         return AnswerResult(
+            parts=(part(ANSWER, "", "knowledge", passages, problem),),
             contexts=tuple(passage.text for passage in found),
             documents=tuple(passage.document for passage in found),
             latency_ms=int((time.monotonic() - started) * 1000),

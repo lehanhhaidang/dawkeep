@@ -1,5 +1,6 @@
 "use client";
 
+import { FlaskConical, ListChecks, Scale } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -8,34 +9,65 @@ import { useTranslation } from "react-i18next";
 import { type EvaluationResponse, useApiErrorText } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
-import { Badge, FormError, ListCard, ListCardSkeleton, PageHeader, Tabs } from "@/shared/ui";
+import {
+  Badge,
+  CardGrid,
+  FormError,
+  GRID_CARD_CLASS,
+  ListCard,
+  ListCardSkeleton,
+  PageHeader,
+  Tabs,
+} from "@/shared/ui";
 
 import { approachNames, useApproachDetail } from "./approach-name";
 import { useEvaluations } from "./evaluation-queries";
-import { LINK_BUTTON_CLASS, STATUS_TONES } from "./evaluation-style";
+import { STATUS_TONES } from "./evaluation-style";
+import { IdeasList } from "./ideas-list";
 import { QuestionSets } from "./question-sets";
 
-/** Evaluations and the question sets they use (spec P7-02). */
+const TABS = ["ideas", "runs", "sets"] as const;
+const ACTIONS = [
+  { key: "test", Icon: FlaskConical, href: ROUTES.evaluationNew },
+  { key: "compare", Icon: Scale, href: ROUTES.evaluationCompare },
+  { key: "cases", Icon: ListChecks, href: ROUTES.questionSets },
+] as const;
+
+/** Where a test starts, what was tested so far, and the cases for it (specs P7-02 and EV-06). */
 export function EvaluationPage() {
   const { t } = useTranslation();
-  const [tab, setTab] = useState(useSearchParams().get("tab") === "sets" ? "sets" : "runs");
+  const wanted = useSearchParams().get("tab");
+  const [tab, setTab] = useState<string>(TABS.find((name) => name === wanted) ?? "ideas");
   return (
     <>
-      <PageHeader
-        title={t("evaluation.title")}
-        description={t("evaluation.description")}
-        actions={
-          <Link href={ROUTES.evaluationNew} className={LINK_BUTTON_CLASS}>
-            {t("evaluation.new.title")}
+      <PageHeader title={t("evaluation.title")} description={t("evaluation.description")} />
+      <CardGrid>
+        {ACTIONS.map(({ key, Icon, href }) => (
+          <Link
+            key={key}
+            href={href}
+            className={GRID_CARD_CLASS}
+            onClick={key === "cases" ? () => setTab("sets") : undefined}
+          >
+            <Icon size={20} aria-hidden="true" className="text-primary dark:text-focus" />
+            <span className="flex flex-col gap-1">
+              <span className="font-semibold">{t(`evaluation.home.${key}`)}</span>
+              <span className="text-sm text-muted">{t(`evaluation.home.${key}Hint`)}</span>
+            </span>
           </Link>
-        }
-      />
+        ))}
+      </CardGrid>
       <Tabs
         label={t("evaluation.title")}
         value={tab}
         onValueChange={setTab}
         items={[
-          { value: "runs", label: t("evaluation.runs"), content: <EvaluationList /> },
+          {
+            value: "ideas",
+            label: t("evaluation.home.ideas"),
+            content: <Evaluations as="ideas" />,
+          },
+          { value: "runs", label: t("evaluation.runs"), content: <Evaluations as="runs" /> },
           { value: "sets", label: t("evaluation.sets.title"), content: <QuestionSets /> },
         ]}
       />
@@ -43,7 +75,7 @@ export function EvaluationPage() {
   );
 }
 
-function EvaluationList() {
+function Evaluations({ as }: { as: "ideas" | "runs" }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const evaluations = useEvaluations();
@@ -56,6 +88,7 @@ function EvaluationList() {
       </p>
     );
   }
+  if (as === "ideas") return <IdeasList evaluations={evaluations.data} />;
   return (
     <ListCard>
       {evaluations.data.map((evaluation) => (

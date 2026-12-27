@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, FlaskConical } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -68,7 +68,18 @@ export function WorkflowHeader({
           workflow={workflow}
           className="max-xl:col-start-2 max-xl:row-start-2 max-xl:justify-self-end max-sm:text-xs max-[360px]:[&>span:first-child]:sr-only"
         />
-        <div className="flex items-center justify-end gap-1.5">{children}</div>
+        <div className="flex items-center justify-end gap-1.5">
+          <Tooltip label={t("evaluation.home.test")} side="bottom">
+            <Link
+              href={ROUTES.evaluationOf("workflow", workflow.id)}
+              aria-label={t("evaluation.home.test")}
+              className="flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover-fill hover:text-foreground"
+            >
+              <FlaskConical size={16} aria-hidden="true" />
+            </Link>
+          </Tooltip>
+          {children}
+        </div>
       </div>
     </header>
   );

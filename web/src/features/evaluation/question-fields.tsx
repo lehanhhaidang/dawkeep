@@ -7,6 +7,7 @@ import type { QuestionBody } from "@/shared/api";
 import { Disclosure, Field, FieldControl, formLines, formText, TextareaField } from "@/shared/ui";
 
 import { MAX_CRITERION } from "./evaluation-draft";
+import { InputFields, inputsOf } from "./input-fields";
 
 /** The API's limits. */
 const MAX_QUESTION = 8_000;
@@ -22,6 +23,8 @@ export function QuestionFields({
   label = "",
   answerHint,
   note,
+  columns,
+  inputs = {},
 }: {
   question?: string;
   expectedAnswer?: string;
@@ -32,6 +35,9 @@ export function QuestionFields({
   answerHint: ReactNode;
   /** Shown under the question. */
   note?: ReactNode;
+  /** Inputs of a workflow that the cases of this set have; none are offered without it. */
+  columns?: readonly string[];
+  inputs?: Readonly<Record<string, string>>;
 }) {
   const { t } = useTranslation();
   return (
@@ -41,10 +47,11 @@ export function QuestionFields({
         label={t("evaluation.sets.question")}
         description={note}
         defaultValue={question}
-        required
+        required={!columns}
         maxLength={MAX_QUESTION}
         rows={3}
       />
+      {columns ? <InputFields columns={columns} values={inputs} /> : null}
       <TextareaField
         name="expected_answer"
         label={t("evaluation.sets.expectedAnswer")}
@@ -90,6 +97,7 @@ export function QuestionFields({
 export function questionOf(form: FormData): QuestionBody {
   return {
     question: formText(form, "question"),
+    inputs: inputsOf(form),
     expected_answer: formText(form, "expected_answer") || null,
     criterion: formText(form, "criterion") || null,
     must_contain: formLines(form, "must_contain"),

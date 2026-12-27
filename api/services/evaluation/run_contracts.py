@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NewType, Protocol
-from uuid import UUID
+from uuid import NAMESPACE_OID, UUID, uuid5
 
 from enums.evaluation import (
     AnswerStatus,
@@ -13,6 +13,8 @@ from enums.evaluation import (
     Compared,
     EvaluationStatus,
     MetricName,
+    OutcomeBy,
+    OutcomeState,
     QuestionFileProblem,
     QuestionKind,
     QuestionSetStatus,
@@ -21,6 +23,7 @@ from enums.evaluation import (
 from libs.caller import AppId, WorkspaceId
 from services.chat.contracts import Owner
 from services.evaluation.contracts import JudgeUsage, MetricProblem, ModelChoice, Verdict
+from services.evaluation.parts import Part
 from services.workflows.contracts import WorkflowId
 
 QuestionSetId = NewType("QuestionSetId", UUID)
@@ -36,6 +39,8 @@ REPEATS = (1, 3, 5, 10)
 """How often each question may be asked."""
 MAX_EXPECTATIONS = 20
 MAX_CRITERION_LENGTH = 500
+MAX_INPUTS = 30
+MAX_INPUT_LENGTH = 50_000
 
 
 def conversation_scope(evaluation_id: EvaluationId) -> str:
@@ -64,6 +69,8 @@ class Question:
     criterion: str | None = None
     """What the answer to this question has to meet, in one sentence."""
     expectations: Expectations = Expectations()
+    inputs: Mapping[str, str] = field(default_factory=dict)
+    """Values for the fields of a workflow's Start step, by name, as text."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +90,7 @@ class StoredQuestion:
     source: QuestionSource | None = None
     criterion: str | None = None
     expectations: Expectations = Expectations()
+    inputs: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -186,6 +194,15 @@ class KnowledgeVariant:
 type Variant = AgentVariant | WorkflowVariant | KnowledgeVariant
 
 
+def approach_id(variant: Variant) -> UUID:
+    """What marks belong to: the agent or workflow whatever its version, or a search of the same bases."""
+    if isinstance(variant, AgentVariant):
+        return variant.app_id
+    if isinstance(variant, WorkflowVariant):
+        return variant.workflow_id
+    return uuid5(NAMESPACE_OID, ",".join(sorted(map(str, variant.knowledge_base_ids))))
+
+
 @dataclass(frozen=True, slots=True)
 class Check:
     """A rule for every answer. Only what its kind uses is set; `services/evaluation/checks.py` says what that is."""
@@ -223,6 +240,27 @@ class Certainty:
 
 
 @dataclass(frozen=True, slots=True)
+class Outcome:
+    """Whether an answer is good (spec EV-06, 3.3)."""
+
+    state: OutcomeState
+    by: OutcomeBy | None = None
+    """None while a person has to look."""
+    step: str | None = None
+    """The part where a wrong one began to go wrong; None when nobody could say."""
+    reason: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class OutcomeCounts:
+    """Answers of one variant, without those that have no outcome yet."""
+
+    good: int = 0
+    wrong: int = 0
+    review: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class EvaluationInput:
     question_set_id: QuestionSetId
     variants: tuple[VariantInput, ...]
@@ -238,6 +276,10 @@ class EvaluationInput:
     repeats: int = 1
     confirm_actions: bool = False
     """The admin knows that the workflows' writing steps really run, once per question."""
+    same_meaning: bool = False
+    """The judge compares an answer that needs a look with one marked good before."""
+    first: int | None = None
+    """Only this many cases, from the start of the set."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -253,6 +295,8 @@ class NewEvaluation:
     criteria: tuple[str, ...] = ()
     checks: tuple[Check, ...] = ()
     repeats: int = 1
+    same_meaning: bool = False
+    first: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,6 +332,11 @@ class Evaluation:
     repeats: int = 1
     certainty: tuple[Certainty, ...] = ()
     """Empty until every answer was made."""
+    question_set_id: QuestionSetId | None = None
+    """None when the set was deleted."""
+    same_meaning: bool = False
+    outcomes: tuple[OutcomeCounts, ...] = ()
+    """One per variant."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -304,6 +353,8 @@ class ClaimedAnswer:
     an id the next one can start."""
     asked_at: datetime | None = None
     expectations: Expectations = Expectations()
+    inputs: Mapping[str, str] = field(default_factory=dict, hash=False)
+    question_id: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,6 +377,9 @@ class AnswerResult:
     input_tokens: int = 0
     output_tokens: int = 0
     latency_ms: int = 0
+    parts: tuple[Part, ...] = ()
+    """What each step gave, in order, and the answer last. Empty for answers from before they were kept."""
+    outcome: Outcome | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -343,6 +397,9 @@ class StoredAnswer:
     repeat: int = 1
     """Which time the question was asked, from 1."""
     expectations: Expectations = Expectations()
+    inputs: Mapping[str, str] = field(default_factory=dict)
+    question_id: UUID | None = None
+    """The case in its set; None for old answers. The case may be gone."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -370,6 +427,8 @@ class WorkflowFacts:
     waits: tuple[str, ...]
     """Names of steps that wait for a person."""
     steps: tuple[StepFact, ...] = ()
+    fields: tuple[str, ...] = ()
+    """Every Start field, for the columns of a file of cases."""
 
     @property
     def default_field(self) -> str | None:
@@ -468,7 +527,7 @@ class QuestionFieldNeededError(EvaluationsError):
 
 class WorkflowNeedsOtherInputsError(EvaluationsError):
     def __init__(self, fields: Sequence[str]) -> None:
-        super().__init__(f"This workflow also needs {', '.join(fields)}, which an evaluation cannot fill in.")
+        super().__init__(f"This workflow also needs {', '.join(fields)}. Add a column with that name to the cases.")
 
 
 class WorkflowStepsError(EvaluationsError):
@@ -485,6 +544,22 @@ class WorkflowWaitsForPersonError(WorkflowStepsError):
 
 class ActionsNotConfirmedError(WorkflowStepsError):
     message = "These steps really run, once for every question. Confirm that first:"
+
+
+class AnswerNotFoundError(EvaluationsError):
+    message = "This answer does not exist."
+
+
+class AnswerNotReadyError(EvaluationsError):
+    message = "This answer is not ready, or was made before its steps were kept."
+
+
+class StepNotInAnswerError(EvaluationsError):
+    message = "That step did not run for this case."
+
+
+class SetupGoneError(EvaluationsError):
+    message = "The cases or the approach of this run were deleted, so it cannot run again."
 
 
 class AnswerRunMissingError(Exception):
@@ -610,6 +685,20 @@ class EvaluationStore(Protocol):
         """Every answer without its long texts; its own criterion is there."""
         ...
 
+    def answer(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, answer_id: AnswerId) -> StoredAnswer:
+        """With everything. Raises `EvaluationNotFoundError` or `AnswerNotFoundError`."""
+        ...
+
+    def earlier(self, workspace_id: WorkspaceId, evaluation: Evaluation) -> list[Evaluation]:
+        """Runs on the same set that ended before this one started, newest first; a few are enough."""
+        ...
+
+    def settle(
+        self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, found: Mapping[AnswerId, AnswerResult]
+    ) -> None:
+        """Store the outcome of these answers and what is known about their parts."""
+        ...
+
     def resume(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, *, max_active: int) -> bool:
         """Set failed answers and the evaluation back to pending; False when nothing is left to answer.
 
@@ -672,6 +761,37 @@ class EvaluationStore(Protocol):
         ...
 
 
+class KnownResults(Protocol):
+    """What people said about the results of a case (spec EV-06, 3.3). Scoped by `workspace_id`."""
+
+    def of(
+        self, workspace_id: WorkspaceId, approach_id: UUID, questions: Sequence[UUID]
+    ) -> Mapping[UUID, Mapping[tuple[str, str], bool]]:
+        """By case: good or wrong, by step and digest."""
+        ...
+
+    def good_answers(
+        self, workspace_id: WorkspaceId, approach_id: UUID, questions: Sequence[UUID]
+    ) -> Mapping[UUID, str]:
+        """The answer marked good last, for each case that has one."""
+        ...
+
+    def good_values(self, workspace_id: WorkspaceId, approach_id: UUID, question_id: UUID) -> Mapping[str, str]:
+        """The result marked good last, by step."""
+        ...
+
+    def remember(
+        self,
+        workspace_id: WorkspaceId,
+        approach_id: UUID,
+        question_id: UUID,
+        found: Mapping[tuple[str, str], bool],
+        values: Mapping[tuple[str, str], str],
+    ) -> None:
+        """A newer word about the same result replaces the older one. Does nothing for a case that is gone."""
+        ...
+
+
 class EvaluationLock(Protocol):
     def hold(self, evaluation_id: EvaluationId) -> AbstractContextManager[bool]:
         """Whether this worker now holds the evaluation. Expires on its own after the worker died."""
@@ -708,6 +828,10 @@ class WorkflowAnswers(Protocol):
 
     def stop(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
         """Does nothing when it ended or never was."""
+        ...
+
+    def published(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> int | None:
+        """Its newest published version. Raises a `WorkflowsError` when it is gone."""
         ...
 
 

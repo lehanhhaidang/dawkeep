@@ -29,6 +29,8 @@ from services.tools.contracts import ToolContext, ToolsError
 MCP_UNAVAILABLE = "mcp_unavailable"
 INVALID_SETTINGS = "invalid_settings"
 ADMIN_CONSOLE_ONLY = "admin_tool_console_only"
+STARTS_WORK = "not_in_evaluation"
+NOBODY_TO_ASK = "nobody_to_ask"
 
 type Granted = tuple[AttachedTool, CallPolicy]
 
@@ -100,7 +102,9 @@ class RunToolsetService:
             if attached.source is ToolSource.MCP:
                 continue
             if attached.source is ToolSource.WORKFLOW and self._deployment_kind(run) is DeploymentKind.EVALUATION:
-                continue  # scoring an agent must not start real work (spec W10-02)
+                # Scoring an agent must not start real work (spec W10-02).
+                notices.append(ToolNotice(STARTS_WORK, attached.tool))
+                continue
             try:
                 tool = self.policy.tools.run_tool(attached.tool, self.policy.settings_of(attached), context)
             except ToolsError:
@@ -110,7 +114,9 @@ class RunToolsetService:
                 notices.append(ToolNotice(ADMIN_CONSOLE_ONLY, attached.tool))
                 continue
             if tool.asks is not None and self._nobody_chats(run):
-                continue  # a workflow asks people with an Ask-a-person node (spec P4-05)
+                # A workflow asks people with an Ask-a-person node (spec P4-05).
+                notices.append(ToolNotice(NOBODY_TO_ASK, attached.tool))
+                continue
             tools.append(self._governed(tool, attached, policy, run))
         return tools
 

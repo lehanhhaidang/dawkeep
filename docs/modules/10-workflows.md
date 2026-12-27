@@ -17,7 +17,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Stream of events (SSE) | |
 | Failure of another workflow | |
 
-**On the canvas:** undo and redo, copy and paste, automatic layout, notes, test data pinned to a step, running one step with earlier results, and a list of unpublished changes.
+**In the editor:** rename the workflow by clicking its name, undo and redo, copy and paste, automatic layout, notes, test data pinned to a step, running one step with earlier results, and a list of unpublished changes.
 
 **Not supported yet:** running branches or items at the same time, and a standalone chat page for a workflow.
 

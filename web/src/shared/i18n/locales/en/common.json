@@ -1900,6 +1900,7 @@
     "description": "Steps that run in the background: by hand, on a schedule, from a webhook, or from a form. Agents, models, tools, and people each do a part.",
     "empty": "No workflows yet. Create one to draw your first process.",
     "create": "Create workflow",
+    "rename": "Rename workflow",
     "descriptionField": "Description",
     "version": "Version {{version}}",
     "unpublished": "Not published",

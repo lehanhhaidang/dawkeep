@@ -1900,6 +1900,7 @@
     "description": "Các bước chạy nền: bấm tay, theo lịch, từ webhook, hoặc từ form. Agent, model, tool và con người mỗi bên làm một phần.",
     "empty": "Chưa có workflow nào. Tạo một cái để vẽ quy trình đầu tiên.",
     "create": "Tạo workflow",
+    "rename": "Đổi tên workflow",
     "descriptionField": "Mô tả",
     "version": "Phiên bản {{version}}",
     "unpublished": "Chưa xuất bản",

@@ -10,6 +10,7 @@ import { ROUTES } from "@/shared/routes";
 import { RouteTabs, Tooltip } from "@/shared/ui";
 
 import { EnabledSwitch } from "./enabled-switch";
+import { WorkflowName } from "./workflow-name";
 
 /**
  * The bar the Editor and Runs tabs share: back, name, the tabs, the on/off switch, then the tab's own actions. One
@@ -40,7 +41,7 @@ export function WorkflowHeader({
             <ArrowLeft size={16} aria-hidden="true" />
           </Link>
         </Tooltip>
-        <h1 className="truncate text-[15px] font-semibold tracking-tight">{workflow.name}</h1>
+        <WorkflowName workflow={workflow} />
         <span role="status" className="shrink-0 text-xs text-muted max-sm:sr-only">
           {status}
         </span>

@@ -1,7 +1,8 @@
 """Attaching tools, their policy, and the toolset of a run (spec P3-06)."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from types import SimpleNamespace
 from typing import Any
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from adapters.crypto.credential_cipher import AesGcmCredentialCipher
 from domain.tools.policy import ApprovalCondition, ApprovalRule, CallPolicy
 from enums.accounts import WorkspaceRole
 from enums.chat import MessageStatus
+from enums.deployments import DeploymentKind
 from enums.mcp import McpFailure
 from enums.providers import FieldType
 from enums.tool_policy import RuleMatch, RuleOperator, ToolApprover, ToolMode
@@ -507,3 +509,15 @@ def test_members_of_another_workspace_see_nothing(app) -> None:
     stranger = AdminCaller(AccountId(uuid4()), WorkspaceId(uuid4()), WorkspaceRole.OWNER)
 
     assert app.service.overview(stranger, APP).tools == ()
+
+
+@pytest.mark.parametrize("kind", [DeploymentKind.EVALUATION, DeploymentKind.WORKFLOW])
+def test_where_nobody_chats_only_tools_that_ask_are_left_out(app, kind) -> None:
+    """Every tool of a plugin was kept from evaluated agents and from the agents of workflows, without a note."""
+    app.attach("open_echo", policy=ALLOW)
+    app.attach("call_host", settings={"allowed_hosts": "a"}, policy=ALLOW)
+    app.toolsets = replace(app.toolsets, channels=SimpleNamespace(deployment_kind=lambda *_: kind))
+    assert app.offered() == (["call_host", "open_echo"], [])
+
+    app.open.asking = frozenset({"open_echo"})
+    assert app.offered() == (["call_host"], [])

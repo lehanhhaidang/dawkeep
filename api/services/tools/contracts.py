@@ -160,6 +160,10 @@ class ToolPlugin(Protocol):
         """
         ...
 
+    def can_ask(self, tool: str) -> bool:
+        """Whether calls of `tool` may ask the person chatting. Such a tool is left out where nobody chats."""
+        ...
+
     def asks(self, invocation: ToolInvocation) -> InputAsk | ToolOutcome | None:
         """What this call must ask the person chatting before it runs, or why it cannot be asked (spec P4-01).
 

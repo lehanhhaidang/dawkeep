@@ -75,6 +75,8 @@ class RecordingToolPlugin:
     checked: list[dict[str, str]] = field(default_factory=list)
     describe: Callable[[ToolContext], str] | None = None
     """The description for a run, when it depends on the run; else the manifest's."""
+    asking: frozenset[str] = frozenset()
+    """Tools that ask the person chatting."""
 
     @property
     def manifest(self) -> ToolPluginManifest:
@@ -83,6 +85,9 @@ class RecordingToolPlugin:
     def invoke(self, invocation: ToolInvocation) -> ToolOutcome:
         self.invocations.append(invocation)
         return ToolOutcome.ok("done")
+
+    def can_ask(self, tool: str) -> bool:
+        return tool in self.asking
 
     def asks(self, invocation: ToolInvocation) -> None:
         return None

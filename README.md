@@ -14,9 +14,9 @@ Draw the fixed parts of a job as a workflow, and let the agent handle the parts 
 
 </div>
 
-![A workflow finds new jobs, lets an agent score each one, and sends a report to Telegram](docs/images/workflow.webp)
+![A workflow sorts a question about a contract, searches the contract and the law, and compares them](docs/images/workflow.webp)
 
-<p align="center"><sub>A daily job report: the workflow collects jobs, an agent scores each one, and the report arrives in Telegram. Recorded on sample jobs.</sub></p>
+<p align="center"><sub>A legal question: the workflow decides where to look, reads the contract, searches the law for each issue, and compares them. The contract is invented.</sub></p>
 
 > **Status:** a personal project in active development. There is no release yet, and `develop` is the current version. See [what is not built yet](docs/modules/not-built-yet.md).
 
@@ -47,6 +47,8 @@ Build a workflow on a canvas, test one step at a time, and publish a version. It
 ### Try an idea before you build on it
 
 Run an agent or a workflow on a few real cases, mark each result as good or wrong, and see which step goes wrong. After a fix, run it again: results that did not change need no second look. You can also compare several approaches on the same cases.
+
+![A person marks where a wrong answer started, and the next run shows what got better and what broke](docs/images/evaluation.webp)
 
 This part is new and still growing: cases are text only for now, with no files or images yet.
 

@@ -12,6 +12,14 @@ import { useEffect } from "react";
 import {
   downloadHandoff,
   previewHandoffMutation,
+  getEvaluationAnswerOptions,
+  getEvaluationAnswerQueryKey,
+  getEvaluationBoardOptions,
+  getEvaluationBoardQueryKey,
+  markEvaluationAnswerMutation,
+  previewEvaluation,
+  runEvaluationAgainMutation,
+  type StartEvaluationBody,
   acceptQuestionSetMutation,
   addQuestionMutation,
   cancelEvaluationMutation,
@@ -138,6 +146,15 @@ export function useQuestionSet(setId: string) {
     ...getQuestionSetOptions({ path: { set_id: setId } }),
     refetchInterval: (query) => (query.state.data?.status === "generating" ? POLL_MS : false),
   });
+}
+
+/** The columns of the chosen cases that fill fields of a workflow; undefined until they are known. */
+export function useInputColumns(setId: string | null): readonly string[] | undefined {
+  const set = useQuery({
+    ...getQuestionSetOptions({ path: { set_id: setId ?? "" } }),
+    enabled: setId !== null,
+  });
+  return set.data?.input_columns;
 }
 
 /** The agent's knowledge bases that have their own documents; external ones keep no passages here. */
@@ -270,6 +287,44 @@ export function useEvaluationRows(
   return rows;
 }
 
+/** Where each approach goes wrong, polled while answers are still coming. */
+export function useBoard(evaluationId: string, active: boolean) {
+  const board = useQuery({
+    ...getEvaluationBoardOptions({ path: { evaluation_id: evaluationId } }),
+    refetchInterval: active ? POLL_MS : false,
+  });
+  const { refetch } = board;
+  // As for the rows: read once more when it ends.
+  useEffect(() => {
+    if (!active) void refetch();
+  }, [active, refetch]);
+  return board;
+}
+
+export function useLookedAnswer(evaluationId: string, answerId: string | null) {
+  return useQuery({
+    ...getEvaluationAnswerOptions({
+      path: { evaluation_id: evaluationId, answer_id: answerId ?? "" },
+    }),
+    enabled: answerId !== null,
+  });
+}
+
+/** What is probably wrong with a setup; nothing while it is not complete or cannot start. */
+export function useSetupWarnings(body: StartEvaluationBody | null) {
+  return useQuery({
+    queryKey: ["evaluation-setup-warnings", body],
+    queryFn: async () => {
+      if (!body) return [];
+      const { data } = await previewEvaluation({ body, throwOnError: true });
+      return data;
+    },
+    enabled: body !== null,
+    retry: false,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** Every change of an evaluation shows in the list and on its own page. */
 function useRefreshEvaluations() {
   const queryClient = useQueryClient();
@@ -283,12 +338,28 @@ function useRefreshEvaluations() {
       queryClient.invalidateQueries({
         queryKey: operationKeyPrefix(listEvaluationRowsQueryKey(anyEvaluation)),
       }),
+      queryClient.invalidateQueries({
+        queryKey: operationKeyPrefix(getEvaluationBoardQueryKey(anyEvaluation)),
+      }),
+      queryClient.invalidateQueries({
+        queryKey: operationKeyPrefix(
+          getEvaluationAnswerQueryKey({ path: { evaluation_id: "", answer_id: "" } }),
+        ),
+      }),
     ]);
   };
 }
 
 export function useStartEvaluation() {
   return useMutation({ ...startEvaluationMutation(), onSuccess: useRefreshEvaluations() });
+}
+
+export function useRunAgain() {
+  return useMutation({ ...runEvaluationAgainMutation(), onSuccess: useRefreshEvaluations() });
+}
+
+export function useMarkAnswer() {
+  return useMutation({ ...markEvaluationAnswerMutation(), onSuccess: useRefreshEvaluations() });
 }
 
 export function useCancelEvaluation() {

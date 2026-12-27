@@ -19,6 +19,7 @@ const FACTS: WorkflowFactsResponse = {
   writes: [],
   waits: [],
   steps: [],
+  fields: [],
 };
 
 afterEach(cleanup);
@@ -39,6 +40,7 @@ function show(facts: Partial<WorkflowFactsResponse>, change: Partial<WorkflowDra
       <I18nextProvider i18n={createI18n("en")}>
         <WorkflowVariantFields
           value={{ ...EMPTY_WORKFLOW, workflowId: ID, version: 2, ...change }}
+          columns={[]}
           onChange={vi.fn<() => void>()}
         />
       </I18nextProvider>

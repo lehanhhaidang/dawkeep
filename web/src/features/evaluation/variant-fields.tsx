@@ -28,12 +28,15 @@ export function VariantFields({
   title,
   description,
   value,
+  columns,
   actions,
   onChange,
 }: {
   title: string;
   description?: string;
   value: VariantDraft;
+  /** Inputs of the chosen cases; undefined while none are chosen. */
+  columns: readonly string[] | undefined;
   actions?: React.ReactNode;
   onChange: (value: VariantDraft) => void;
 }) {
@@ -59,6 +62,7 @@ export function VariantFields({
       {value.kind === "workflow" ? (
         <WorkflowVariantFields
           value={value}
+          columns={columns}
           onChange={(change: Partial<WorkflowDraft>) => onChange({ ...value, ...change })}
         />
       ) : null}

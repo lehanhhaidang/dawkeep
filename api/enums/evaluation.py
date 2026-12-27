@@ -120,3 +120,63 @@ class QuestionFileProblem(StrEnum):
     ROW_TOO_LONG = "row_too_long"
     TOO_MANY_QUESTIONS = "too_many_questions"
     NO_QUESTIONS = "no_questions"
+
+
+class PartProblem(StrEnum):
+    """What is plainly wrong with the result of a step (spec EV-06)."""
+
+    FAILED = "failed"
+    EMPTY = "empty"
+    NOTHING_FOUND = "nothing_found"
+    TOOLS_LEFT_OUT = "tools_left_out"
+    TOOL_REFUSED = "tool_refused"
+
+
+class OutcomeState(StrEnum):
+    GOOD = "good"
+    WRONG = "wrong"
+    REVIEW = "review"
+    """A person has to look."""
+
+
+class OutcomeBy(StrEnum):
+    """Who or what decided."""
+
+    PERSON = "person"
+    KNOWN = "known"
+    """The same result was marked before."""
+    MEANING = "meaning"
+    """A judge says it means the same as one marked good."""
+    RULES = "rules"
+    ERROR = "error"
+
+
+class PartState(StrEnum):
+    GOOD = "good"
+    WRONG = "wrong"
+    AFTER = "after"
+    """Behind the step that went wrong, so it cannot be blamed."""
+    UNSURE = "unsure"
+
+
+class SignalCode(StrEnum):
+    """What looks strange without anybody marking."""
+
+    FAILED = "failed"
+    EMPTY = "empty"
+    NOTHING_FOUND = "nothing_found"
+    TOOLS_LEFT_OUT = "tools_left_out"
+    TOOL_REFUSED = "tool_refused"
+    ALWAYS_THE_SAME = "always_the_same"
+    CHANGES_EACH_TIME = "changes_each_time"
+
+
+class WarningCode(StrEnum):
+    """What is probably wrong with a setup before it starts."""
+
+    SEARCH_TOOL_MISSING = "search_tool_missing"
+    TOOL_NEEDS_APPROVAL = "tool_needs_approval"
+    KNOWLEDGE_EMPTY = "knowledge_empty"
+    COLUMN_UNUSED = "column_unused"
+    DIFFERENT_MODELS = "different_models"
+    DIFFERENT_PASSAGES = "different_passages"

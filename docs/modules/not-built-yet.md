@@ -14,7 +14,7 @@ Planned work and known gaps, grouped by module. Nothing here has a date.
 | Deployments | Server SDKs, single sign-on, a standalone page for a workflow |
 | Messaging channels | Zalo, Messenger, Slack |
 | Workflows | Parallel branches and items, structured output through the model's native mode, filtering by document properties in the Knowledge step |
-| Evaluation | Traces sent to Langfuse, more scoring libraries |
+| Evaluation | Files and images as inputs, a run where no step really sends, conversations of several turns, traces sent to Langfuse, more scoring libraries |
 | Safety | Moderation of questions and answers, an injection classifier, scanning passages during indexing |
 
 **Decided against for now:** choosing a model by question difficulty, until measurements show a need.

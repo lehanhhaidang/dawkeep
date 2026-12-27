@@ -590,10 +590,10 @@ class WorkflowRunService:
         except GraphShapeError as error:
             raise InvalidGraphError(error.reason) from error
         inputs, message = {}, {**NO_MESSAGE}
-        if trial.field is None:
+        if trial.question is not None:
             message = message_of(trial.question)
         else:
-            inputs = _checked_inputs(graph, {trial.field: trial.question})
+            inputs = _checked_inputs(graph, trial.inputs)
         target = TriggerTarget(trial.workspace_id, trial.workflow_id, True, trial.version, None)
         try:
             return self._start_system(

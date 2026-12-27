@@ -7,7 +7,7 @@ from uuid import UUID
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from enums.evaluation import AnswerStatus, EvaluationStatus, QuestionSetStatus
+from enums.evaluation import AnswerStatus, EvaluationStatus, OutcomeBy, OutcomeState, QuestionSetStatus
 from models.base import IdMixin, TimestampMixin, TypeBase
 from models.column_lengths import CODE_LENGTH, MODEL_LENGTH, NAME_LENGTH
 from models.types import EnumText, JSONColumn, LongText, StringUUID
@@ -43,6 +43,8 @@ class EvaluationDatasetRow(IdMixin, TimestampMixin, TypeBase):
     """What the answer to this question has to meet (spec P7-10)."""
     expectations: Mapped[dict[str, Any]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
     """`{must_contain, documents, label}`, for checks without a judge; what is empty is left out."""
+    inputs: Mapped[dict[str, str]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """Values for the Start fields of a workflow, by name (spec EV-06)."""
     source: Mapped[dict[str, Any] | None] = mapped_column(JSONColumn, default=None)
     """The kind and the passage a generated question comes from; None for others. The passage is a copy."""
 
@@ -74,6 +76,8 @@ class EvaluationRun(IdMixin, TimestampMixin, TypeBase):
     checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
     """`{kind, text, number, schema, step, path}`; an answer's check results point here by index."""
     repeats: Mapped[int] = mapped_column(Integer, default=1, server_default=text("1"))
+    same_meaning: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    """The judge compares an answer that needs a look with one marked good before."""
     certainty: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONColumn, default_factory=list, server_default=text("'[]'")
     )
@@ -134,3 +138,31 @@ class EvaluationAnswer(IdMixin, TimestampMixin, TypeBase):
     """The run that answers it. No foreign key: the id is chosen before the run exists, and runs are forgotten after
     a while."""
     asked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+    question_id: Mapped[UUID | None] = mapped_column(StringUUID, default=None)
+    """The case in its set, to find it again in another run. No foreign key: the answer outlives it."""
+    inputs: Mapped[dict[str, str]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """The case's own, copied like its question."""
+    facts: Mapped[list[dict[str, Any]]] = mapped_column(JSONColumn, default_factory=list, server_default=text("'[]'"))
+    """`{key, name, kind, digest, problem, known, free}` of each step's result, in order (spec EV-06, 3.2)."""
+    parts: Mapped[dict[str, str]] = mapped_column(JSONColumn, default_factory=dict, server_default=text("'{}'"))
+    """The result itself, by step. Apart from the facts, because it is long."""
+    outcome: Mapped[OutcomeState | None] = mapped_column(EnumText(OutcomeState), default=None)
+    outcome_by: Mapped[OutcomeBy | None] = mapped_column(EnumText(OutcomeBy), default=None)
+    outcome_step: Mapped[str | None] = mapped_column(String(CODE_LENGTH), default=None)
+    outcome_reason: Mapped[str] = mapped_column(LongText, default="", server_default=text("''"))
+
+
+class EvaluationKnownResult(IdMixin, TimestampMixin, TypeBase):
+    """What a person said about one result of one step for one case. The same result later needs nobody."""
+
+    __tablename__ = "evaluation_known_results"
+    __table_args__ = (UniqueConstraint("approach_id", "question_id", "step", "digest"),)
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    approach_id: Mapped[UUID] = mapped_column(StringUUID)
+    """An agent, a workflow, or an id made from the knowledge bases of a search. No foreign key for that reason."""
+    question_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("evaluation_dataset_rows.id", ondelete="CASCADE"))
+    step: Mapped[str] = mapped_column(String(CODE_LENGTH))
+    digest: Mapped[str] = mapped_column(String(64))
+    value: Mapped[str] = mapped_column(LongText)
+    good: Mapped[bool] = mapped_column(Boolean)

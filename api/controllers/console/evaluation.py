@@ -1,5 +1,6 @@
 """Question sets and evaluations of agents (specs P7-02, P7-05a, P7-09, and P7-10)."""
 
+from dataclasses import asdict
 from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID
@@ -15,30 +16,42 @@ from enums.evaluation import (
     EvaluationStatus,
     MetricGroup,
     MetricName,
+    OutcomeBy,
+    OutcomeState,
+    PartProblem,
+    PartState,
     QuestionKind,
     QuestionSetStatus,
     ScoreProblem,
+    SignalCode,
     VariantKind,
+    WarningCode,
 )
 from enums.knowledge import RetrievalMethod
 from extensions.dependencies import ServicesDep
 from libs.caller import AppId
 from services.chat.service import MAX_QUESTION_LENGTH
+from services.evaluation.board import part_states
 from services.evaluation.checks import MAX_CHECK_TEXT, MAX_CHECKS
 from services.evaluation.contracts import ModelChoice
 from services.evaluation.generation_contracts import GenerationInput
 from services.evaluation.handoff import MAX_NOTE, HandoffInput, archive
+from services.evaluation.outcomes import Mark
 from services.evaluation.question_files import MAX_ANSWER_LENGTH, MAX_FILE_BYTES
+from services.evaluation.review import Board, Looked
 from services.evaluation.run_contracts import (
     MAX_CRITERIA,
     MAX_CRITERION_LENGTH,
     MAX_EXPECTATIONS,
+    MAX_INPUT_LENGTH,
+    MAX_INPUTS,
     MAX_NAME_LENGTH,
     MAX_PROMPT_LENGTH,
     MAX_VARIANTS,
     REPEATS,
     AgentInput,
     AgentVariant,
+    AnswerId,
     Certainty,
     Check,
     Evaluation,
@@ -67,9 +80,12 @@ from services.workflows.contracts import WorkflowId
 router = APIRouter(prefix="/console/api/evaluation", tags=["evaluation"])
 
 MAX_CHOSEN_DOCUMENTS = 200
+SHOWN_QUESTION = 300
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
+type InputName = Annotated[str, Field(min_length=1, max_length=MAX_NAME_LENGTH)]
+type InputText = Annotated[str, Field(max_length=MAX_INPUT_LENGTH)]
 type ExpectedText = Annotated[str, Field(max_length=MAX_CRITERION_LENGTH)]
 
 
@@ -117,7 +133,7 @@ class QuestionSetResponse(BaseModel):
 
 
 class UploadedQuestionSetResponse(QuestionSetResponse):
-    ignored_columns: list[str]
+    input_columns: list[str] = Field(description="Columns that fill the Start fields of a workflow with that name.")
 
 
 class QuestionSetNameBody(BaseModel):
@@ -125,7 +141,10 @@ class QuestionSetNameBody(BaseModel):
 
 
 class QuestionBody(BaseModel):
-    question: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
+    question: str = Field(default="", max_length=MAX_QUESTION_LENGTH, description="May be empty when there are inputs.")
+    inputs: dict[InputName, InputText] = Field(
+        default={}, max_length=MAX_INPUTS, description="Values for the Start fields of a workflow, by name."
+    )
     expected_answer: str | None = Field(default=None, max_length=MAX_ANSWER_LENGTH)
     criterion: str | None = Field(
         default=None, max_length=MAX_CRITERION_LENGTH, description="What the answer has to meet, in one sentence."
@@ -142,7 +161,7 @@ class QuestionBody(BaseModel):
 
     def question_text(self) -> Question:
         wanted = Expectations(tuple(self.must_contain), tuple(self.expected_documents), self.expected_label)
-        return Question(self.question, self.expected_answer, self.criterion, wanted)
+        return Question(self.question, self.expected_answer, self.criterion, wanted, self.inputs)
 
 
 class GenerateQuestionsBody(BaseModel):
@@ -166,6 +185,7 @@ class QuestionSourceResponse(BaseModel):
 class QuestionResponse(BaseModel):
     id: UUID
     question: str
+    inputs: dict[str, str]
     expected_answer: str | None
     criterion: str | None
     must_contain: list[str]
@@ -183,6 +203,7 @@ class QuestionResponse(BaseModel):
         return cls(
             id=record.id,
             question=record.question,
+            inputs=dict(record.inputs),
             expected_answer=record.expected_answer,
             criterion=record.criterion,
             **_expectations(record.expectations),
@@ -191,6 +212,7 @@ class QuestionResponse(BaseModel):
 
 
 class QuestionSetDetailResponse(QuestionSetResponse):
+    input_columns: list[str] = Field(description="Every input that a case has.")
     items: list[QuestionResponse]
 
 
@@ -257,7 +279,7 @@ class StartEvaluationBody(BaseModel):
     variants: list[
         Annotated[AgentVariantBody | WorkflowVariantBody | KnowledgeVariantBody, Field(discriminator="kind")]
     ] = Field(min_length=1, max_length=MAX_VARIANTS, description="The first is the baseline of the comparison.")
-    metrics: list[MetricName] = Field(description="May be empty when there is a criterion or a check.")
+    metrics: list[MetricName] = Field(description="May be empty: a person can mark the answers.")
     criteria: list[str] = Field(
         default=[],
         description=f"Checked on every answer: up to {MAX_CRITERIA}, of {MAX_CRITERION_LENGTH} characters at most.",
@@ -272,6 +294,37 @@ class StartEvaluationBody(BaseModel):
     confirm_actions: bool = Field(
         default=False, description="The writing steps of the workflows really run, once per question."
     )
+    same_meaning: bool = Field(
+        default=False, description="The judge compares an answer that needs a look with one marked good before."
+    )
+    first: int | None = Field(default=None, ge=1, description="Only this many cases from the start of the set.")
+
+    def wanted(self) -> EvaluationInput:
+        return EvaluationInput(
+            question_set_id=QuestionSetId(self.question_set_id),
+            variants=tuple(variant.wanted() for variant in self.variants),
+            metrics=tuple(self.metrics),
+            judge=self.judge.choice() if self.judge else None,
+            embedding=self.embedding.choice() if self.embedding else None,
+            use_tools=self.use_tools,
+            criteria=tuple(self.criteria),
+            confirm_actions=self.confirm_actions,
+            checks=tuple(check.check() for check in self.checks),
+            repeats=self.repeats,
+            same_meaning=self.same_meaning,
+            first=self.first,
+        )
+
+
+class RunAgainBody(BaseModel):
+    confirm_actions: bool = False
+    first: int | None = Field(default=None, ge=1, description="Only this many cases from the start of the set.")
+
+
+class SetupWarningResponse(BaseModel):
+    code: WarningCode
+    variant: int | None = Field(description="Index into the variants; null when it is about all of them.")
+    names: list[str] = Field(description="Tools, knowledge bases, columns, models, or numbers of passages.")
 
 
 class StepFactResponse(BaseModel):
@@ -284,6 +337,7 @@ class WorkflowFactsResponse(BaseModel):
     """What to know about a workflow before it is asked anything."""
 
     takes_chat: bool = Field(description="The question arrives as a chat message; no field is needed.")
+    fields: list[str] = Field(description="Every Start field. A column of the cases with that name fills it.")
     text_fields: list[str] = Field(description="Start fields that can take the question.")
     default_field: str | None
     required_fields: list[str]
@@ -304,9 +358,19 @@ class ApproachResponse(BaseModel):
     top_k: int | None = Field(default=None, description="Of a search.")
 
 
+class OutcomeCountsResponse(BaseModel):
+    """Answers of one variant. Those without an outcome yet are in none."""
+
+    good: int
+    wrong: int
+    review: int = Field(description="A person has to look.")
+
+
 class EvaluationResponse(BaseModel):
     id: UUID
+    question_set_id: UUID | None = Field(description="Null when the set was deleted; it cannot run again then.")
     question_set_name: str
+    outcomes: list[OutcomeCountsResponse] = Field(description="One per variant, in order.")
     approaches: list[ApproachResponse] = Field(description="One per variant, in order.")
     metrics: list[MetricName]
     status: EvaluationStatus
@@ -474,6 +538,96 @@ class EvaluationRowResponse(BaseModel):
     answers: list[EvaluationAnswerResponse] = Field(description="By variant, then by repeat.")
 
 
+class StepCountResponse(BaseModel):
+    key: str = Field(description="`$answer` for the answer, `$tools` for the calls of an agent.")
+    name: str = Field(description="Empty for the answer and the calls of an agent.")
+    kind: str
+    reached: int = Field(description="Answers in which it ran.")
+    good: int
+    broken: int = Field(description="Answers that began to go wrong here.")
+
+
+class SignalResponse(BaseModel):
+    code: SignalCode
+    step: str
+    name: str
+    positions: list[int] = Field(description="The cases it was seen in.")
+
+
+class SinceLastResponse(BaseModel):
+    evaluation_id: UUID
+    created_at: datetime
+    better: list[int] = Field(description="Cases that were wrong and are good now.")
+    broke: list[int]
+    still_wrong: list[int]
+
+
+class VariantBoardResponse(BaseModel):
+    approach: ApproachResponse
+    good: int = Field(description="Cases. With repeats, one wrong answer makes the case wrong.")
+    wrong: int
+    review: int
+    steps: list[StepCountResponse]
+    signals: list[SignalResponse]
+    since_last: SinceLastResponse | None
+
+
+class BoardPartResponse(BaseModel):
+    key: str
+    state: PartState
+
+
+class BoardAnswerResponse(BaseModel):
+    id: UUID
+    position: int
+    question: str = Field(description="Its beginning.")
+    variant: int
+    repeat: int
+    status: AnswerStatus
+    outcome: OutcomeState | None
+    decided_by: OutcomeBy | None
+    step: str | None = Field(description="Where it began to go wrong.")
+    parts: list[BoardPartResponse]
+
+
+class BoardResponse(BaseModel):
+    variants: list[VariantBoardResponse]
+    answers: list[BoardAnswerResponse] = Field(description="By case, then variant, then repeat.")
+
+
+class AnswerPartResponse(BaseModel):
+    key: str
+    name: str
+    kind: str
+    value: str
+    state: PartState
+    problem: PartProblem | None
+    good_before: str | None = Field(description="What was marked good last for this case, when it is not the same.")
+
+
+class LookedAnswerResponse(BaseModel):
+    id: UUID
+    position: int
+    variant: int
+    repeat: int
+    question: str
+    inputs: dict[str, str]
+    expected_answer: str | None
+    outcome: OutcomeState | None
+    decided_by: OutcomeBy | None
+    step: str | None
+    reason: str
+    parts: list[AnswerPartResponse]
+    workflow_run_id: UUID | None
+
+
+class MarkBody(BaseModel):
+    good: bool
+    step: str | None = Field(
+        default=None, max_length=64, description="Where a wrong one began to go wrong; null when not sure."
+    )
+
+
 class HandoffBody(BaseModel):
     variant: int = Field(ge=0, lt=MAX_VARIANTS, description="Index of the variant to hand over.")
     problem: str = Field(default="", max_length=MAX_NOTE, description="What the product is for.")
@@ -530,8 +684,8 @@ def upload_question_set(
 ) -> UploadedQuestionSetResponse:
     """An `.xlsx` or `.csv` file with a `question` column and optional `expected_answer` and `criteria` columns."""
     data = file.file.read(MAX_FILE_BYTES + 1)
-    created, ignored = services.question_sets.upload(caller, name, file.filename or "", data)
-    return UploadedQuestionSetResponse(**_question_set(created), ignored_columns=list(ignored))
+    created, inputs = services.question_sets.upload(caller, name, file.filename or "", data)
+    return UploadedQuestionSetResponse(**_question_set(created), input_columns=list(inputs))
 
 
 @router.post("/question-sets/empty", response_model=QuestionSetResponse, status_code=status.HTTP_201_CREATED)
@@ -572,7 +726,9 @@ def accept_question_set(set_id: UUID, caller: AdminDep, services: ServicesDep) -
 @router.get("/question-sets/{set_id}", response_model=QuestionSetDetailResponse)
 def get_question_set(set_id: UUID, caller: AdminDep, services: ServicesDep) -> QuestionSetDetailResponse:
     found, questions = services.question_sets.get(caller, QuestionSetId(set_id))
-    return QuestionSetDetailResponse(**_question_set(found), items=[QuestionResponse.of(q) for q in questions])
+    columns = list(dict.fromkeys(name for q in questions for name in q.inputs))
+    items = [QuestionResponse.of(q) for q in questions]
+    return QuestionSetDetailResponse(**_question_set(found), input_columns=columns, items=items)
 
 
 @router.patch("/question-sets/{set_id}", response_model=QuestionSetResponse)
@@ -619,20 +775,8 @@ def list_evaluations(caller: AdminDep, services: ServicesDep) -> list[Evaluation
 
 @router.post("/runs", response_model=EvaluationResponse, status_code=status.HTTP_201_CREATED)
 def start_evaluation(body: StartEvaluationBody, caller: AdminDep, services: ServicesDep) -> EvaluationResponse:
-    """Asks every variant, an agent or a workflow, every question, and has the judge score each answer."""
-    wanted = EvaluationInput(
-        question_set_id=QuestionSetId(body.question_set_id),
-        variants=tuple(variant.wanted() for variant in body.variants),
-        metrics=tuple(body.metrics),
-        judge=body.judge.choice() if body.judge else None,
-        embedding=body.embedding.choice() if body.embedding else None,
-        use_tools=body.use_tools,
-        criteria=tuple(body.criteria),
-        confirm_actions=body.confirm_actions,
-        checks=tuple(check.check() for check in body.checks),
-        repeats=body.repeats,
-    )
-    return EvaluationResponse(**_evaluation(services.evaluation_runs.start(caller, wanted)))
+    """Asks every variant every question in the background, then decides about each answer."""
+    return EvaluationResponse(**_evaluation(services.evaluation_runs.start(caller, body.wanted())))
 
 
 @router.get("/workflows/{workflow_id}", response_model=WorkflowFactsResponse)
@@ -646,6 +790,7 @@ def check_evaluation_workflow(
     facts = services.evaluation_runs.workflow(caller, WorkflowId(workflow_id), version)
     return WorkflowFactsResponse(
         takes_chat=facts.takes_chat,
+        fields=list(facts.fields),
         text_fields=list(facts.text_fields),
         default_field=facts.default_field,
         required_fields=list(facts.required_fields),
@@ -653,6 +798,60 @@ def check_evaluation_workflow(
         waits=list(facts.waits),
         steps=[StepFactResponse(key=s.key, name=s.name, paths=list(s.paths)) for s in facts.steps],
     )
+
+
+@router.post("/runs/preview", response_model=list[SetupWarningResponse])
+def preview_evaluation(
+    body: StartEvaluationBody, caller: AdminDep, services: ServicesDep
+) -> list[SetupWarningResponse]:
+    """What is probably wrong with this setup. Starts nothing and calls no model."""
+    found = services.evaluation_runs.preview(caller, body.wanted())
+    return [SetupWarningResponse(code=w.code, variant=w.variant, names=list(w.names)) for w in found]
+
+
+@router.get("/workflows/{workflow_id}/template", response_class=Response)
+def download_workflow_cases_template(
+    workflow_id: UUID,
+    caller: AdminDep,
+    services: ServicesDep,
+    version: Annotated[int | None, Query(ge=1, description="None reads the draft.")] = None,
+) -> Response:
+    """A file of cases with a column for every Start field."""
+    return _workbook(services.evaluation_runs.template(caller, WorkflowId(workflow_id), version), "cases.xlsx")
+
+
+@router.post("/runs/{evaluation_id}/again", response_model=EvaluationResponse, status_code=status.HTTP_201_CREATED)
+def run_evaluation_again(
+    evaluation_id: UUID, body: RunAgainBody, caller: AdminDep, services: ServicesDep
+) -> EvaluationResponse:
+    """The same setup with the agent or workflow as it is now."""
+    started = services.evaluation_runs.again(
+        caller, EvaluationId(evaluation_id), confirm_actions=body.confirm_actions, first=body.first
+    )
+    return EvaluationResponse(**_evaluation(started))
+
+
+@router.get("/runs/{evaluation_id}/board", response_model=BoardResponse)
+def get_evaluation_board(evaluation_id: UUID, caller: AdminDep, services: ServicesDep) -> BoardResponse:
+    """Where each approach goes wrong, what looks strange, and what changed since its last run."""
+    return _board(services.evaluation_reviews.board(caller, EvaluationId(evaluation_id)))
+
+
+@router.get("/runs/{evaluation_id}/answers/{answer_id}", response_model=LookedAnswerResponse)
+def get_evaluation_answer(
+    evaluation_id: UUID, answer_id: UUID, caller: AdminDep, services: ServicesDep
+) -> LookedAnswerResponse:
+    """One answer with what every step gave."""
+    return _looked(services.evaluation_reviews.look(caller, EvaluationId(evaluation_id), AnswerId(answer_id)))
+
+
+@router.put("/runs/{evaluation_id}/answers/{answer_id}/mark", response_model=LookedAnswerResponse)
+def mark_evaluation_answer(
+    evaluation_id: UUID, answer_id: UUID, body: MarkBody, caller: AdminDep, services: ServicesDep
+) -> LookedAnswerResponse:
+    """Good or wrong. The same result in a later run needs nobody."""
+    mark = Mark(body.good, None if body.good else body.step)
+    return _looked(services.evaluation_reviews.mark(caller, EvaluationId(evaluation_id), AnswerId(answer_id), mark))
 
 
 @router.get("/runs/{evaluation_id}", response_model=EvaluationDetailResponse)
@@ -738,6 +937,75 @@ def download_handoff(evaluation_id: UUID, body: HandoffBody, caller: AdminDep, s
     return Response(archive(files), media_type="application/zip", headers=headers)
 
 
+def _board(board: Board) -> BoardResponse:
+    variants = [
+        VariantBoardResponse(
+            approach=_approach(variant),
+            good=found.good,
+            wrong=found.wrong,
+            review=found.review,
+            steps=[StepCountResponse(**asdict(step)) for step in found.steps],
+            signals=[
+                SignalResponse(code=s.code, step=s.step, name=s.name, positions=list(s.positions))
+                for s in found.signals
+            ],
+            since_last=SinceLastResponse(**asdict(found.since_last)) if found.since_last else None,
+        )
+        for variant, found in zip(board.evaluation.variants, board.variants, strict=True)
+    ]
+    return BoardResponse(variants=variants, answers=[_board_answer(answer) for answer in board.answers])
+
+
+def _board_answer(answer: StoredAnswer) -> BoardAnswerResponse:
+    outcome = answer.result.outcome
+    return BoardAnswerResponse(
+        id=answer.id,
+        position=answer.position,
+        question=answer.question[:SHOWN_QUESTION],
+        variant=answer.variant,
+        repeat=answer.repeat,
+        status=answer.status,
+        outcome=outcome.state if outcome else None,
+        decided_by=outcome.by if outcome else None,
+        step=outcome.step if outcome else None,
+        parts=[
+            BoardPartResponse(key=item.key, state=state)
+            for item, state in zip(answer.result.parts, part_states(answer), strict=True)
+        ],
+    )
+
+
+def _looked(looked: Looked) -> LookedAnswerResponse:
+    answer, before = looked.answer, looked.good_before
+    outcome = answer.result.outcome
+    return LookedAnswerResponse(
+        id=answer.id,
+        position=answer.position,
+        variant=answer.variant,
+        repeat=answer.repeat,
+        question=answer.question,
+        inputs=dict(answer.inputs),
+        expected_answer=answer.expected_answer,
+        outcome=outcome.state if outcome else None,
+        decided_by=outcome.by if outcome else None,
+        step=outcome.step if outcome else None,
+        reason=outcome.reason if outcome else "",
+        parts=[
+            AnswerPartResponse(
+                key=item.key,
+                name=item.name,
+                kind=item.kind,
+                value=item.value,
+                state=state,
+                problem=item.problem,
+                good_before=before.get(item.key) if before.get(item.key) != item.value else None,
+            )
+            for item, state in zip(answer.result.parts, part_states(answer), strict=True)
+        ],
+        workflow_run_id=answer.workflow_run_id,
+    )
+
+
 def _question_set(record: QuestionSet) -> dict[str, Any]:
     generation = record.generation
     return {
@@ -764,7 +1032,9 @@ def _question_set(record: QuestionSet) -> dict[str, Any]:
 def _evaluation(record: Evaluation) -> dict[str, Any]:
     return {
         "id": record.id,
+        "question_set_id": record.question_set_id,
         "question_set_name": record.question_set_name,
+        "outcomes": [OutcomeCountsResponse(good=c.good, wrong=c.wrong, review=c.review) for c in record.outcomes],
         "approaches": [_approach(variant) for variant in record.variants],
         "metrics": list(record.metrics),
         "status": record.status,

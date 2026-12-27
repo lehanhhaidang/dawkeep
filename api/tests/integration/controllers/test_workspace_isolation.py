@@ -160,6 +160,7 @@ GRAPH = {
 CHUNKING = {"chunking": {"mode": "general"}}
 NIL = "00000000-0000-0000-0000-000000000000"
 BODIES: dict[str, Any] = {
+    "PUT /evaluation/runs/{evaluation_id}/answers/{answer_id}/mark": {"good": True},
     "POST /evaluation/runs/{evaluation_id}/handoff": {"variant": 0},
     "POST /evaluation/runs/{evaluation_id}/handoff/archive": {"variant": 0},
     "PUT /system/workspaces/{workspace_id}/lock": {"locked": True},
@@ -247,8 +248,9 @@ UNREADABLE = {
     f"{API}/connections/{{connection_id}}/chats",
     f"{API}/workflow-services/{{service}}/choices/{{lookup}}",
     f"{API}/evaluation/runs/{{evaluation_id}}/result",
+    f"{API}/evaluation/workflows/{{workflow_id}}/template",
 }
-"""Routes left out of the comparison: two ask another service, one writes the time into the file it builds."""
+"""Routes left out of the comparison: two ask another service, two write the time into the file they build."""
 
 
 class Seeder:
@@ -509,10 +511,12 @@ class Seeder:
             "metrics": ["context_relevance"],
             "judge": {"provider": "openai", "model": "gpt-judge"},
         }
+        evaluation = self.post("/evaluation/runs", run)["id"]
         return {
             "set_id": set_id,
+            "answer_id": self.call("GET", f"/evaluation/runs/{evaluation}/board")["answers"][0]["id"],
             "question_id": self.call("GET", f"/evaluation/question-sets/{set_id}")["items"][0]["id"],
-            "evaluation_id": self.post("/evaluation/runs", run)["id"],
+            "evaluation_id": evaluation,
         }
 
 

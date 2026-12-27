@@ -2,8 +2,9 @@
 
 import csv
 import io
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from itertools import chain
+from operator import itemgetter
 from typing import Any, Protocol
 
 from enums.evaluation import QuestionFileProblem
@@ -11,6 +12,8 @@ from services.chat.service import MAX_QUESTION_LENGTH
 from services.evaluation.run_contracts import (
     MAX_CRITERION_LENGTH,
     MAX_EXPECTATIONS,
+    MAX_INPUT_LENGTH,
+    MAX_INPUTS,
     Expectations,
     InvalidEvaluationError,
     InvalidQuestionFileError,
@@ -34,7 +37,8 @@ MAX_ANSWER_LENGTH = 20_000
 LENGTH_LIMITS = (
     f"A question may have {MAX_QUESTION_LENGTH} characters, an expected answer {MAX_ANSWER_LENGTH}, "
     f"and a criterion {MAX_CRITERION_LENGTH}. What it must contain, and its documents, may be {MAX_EXPECTATIONS} texts "
-    f"of {MAX_CRITERION_LENGTH}, and a label {MAX_CRITERION_LENGTH}."
+    f"of {MAX_CRITERION_LENGTH}, and a label {MAX_CRITERION_LENGTH}. A case may have {MAX_INPUTS} inputs of "
+    f"{MAX_INPUT_LENGTH} characters."
 )
 
 
@@ -50,6 +54,16 @@ def template(workbooks: Workbooks) -> bytes:
     return workbooks.write([list(HEADERS), *(list(row) for row in EXAMPLES)])
 
 
+def template_for(workbooks: Workbooks, fields: Sequence[str], *, takes_chat: bool) -> bytes:
+    """Columns for the Start fields of a workflow."""
+    return workbooks.write([[*((QUESTION,) if takes_chat else ()), *fields, EXPECTED_ANSWER]])
+
+
+def asked_as(inputs: Mapping[str, str]) -> str:
+    """The question of a case that only has inputs: for lists, for the judge, and for an agent."""
+    return "\n".join(f"{name}: {text}" for name, text in inputs.items())[:MAX_QUESTION_LENGTH]
+
+
 def checked_question(written: Question) -> Question:
     """A question typed by hand, held to the limits of an uploaded one. Raises `InvalidEvaluationError`."""
     wanted = written.expectations
@@ -58,9 +72,10 @@ def checked_question(written: Question) -> Question:
         written.expected_answer,
         written.criterion,
         Expectations(_texts(wanted.must_contain), _texts(wanted.documents), _text(wanted.label) or None),
+        {name.strip(): text for name, value in written.inputs.items() if (text := _text(value)) and name.strip()},
     )
     if not clean.question:
-        raise InvalidEvaluationError("Write a question.")
+        raise InvalidEvaluationError("Write a question, or fill in an input.")
     if _too_long(clean):
         raise InvalidEvaluationError(f"The text is too long. {LENGTH_LIMITS}")
     return clean
@@ -69,14 +84,16 @@ def checked_question(written: Question) -> Question:
 def read_questions(
     filename: str, data: bytes, workbooks: Workbooks, max_rows: int
 ) -> tuple[list[Question], tuple[str, ...]]:
-    """The questions of the first sheet, and the names of the columns that were ignored.
+    """The questions of the first sheet, and the names of the columns that are inputs of a workflow.
 
     Raises `InvalidQuestionFileError` with what to change.
     """
     rows = _rows(filename, data, workbooks)
     header = [_text(cell) for cell in next(rows, [])]
     columns = {name.lower().replace(" ", "_"): index for index, name in reversed(list(enumerate(header))) if name}
-    if QUESTION not in columns:
+    inputs = {name: index for index, name in reversed(list(enumerate(header))) if _is_input(name)}
+    inputs = dict(sorted(inputs.items(), key=itemgetter(1)))
+    if QUESTION not in columns and not inputs:
         found = ", ".join(name for name in header if name) or "none"
         raise InvalidQuestionFileError(
             QuestionFileProblem.NO_QUESTION_COLUMN,
@@ -94,6 +111,7 @@ def read_questions(
                 _texts(cells[DOCUMENTS].split(SEPARATOR)),
                 cells[LABEL] or None,
             ),
+            {name: text for name, index in inputs.items() if (text := _cell(row, index))},
         )
         if not question.question:
             if any(_text(cell) for cell in row):
@@ -115,8 +133,11 @@ def read_questions(
         questions.append(question)
     if not questions:
         raise InvalidQuestionFileError(QuestionFileProblem.NO_QUESTIONS, "The file has no questions.")
-    ignored = tuple(name for name in header if name and name.lower().replace(" ", "_") not in HEADERS)
-    return questions, ignored
+    return questions, tuple(inputs)
+
+
+def _is_input(name: str) -> bool:
+    return bool(name) and name.lower().replace(" ", "_") not in HEADERS
 
 
 def _rows(filename: str, data: bytes, workbooks: Workbooks) -> Iterator[Sequence[Any]]:
@@ -170,8 +191,11 @@ def _unreadable() -> InvalidQuestionFileError:
     return InvalidQuestionFileError(QuestionFileProblem.UNREADABLE, "The file is damaged or is not what its name says.")
 
 
-def _question(question: Any, expected_answer: Any, criterion: Any, expectations: Expectations) -> Question:
-    return Question(_text(question), _text(expected_answer) or None, _text(criterion) or None, expectations)
+def _question(
+    question: Any, expected_answer: Any, criterion: Any, expectations: Expectations, inputs: Mapping[str, str]
+) -> Question:
+    text = _text(question) or asked_as(inputs)
+    return Question(text, _text(expected_answer) or None, _text(criterion) or None, expectations, inputs)
 
 
 def _texts(values: Iterable[Any]) -> tuple[str, ...]:
@@ -185,6 +209,8 @@ def _too_long(question: Question) -> bool:
     if any(len(texts) > MAX_EXPECTATIONS for texts in lists):
         return True
     if any(len(text) > MAX_CRITERION_LENGTH for text in (*wanted.must_contain, *wanted.documents, wanted.label or "")):
+        return True
+    if len(question.inputs) > MAX_INPUTS or any(len(text) > MAX_INPUT_LENGTH for text in question.inputs.values()):
         return True
     return (
         len(question.question) > MAX_QUESTION_LENGTH

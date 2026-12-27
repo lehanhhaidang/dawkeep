@@ -35,6 +35,9 @@ export const ROUTES = {
   questionSets: "/evaluation?tab=sets",
   questionSet: (setId: string) => `/evaluation/question-sets/${setId}`,
   evaluationNew: "/evaluation/new",
+  evaluationCompare: "/evaluation/new?mode=compare",
+  /** The form of a test with an agent or a workflow already chosen. */
+  evaluationOf: (kind: "agent" | "workflow", id: string) => `/evaluation/new?${kind}=${id}`,
   evaluation: (evaluationId: string) => `/evaluation/${evaluationId}`,
 
   tools: "/tools",

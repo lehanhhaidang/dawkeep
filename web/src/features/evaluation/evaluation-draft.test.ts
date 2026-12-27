@@ -6,6 +6,7 @@ import { checkBody, type CheckDraft, EMPTY_CHECK } from "./check-draft";
 import {
   type AgentDraft,
   costOf,
+  draftFrom,
   EMPTY_AGENT,
   EMPTY_DRAFT,
   EMPTY_KNOWLEDGE,
@@ -66,6 +67,7 @@ const FACTS: WorkflowFactsResponse = {
   writes: [],
   waits: [],
   steps: [],
+  fields: [],
 };
 const READY: EvaluationDraft = {
   ...EMPTY_DRAFT,
@@ -98,7 +100,6 @@ it("names the first thing that is missing", () => {
   expect(gap({ setId: null })).toEqual({ gap: "questions" });
   expect(gap({ variants: [agent(0, { prompt: " " })] })).toEqual({ gap: "prompt" });
   expect(gap({ variants: [agent(0), agent(1)] })).toEqual({ gap: "sameVariants" });
-  expect(gap({}, [])).toEqual({ gap: "metrics" });
   expect(gap({ judge: null })).toEqual({ gap: "judge" });
   expect(gap({ embedding: null })).toEqual({ gap: "embedding" });
 });
@@ -116,6 +117,8 @@ it("sends only the models the chosen metrics use", () => {
       embedding: null,
       use_tools: true,
       confirm_actions: false,
+      same_meaning: false,
+      first: null,
     },
   });
 });
@@ -153,7 +156,9 @@ it("sends an agent and a workflow together once the workflow was checked", () =>
   const draft = { ...READY, variants: [agent(0), flow(1)] };
   expect(costOf(draft, [], SET).workflowRuns).toBe(10);
   expect(requestOf(draft, METRICS, SET)).toEqual({ gap: "checking" });
-  expect(requestOf(draft, METRICS, SET, new Map([[1, FACTS]]))).toMatchObject({
+  expect(
+    requestOf(draft, METRICS, SET, { facts: new Map([[1, FACTS]]), columns: [] }),
+  ).toMatchObject({
     body: {
       variants: [
         { kind: "agent", app_id: "app" },
@@ -166,15 +171,19 @@ it("sends an agent and a workflow together once the workflow was checked", () =>
 it("asks for a confirmation while a workflow has steps that write", () => {
   const draft = { ...READY, variants: [flow(0)] };
   const facts = new Map([[0, { ...FACTS, writes: ["Send mail"] }]]);
-  expect(requestOf(draft, METRICS, SET, facts)).toEqual({ gap: "confirm" });
-  expect(requestOf({ ...draft, confirmActions: true }, METRICS, SET, facts)).toMatchObject({
+  expect(requestOf(draft, METRICS, SET, { facts, columns: [] })).toEqual({ gap: "confirm" });
+  expect(
+    requestOf({ ...draft, confirmActions: true }, METRICS, SET, { facts, columns: [] }),
+  ).toMatchObject({
     body: { confirm_actions: true },
   });
 });
 
 it("asks for the field before anything else about a workflow", () => {
   const facts = new Map([[0, { ...FACTS, takes_chat: false, text_fields: ["a", "b"] }]]);
-  expect(requestOf({ ...READY, variants: [flow(0)] }, METRICS, SET, facts)).toEqual({
+  expect(
+    requestOf({ ...READY, variants: [flow(0)] }, METRICS, SET, { facts, columns: [] }),
+  ).toEqual({
     gap: "questionField",
   });
 });
@@ -185,7 +194,7 @@ it("tells versions of one workflow apart", () => {
     [1, FACTS],
   ]);
   const gap = (second: VariantDraft) =>
-    requestOf({ ...READY, variants: [flow(0), second] }, METRICS, SET, facts);
+    requestOf({ ...READY, variants: [flow(0), second] }, METRICS, SET, { facts, columns: [] });
   expect(gap(flow(1))).toEqual({ gap: "sameVariants" });
   expect(gap(flow(1, null))).toHaveProperty("body");
 });
@@ -203,7 +212,7 @@ it.each([
     "otherInputs",
   ],
 ])("knows why a workflow cannot be asked: %o", (facts, field, problem) => {
-  expect(workflowProblem({ ...FACTS, ...facts }, field)).toBe(problem);
+  expect(workflowProblem({ ...FACTS, ...facts }, field, [])).toBe(problem);
 });
 
 it("adds a variant like the last one, under an id of its own", () => {
@@ -297,4 +306,49 @@ it("sends a search with its settings, and names what is wrong with them", () => 
   for (const wrong of [{ baseIds: [] }, { topK: "0" }, { topK: "" }, { threshold: "2" }]) {
     expect(sent(wrong)).toEqual({ gap: "approach" });
   }
+});
+
+it("needs nothing to score with, because a person can mark the answers", () => {
+  expect(requestOf({ ...READY, metrics: [], judge: null }, [], SET)).toMatchObject({
+    body: { metrics: [], judge: null },
+  });
+  expect(requestOf({ ...READY, judge: null, sameMeaning: true }, [], SET)).toEqual({
+    gap: "judge",
+  });
+});
+
+it("costs only the first cases when not all are run", () => {
+  expect(costOf({ ...READY, first: 1 }, [FAITHFULNESS], SET)).toMatchObject({
+    answers: 1,
+    judgeCalls: 2,
+  });
+});
+
+it("opens with the agent or workflow another page asked for", () => {
+  const none = { compare: false, agent: null, workflow: null };
+  expect(draftFrom({ ...none, workflow: "wf" }).variants).toMatchObject([
+    { kind: "workflow", workflowId: "wf" },
+  ]);
+  expect(draftFrom({ ...none, agent: "app", compare: true }).variants).toMatchObject([
+    { kind: "agent", appId: "app" },
+    { kind: "agent", appId: "app" },
+  ]);
+});
+
+it.each([
+  [["cv", "years"], null],
+  [["cv", "years", "notes"], null],
+  [["years"], null],
+  [["cv"], "otherInputs"],
+  [[], "otherInputs"],
+])("lets the columns %o fill the fields of a workflow", (columns, problem) => {
+  const facts = {
+    ...FACTS,
+    takes_chat: false,
+    fields: ["cv", "years"],
+    text_fields: ["cv"],
+    default_field: "cv",
+    required_fields: ["cv", "years"],
+  };
+  expect(workflowProblem(facts, null, columns)).toBe(problem);
 });

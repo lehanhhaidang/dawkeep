@@ -272,9 +272,10 @@ class TrialStart:
     """None for a draft."""
     graph: Mapping[str, Any]
     run_id: WorkflowRunId
-    question: str
-    field: str | None
-    """The Start field that takes the question; None for a chat message."""
+    question: str | None
+    """The chat message; None for a workflow that takes none."""
+    inputs: Mapping[str, Any]
+    """Values for its Start fields."""
 
 
 @dataclass(frozen=True, slots=True)

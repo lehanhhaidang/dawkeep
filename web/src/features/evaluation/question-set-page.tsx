@@ -12,7 +12,7 @@ import {
 import { ROUTES } from "@/shared/routes";
 import {
   Badge,
-  Breadcrumbs,
+  PageTrail,
   ConfirmButton,
   Field,
   FieldControl,
@@ -43,14 +43,10 @@ export function QuestionSetPage({ setId }: { setId: string }) {
   const set = useQuestionSet(setId);
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref={ROUTES.questionSets}
-        backLabel={t("evaluation.sets.title")}
+      <PageTrail
         items={[
-          { label: t("evaluation.title"), href: ROUTES.evaluations },
           { label: t("evaluation.sets.title"), href: ROUTES.questionSets },
-          { label: set.data?.name ?? "" },
+          { label: set.data?.name ?? "…" },
         ]}
       />
       <FormError>{set.isError ? errorText(set.error) : null}</FormError>
@@ -109,7 +105,7 @@ function SetHeader({ set }: { set: QuestionSetDetailResponse }) {
             {t("common.delete")}
           </ConfirmButton>
           <RenameDialog set={set} />
-          {generating ? null : <AddQuestionDialog setId={set.id} />}
+          {generating ? null : <AddQuestionDialog setId={set.id} columns={set.input_columns} />}
         </>
       }
     />
@@ -144,7 +140,7 @@ function RenameDialog({ set }: { set: QuestionSetDetailResponse }) {
   );
 }
 
-function AddQuestionDialog({ setId }: { setId: string }) {
+function AddQuestionDialog({ setId, columns }: { setId: string; columns: readonly string[] }) {
   const { t } = useTranslation();
   const errorText = useApiErrorText();
   const add = useAddQuestion();
@@ -161,7 +157,7 @@ function AddQuestionDialog({ setId }: { setId: string }) {
         add.mutate({ path: { set_id: setId }, body: questionOf(form) }, { onSuccess: close })
       }
     >
-      <QuestionFields answerHint={t("evaluation.sets.expectedAnswerHint")} />
+      <QuestionFields columns={columns} answerHint={t("evaluation.sets.expectedAnswerHint")} />
     </FormDialog>
   );
 }
@@ -183,6 +179,7 @@ function Questions({ set }: { set: QuestionSetDetailResponse }) {
         <Question
           key={item.id}
           setId={set.id}
+          columns={set.input_columns}
           item={item}
           number={index + 1}
           editable={set.status !== "generating"}
@@ -194,11 +191,13 @@ function Questions({ set }: { set: QuestionSetDetailResponse }) {
 
 function Question({
   setId,
+  columns,
   item,
   number,
   editable,
 }: {
   setId: string;
+  columns: readonly string[];
   item: QuestionResponse;
   number: number;
   editable: boolean;
@@ -215,6 +214,13 @@ function Question({
         <span className="font-medium break-words whitespace-pre-wrap">
           {number}. {item.question}
         </span>
+        {askedInWords(item)
+          ? Object.entries(item.inputs).map(([name, text]) => (
+              <span key={name} className="line-clamp-3 break-words">
+                <span className="text-muted">{name}:</span> {text}
+              </span>
+            ))
+          : null}
         <span className="break-words whitespace-pre-wrap text-muted">
           {item.expected_answer ?? t("evaluation.sets.noExpected")}
         </span>
@@ -243,7 +249,9 @@ function Question({
             }
           >
             <QuestionFields
-              question={item.question}
+              columns={columns}
+              inputs={item.inputs}
+              question={askedInWords(item) ? item.question : ""}
               expectedAnswer={item.expected_answer ?? ""}
               criterion={item.criterion ?? ""}
               mustContain={item.must_contain}
@@ -287,6 +295,12 @@ function Source({ source }: { source: QuestionSourceResponse }) {
       </p>
     </details>
   );
+}
+
+/** False for a case that only has inputs: its question is made from them. */
+function askedInWords(item: QuestionResponse): boolean {
+  const [first] = Object.entries(item.inputs);
+  return !first || !item.question.startsWith(`${first[0]}: `);
 }
 
 /** What checks without a judge look for in the answer. */

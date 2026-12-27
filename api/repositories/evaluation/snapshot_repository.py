@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.knowledge import DocumentStatus
+from enums.tool_policy import ToolMode
 from libs.caller import WorkspaceId
 from models import App, AppKnowledgeBase, AppRetrievalSettings, AppToolAttachment, Document, KnowledgeBase
 from services.ingestion.indexing import SPLITTER_VERSION
@@ -32,8 +33,8 @@ class SqlSnapshotSource:
                     AppKnowledgeBase.workspace_id == workspace_id, AppKnowledgeBase.app_id == app_id
                 )
             ).all()
-            tools = session.scalars(
-                select(AppToolAttachment.tool)
+            tools = session.execute(
+                select(AppToolAttachment.tool, AppToolAttachment.mode)
                 .where(
                     AppToolAttachment.workspace_id == workspace_id,
                     AppToolAttachment.app_id == app_id,
@@ -50,7 +51,8 @@ class SqlSnapshotSource:
                 "model": app.model_name,
                 "retrieval": settings or {},
                 "filters": filters,
-                "tools": list(tools),
+                "tools": [tool for tool, _ in tools],
+                "approval_tools": [tool for tool, mode in tools if mode is ToolMode.APPROVAL],
                 "knowledge_bases": _bases(session, workspace_id, [kb_id for kb_id, _ in links]),
             }
 

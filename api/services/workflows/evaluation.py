@@ -5,6 +5,7 @@ trial (`TRIALS`): its Reply steps give their text without sending it, and it lea
 that write on purpose, which `WorkflowFacts.writes` names before anything starts.
 """
 
+import json
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from math import inf
@@ -16,9 +17,11 @@ from domain.workflows.graph import Graph, GraphShapeError, Node, dump, parse
 from domain.workflows.nodes import effect_of, outputs_of
 from domain.workflows.values import VariableMissingError, as_text, lookup
 from domain.workflows.variables import Reference
+from enums.evaluation import PartProblem
 from enums.workflows import Effect, NodeRunStatus, NodeType, WorkflowRunStatus
 from libs.caller import WorkspaceId
 from services.chat.contracts import RunId, RunStore
+from services.evaluation.parts import ANSWER, Part, part, step_value
 from services.evaluation.run_contracts import (
     AnswerNotStartedError,
     AnswerResult,
@@ -53,6 +56,10 @@ NO_ANSWER = "workflow_gave_no_answer"
 DELETED = "workflow_deleted"
 STOPPED = "workflow_stopped"
 UNEXPECTED = "internal_error"
+NO_RESULT = frozenset({NodeType.START, NodeType.END, NodeType.REPLY, NodeType.NO_OP})
+"""A Reply and the End step are the answer, which is a part of its own."""
+BRANCHES = frozenset({NodeType.SWITCH, NodeType.CONDITION})
+"""What they give is the way they send the run."""
 CALLS = frozenset({NodeType.EXECUTE_WORKFLOW})
 HARMLESS = frozenset({NodeType.REPLY, NodeType.ASK})
 """Writing steps that are no action here: a Reply sends nothing, and a workflow that asks is refused."""
@@ -94,6 +101,7 @@ class WorkflowTrials:
             takes_chat=start.get("chat") is not None,
             text_fields=tuple(k for k, v in schema.get("properties", {}).items() if _is_text(v)),
             required_fields=tuple(schema.get("required", ())),
+            fields=tuple(schema.get("properties", ())),
             writes=_unique(name for name, node in named if _writes(node)),
             waits=_unique(name for name, node in named if _waits(node)),
             steps=tuple(
@@ -132,8 +140,19 @@ class WorkflowTrials:
     ) -> bool:
         assert item.workflow_run_id is not None
         run_id = WorkflowRunId(item.workflow_run_id)
+        start: Mapping[str, Any] = next((n["settings"] for n in graph["nodes"] if n["type"] == NodeType.START), {})
+        asks = variant.question_field is None and start.get("chat") is not None
+        inputs = typed(start.get("inputs") or {}, item.inputs)
+        if variant.question_field is not None:
+            inputs[variant.question_field] = item.question
         trial = TrialStart(
-            workspace_id, variant.workflow_id, variant.version, graph, run_id, item.question, variant.question_field
+            workspace_id,
+            variant.workflow_id,
+            variant.version,
+            graph,
+            run_id,
+            question=item.question if asks else None,
+            inputs=inputs,
         )
         try:
             self.runs.start_trial(trial)
@@ -146,6 +165,9 @@ class WorkflowTrials:
         except WorkflowsError as error:
             raise AnswerNotStartedError(UNEXPECTED) from error
         return True
+
+    def published(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> int | None:
+        return self.workflows.get(workspace_id, workflow_id).summary.published_version
 
     def stop(self, workspace_id: WorkspaceId, run_id: UUID) -> None:
         self.runs.stop_for_agent(workspace_id, run_id)
@@ -169,6 +191,7 @@ class WorkflowTrials:
             input_tokens=gathered.input_tokens,
             output_tokens=gathered.output_tokens,
             latency_ms=_waited(run, steps),
+            parts=(*_parts(run, steps), part(ANSWER, "", "answer", answer)),
         )
 
     def _gather(self, run: RunRecord, found: _Gathered) -> Sequence[NodeRun]:
@@ -308,6 +331,48 @@ def _answer(run: RunRecord, gathered: _Gathered) -> str:
     if not run.outputs or not any(end.get("settings", {}).get("outputs") for end in ends):
         return ""
     return Report(run.summary.id).answer(succeeded=True, outputs=run.outputs)
+
+
+def _parts(run: RunRecord, steps: Sequence[NodeRun]) -> list[Part]:
+    """The results of the workflow's own steps, in the order they ran."""
+    nodes = {node["key"]: node for node in run.graph.get("nodes", [])}
+    found = []
+    for step in steps:
+        node = nodes.get(step.key)
+        if node is None or node.get("parent") or node.get("disabled") or node["type"] in NO_RESULT:
+            continue
+        kind, name = NodeType(node["type"]), node.get("title") or step.key
+        if step.status is NodeRunStatus.FAILED:
+            told = ": ".join(text for text in (step.error_code, step.error_message) if text)
+            found.append(part(step.key, name, kind, told, PartProblem.FAILED))
+        elif step.status is NodeRunStatus.SUCCEEDED:
+            value = (step.handle or "") if kind in BRANCHES else step_value(step.outputs)
+            nothing = kind is NodeType.KNOWLEDGE and not step.outputs.get("passages")
+            found.append(part(step.key, name, kind, value, PartProblem.NOTHING_FOUND if nothing else None))
+    return found
+
+
+def typed(schema: Mapping[str, Any], given: Mapping[str, str]) -> dict[str, Any]:
+    """Texts from a spreadsheet as the Start fields want them. What does not fit stays text, and the Start step then
+    says so. Columns that are no field are left out."""
+    fields = schema.get("properties", {})
+    return {name: _typed(fields[name], text) for name, text in given.items() if name in fields}
+
+
+def _typed(schema: Mapping[str, Any], text: str) -> Any:
+    kind = schema.get("type")
+    try:
+        if kind == "integer":
+            return int(float(text)) if float(text).is_integer() else text
+        if kind == "number":
+            return float(text)
+        if kind == "boolean":
+            return {"true": True, "yes": True, "1": True, "false": False, "no": False, "0": False}[text.casefold()]
+        if kind in {"object", "array"}:
+            return json.loads(text)
+    except (ValueError, KeyError, OverflowError):
+        return text
+    return text
 
 
 def _error(run: RunRecord, answer: str) -> str | None:

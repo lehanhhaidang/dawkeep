@@ -9,7 +9,7 @@ import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
 import {
   Badge,
-  Breadcrumbs,
+  PageTrail,
   Button,
   ConfirmButton,
   Disclosure,
@@ -20,6 +20,7 @@ import {
 
 import { AnswerRows } from "./answer-rows";
 import { approachNames, useApproachDetail } from "./approach-name";
+import { Board } from "./board";
 import { ChecksTable } from "./checks-table";
 import { CriteriaTable } from "./criteria-table";
 import {
@@ -31,11 +32,11 @@ import {
 } from "./evaluation-queries";
 import { QUIET_LINK_BUTTON_CLASS, STATUS_TONES, VARIANT_NAMES } from "./evaluation-style";
 import { HandoffDialog } from "./handoff-dialog";
+import { RunAgainButton } from "./run-again-button";
 import { ScoreTable } from "./score-table";
 
 /** One evaluation: how far it is, its scores, and every answer. */
 export function EvaluationDetailPage({ evaluationId }: { evaluationId: string }) {
-  const { t } = useTranslation();
   const errorText = useApiErrorText();
   const evaluation = useEvaluation(evaluationId);
   const name = evaluation.data
@@ -43,12 +44,7 @@ export function EvaluationDetailPage({ evaluationId }: { evaluationId: string })
     : "…";
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref={ROUTES.evaluations}
-        backLabel={t("evaluation.title")}
-        items={[{ label: t("evaluation.title"), href: ROUTES.evaluations }, { label: name }]}
-      />
+      <PageTrail items={[{ label: name }]} />
       <FormError>{evaluation.isError ? errorText(evaluation.error) : null}</FormError>
       {!evaluation.data && !evaluation.isError ? <PanelSkeleton lines={4} /> : null}
       {evaluation.data ? <Result evaluation={evaluation.data} name={name} /> : null}
@@ -106,6 +102,9 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
                 {t("evaluation.stop")}
               </Button>
             ) : null}
+            {!active && evaluation.question_set_id ? (
+              <RunAgainButton evaluation={evaluation} />
+            ) : null}
             {!active && unfinished ? (
               <Button variant="secondary" disabled={busy} onClick={() => resume.mutate({ path })}>
                 {t("evaluation.resume")}
@@ -141,11 +140,18 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
       <FormError>
         {evaluation.status === "failed" ? <FailureText code={evaluation.error_code} /> : null}
       </FormError>
-      <ScoreTable evaluation={evaluation} />
-      <ChecksTable evaluation={evaluation} />
-      <CriteriaTable evaluation={evaluation} />
+      <Board evaluation={evaluation} />
+      <Disclosure
+        title={t("evaluation.result.numbers")}
+        description={t("evaluation.result.numbersHint")}
+        defaultOpen={evaluation.variants.length > 1}
+      >
+        <ScoreTable evaluation={evaluation} />
+        <ChecksTable evaluation={evaluation} />
+        <CriteriaTable evaluation={evaluation} />
+        <AnswerRows evaluation={evaluation} />
+      </Disclosure>
       <Prompts evaluation={evaluation} />
-      <AnswerRows evaluation={evaluation} />
     </>
   );
 }

@@ -55,7 +55,8 @@ class World(test_evaluation.World):
         body = {"graph": {"version": 1, "nodes": nodes, "edges": edges}}
         assert self.client.put(f"{path}/draft", json=body, headers=self.csrf).status_code == 200
         if publish:
-            assert self.client.post(f"{path}/publish", json={}, headers=self.csrf).status_code == 201
+            published = self.client.post(f"{path}/publish", json={}, headers=self.csrf)
+            assert published.status_code == 201, published.text
         assert workflow_id is not None
         return workflow_id
 
@@ -128,7 +129,9 @@ def test_an_agent_and_a_workflow_answer_the_same_questions(world: World, migrate
     cells = world.client.get(f"{URL}/runs/{run['id']}/result")
     rows = list(load_workbook(BytesIO(cells.content)).worksheets[0].iter_rows(values_only=True))
     at = rows[0].index("approach")
-    assert rows[0][at:] == ("approach", "kind", "version", "input_tokens", "output_tokens", "latency_ms")
+    used = ("input_tokens", "output_tokens", "latency_ms")
+    decided = ("outcome", "decided_by", "went_wrong_at", "outcome_reason")
+    assert rows[0][at:] == ("approach", "kind", "version", *used, *decided)
     assert rows[2][at + 1 : at + 3] == ("workflow", "1")
 
     assert world.client.delete(f"{URL}/runs/{run['id']}", headers=world.csrf).status_code == 204

@@ -179,10 +179,10 @@ function UploadQuestionSetDialog() {
           {
             onSuccess: (created) => {
               close();
-              if (created.ignored_columns.length > 0) {
+              if (created.input_columns.length > 0) {
                 toast.add({
-                  title: t("evaluation.sets.ignoredColumns", {
-                    columns: created.ignored_columns.join(", "),
+                  title: t("evaluation.sets.inputColumns", {
+                    columns: created.input_columns.join(", "),
                   }),
                 });
               }

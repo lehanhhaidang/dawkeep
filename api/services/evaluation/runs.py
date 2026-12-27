@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from enums.evaluation import ACTIVE_EVALUATIONS, CheckKind, EvaluationStatus, QuestionSetStatus
@@ -10,7 +10,7 @@ from libs.caller import AdminCaller, WorkspaceId
 from services.chat.contracts import ChatConfigSource, ChatNotConfiguredError, ModelCredentials
 from services.evaluation.checks import checked_checks
 from services.evaluation.contracts import METRICS, ModelChoice, ScoringRequest, Verdict
-from services.evaluation.question_files import Workbooks, checked_question, read_questions, template
+from services.evaluation.question_files import Workbooks, checked_question, read_questions, template, template_for
 from services.evaluation.run_contracts import (
     MAX_CRITERIA,
     MAX_CRITERION_LENGTH,
@@ -21,6 +21,7 @@ from services.evaluation.run_contracts import (
     ActionsNotConfirmedError,
     AgentInput,
     AgentVariant,
+    AnswerResult,
     Check,
     CheckResult,
     Evaluation,
@@ -44,6 +45,7 @@ from services.evaluation.run_contracts import (
     QuestionSetId,
     QuestionSetNotReadyError,
     QuestionSetStore,
+    SetupGoneError,
     SnapshotSource,
     StoredAnswer,
     StoredQuestion,
@@ -60,6 +62,7 @@ from services.evaluation.run_contracts import (
 )
 from services.evaluation.service import EvaluationService
 from services.evaluation.summary import EvaluationSummary, summarize
+from services.evaluation.warnings import SetupWarning, warnings
 from services.workflows.contracts import WorkflowId
 
 MAX_LISTED = 100
@@ -93,13 +96,13 @@ class QuestionSetService:
         return found, self.store.questions(caller.workspace_id, set_id)
 
     def upload(self, caller: AdminCaller, name: str, filename: str, data: bytes) -> tuple[QuestionSet, tuple[str, ...]]:
-        """The new set and the columns of the file that were ignored.
+        """The new set and the columns of the file that are inputs of a workflow.
 
         Raises `InvalidQuestionFileError`, `InvalidEvaluationError`, or `QuestionSetNameTakenError`.
         """
         clean = set_name(name)
-        questions, ignored = read_questions(filename, data, self.workbooks, self.max_rows())
-        return self.store.create(caller.workspace_id, clean, questions), ignored
+        questions, inputs = read_questions(filename, data, self.workbooks, self.max_rows())
+        return self.store.create(caller.workspace_id, clean, questions), inputs
 
     def create_empty(self, caller: AdminCaller, name: str) -> QuestionSet:
         """Raises `InvalidEvaluationError` or `QuestionSetNameTakenError`."""
@@ -147,6 +150,58 @@ class EvaluationRunService:
         Raises `EvaluationsError`, `InvalidEvaluationRequestError`, or a `WorkflowsError` about a chosen workflow.
         """
         workspace_id = caller.workspace_id
+        new, _, _ = self._plan(workspace_id, wanted)
+        evaluation_id = self.store.create(workspace_id, new, max_active=self.max_active())
+        self.queue.enqueue(workspace_id, evaluation_id)
+        return self.store.get(workspace_id, evaluation_id)
+
+    def preview(self, caller: AdminCaller, wanted: EvaluationInput) -> list[SetupWarning]:
+        """What is probably wrong with this setup. Starts nothing; raises what `start` would, except that nobody
+        confirmed the writing steps yet."""
+        return warnings(*self._plan(caller.workspace_id, replace(wanted, confirm_actions=True)))
+
+    def again(
+        self, caller: AdminCaller, evaluation_id: EvaluationId, *, confirm_actions: bool, first: int | None
+    ) -> Evaluation:
+        """The same setup, to see what a change did. A single approach runs as it is now: an agent with its published
+        prompt and its model, a workflow in its newest version, or its draft when that was tested. Compared variants
+        stay as they were, or two of one agent would become the same.
+
+        Raises `SetupGoneError`, and what `start` raises."""
+        before = self.store.get(caller.workspace_id, evaluation_id)
+        if before.question_set_id is None:
+            raise SetupGoneError
+        single = len(before.variants) == 1
+        wanted = EvaluationInput(
+            question_set_id=before.question_set_id,
+            variants=tuple(self._as_input(caller.workspace_id, v, now=single) for v in before.variants),
+            metrics=before.metrics,
+            judge=before.judge,
+            embedding=before.embedding,
+            use_tools=before.use_tools,
+            criteria=before.criteria,
+            checks=before.checks,
+            repeats=before.repeats,
+            confirm_actions=confirm_actions,
+            same_meaning=before.same_meaning,
+            first=first,
+        )
+        return self.start(caller, wanted)
+
+    def _as_input(self, workspace_id: WorkspaceId, variant: Variant, *, now: bool) -> VariantInput:
+        if isinstance(variant, AgentVariant):
+            return AgentInput(variant.app_id) if now else AgentInput(variant.app_id, variant.prompt, variant.model)
+        if isinstance(variant, WorkflowVariant):
+            version = variant.version
+            if now and version is not None:
+                version = self.workflows.published(workspace_id, variant.workflow_id) or version
+            return WorkflowInput(variant.workflow_id, version, variant.question_field)
+        return KnowledgeInput(variant.knowledge_base_ids, variant.method, variant.top_k, variant.score_threshold)
+
+    def _plan(
+        self, workspace_id: WorkspaceId, wanted: EvaluationInput
+    ) -> tuple[NewEvaluation, tuple[str, ...], dict[int, tuple[str, ...]]]:
+        """What would start, the inputs its cases have, and the Start fields of each workflow."""
         if not 1 <= len(wanted.variants) <= MAX_VARIANTS:
             raise InvalidEvaluationError(f"Choose between 1 and {MAX_VARIANTS} variants.")
         if wanted.repeats not in REPEATS:
@@ -156,16 +211,21 @@ class EvaluationRunService:
         scoring = ScoringRequest(
             wanted.metrics, wanted.judge, wanted.embedding, criteria, own_criteria=questions.with_criterion > 0
         )
-        only_checks = bool(checks) and not wanted.metrics and not criteria and not questions.with_criterion
-        metrics, judge, _ = ([], None, None) if only_checks else self.scoring.check(workspace_id, scoring)
+        # A person's marks need no model, so nothing else has to be chosen.
+        judged = bool(wanted.metrics or criteria or questions.with_criterion)
+        metrics, judge, _ = self.scoring.check(workspace_id, scoring) if judged else ([], None, None)
+        if wanted.same_meaning and judge is None:
+            judge = self.scoring.model(workspace_id, wanted.judge)
         if questions.status is not QuestionSetStatus.READY:
             raise QuestionSetNotReadyError
         if not questions.questions:
             raise QuestionSetEmptyError
         if any(METRICS[m].needs_expected_answer for m in metrics) and not questions.with_expected_answer:
             raise MissingExpectedAnswersError
-        self._require_expectations(workspace_id, questions, checks)
-        chosen = [self._variant(workspace_id, variant) for variant in wanted.variants]
+        cases = self.question_sets.questions(workspace_id, questions.id)
+        _require_expectations(cases, checks)
+        columns = tuple(dict.fromkeys(name for case in cases for name in case.inputs))
+        chosen = [self._variant(workspace_id, variant, columns) for variant in wanted.variants]
         variants = tuple(variant for variant, _ in chosen)
         if len(set(variants)) != len(variants):
             raise InvalidEvaluationError("Two variants are the same. Change one of them.")
@@ -187,20 +247,25 @@ class EvaluationRunService:
             criteria=criteria,
             checks=checks,
             repeats=wanted.repeats,
+            same_meaning=wanted.same_meaning,
+            first=wanted.first,
         )
-        evaluation_id = self.store.create(workspace_id, new, max_active=self.max_active())
-        self.queue.enqueue(workspace_id, evaluation_id)
-        return self.store.get(workspace_id, evaluation_id)
+        fields = {
+            index: copy.facts.fields for index, (_, copy) in enumerate(chosen) if copy is not None and copy.facts.fields
+        }
+        return new, columns, fields
 
     def workflow(self, caller: AdminCaller, workflow_id: WorkflowId, version: int | None) -> WorkflowFacts:
         """What to know before a version, or the draft, is chosen. Raises a `WorkflowsError` when it is missing or
         could not be published."""
         return self.workflows.copy(caller.workspace_id, workflow_id, version).facts
 
-    def _variant(self, workspace_id: WorkspaceId, wanted: VariantInput) -> tuple[Variant, WorkflowCopy | None]:
+    def _variant(
+        self, workspace_id: WorkspaceId, wanted: VariantInput, columns: Sequence[str]
+    ) -> tuple[Variant, WorkflowCopy | None]:
         if isinstance(wanted, WorkflowInput):
             copy = self.workflows.copy(workspace_id, wanted.workflow_id, wanted.version)
-            question_field = _question_field(copy.facts, wanted.question_field)
+            question_field = _question_field(copy.facts, wanted.question_field, columns)
             return WorkflowVariant(wanted.workflow_id, copy.facts.name, wanted.version, question_field), copy
         if isinstance(wanted, KnowledgeInput):
             return self._search(workspace_id, wanted), None
@@ -224,16 +289,6 @@ class EvaluationRunService:
         name = ", ".join(found[str(key)] for key in ids)[:MAX_NAME_LENGTH]
         return KnowledgeVariant(ids, name, wanted.method, wanted.top_k, wanted.score_threshold)
 
-    def _require_expectations(self, workspace_id: WorkspaceId, chosen: QuestionSet, checks: Sequence[Check]) -> None:
-        """A check that no question can fail or pass would only look as if it had worked."""
-        wanted = [EXPECTED_BY[check.kind] for check in checks if check.kind in EXPECTED_BY]
-        if not wanted:
-            return
-        questions = self.question_sets.questions(workspace_id, chosen.id)
-        for column, has in wanted:
-            if not any(has(question) for question in questions):
-                raise MissingExpectationsError(column)
-
     def _snapshot(self, workspace_id: WorkspaceId, variant: Variant, copy: WorkflowCopy | None) -> dict[str, Any]:
         """What the variant runs with and reads. The graph is what runs; the rest is only a record."""
         if isinstance(variant, AgentVariant):
@@ -247,6 +302,11 @@ class EvaluationRunService:
             "agents": [self.snapshots.agent(workspace_id, app_id) for app_id in copy.agent_ids],
             "sub_workflows": [dict(called) for called in copy.sub_workflows],
         }
+
+    def template(self, caller: AdminCaller, workflow_id: WorkflowId, version: int | None) -> bytes:
+        """A file with a column for every Start field. Raises a `WorkflowsError`."""
+        facts = self.workflow(caller, workflow_id, version)
+        return template_for(self.workbooks, facts.fields, takes_chat=facts.takes_chat)
 
     def all(self, caller: AdminCaller) -> list[Evaluation]:
         """The newest ones."""
@@ -295,6 +355,7 @@ class EvaluationRunService:
                 *(name for title in map(_check_title, evaluation.checks) for name in (title, f"{title} (detail)")),
                 *("repeat", "documents"),
                 *("tools", "error", "approach", "kind", "version", "input_tokens", "output_tokens", "latency_ms"),
+                *("outcome", "decided_by", "went_wrong_at", "outcome_reason"),
             ]
         ]
         for answer in answers:
@@ -322,9 +383,17 @@ class EvaluationRunService:
                     result.input_tokens,
                     result.output_tokens,
                     result.latency_ms,
+                    *_outcome_cells(result),
                 ]
             )
         return self.workbooks.write([[_writable(cell) for cell in row] for row in rows])
+
+
+def _require_expectations(cases: Sequence[StoredQuestion], checks: Sequence[Check]) -> None:
+    """A check that no case can fail or pass would only look as if it had worked."""
+    for column, has in [EXPECTED_BY[check.kind] for check in checks if check.kind in EXPECTED_BY]:
+        if not any(has(case) for case in cases):
+            raise MissingExpectationsError(column)
 
 
 def set_name(name: str) -> str:
@@ -364,6 +433,14 @@ def _check_cells(results: Sequence[CheckResult], check: int) -> tuple[str, str]:
     return ("", "") if found is None else ("pass" if found.passed else "fail", found.detail)
 
 
+def _outcome_cells(result: AnswerResult) -> tuple[str, str, str, str]:
+    found = result.outcome
+    if found is None:
+        return "", "", "", ""
+    names = {item.key: item.name or item.kind for item in result.parts}
+    return found.state, found.by or "", names.get(found.step or "", found.step or ""), found.reason
+
+
 def _tried(wanted: AgentInput, prompt: str, model: ModelChoice) -> tuple[str, ModelChoice]:
     """The agent's own `prompt` and `model`, or what to try instead."""
     prompt = prompt if wanted.prompt is None else wanted.prompt
@@ -375,16 +452,20 @@ def _tried(wanted: AgentInput, prompt: str, model: ModelChoice) -> tuple[str, Mo
     return prompt, ModelChoice(model.provider.strip(), model.model.strip())
 
 
-def _question_field(facts: WorkflowFacts, wanted: str | None) -> str | None:
-    """The Start field that takes the question; None for a chat message."""
-    if wanted is None and facts.takes_chat:
+def _question_field(facts: WorkflowFacts, wanted: str | None, columns: Sequence[str]) -> str | None:
+    """The Start field that takes the question; None for a chat message, or when the inputs of the cases fill every
+    required field."""
+    missing = [name for name in facts.required_fields if name not in columns]
+    if wanted is None and (facts.takes_chat or (not missing and any(name in facts.fields for name in columns))):
         return None
     if not facts.text_fields:
         raise WorkflowTakesNoQuestionError
-    chosen = wanted or facts.default_field
+    chosen = wanted or (missing[0] if columns and len(missing) == 1 else facts.default_field)
     if chosen not in facts.text_fields:
+        if columns and missing:
+            raise WorkflowNeedsOtherInputsError(missing)
         raise QuestionFieldNeededError
-    if others := [name for name in facts.required_fields if name != chosen]:
+    if others := [name for name in missing if name != chosen]:
         raise WorkflowNeedsOtherInputsError(others)
     return chosen
 

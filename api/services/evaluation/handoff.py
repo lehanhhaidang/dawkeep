@@ -431,6 +431,10 @@ def _evidence(material: _Material, wanted: HandoffInput) -> str:
         ["Tokens per answer", *(_per_answer(s.input_tokens + s.output_tokens, s.answered) for s in summaries)],
         ["Average time", *(_seconds(s.mean_latency_ms) for s in summaries)],
         ["Answers that failed", *(str(s.failed) for s in summaries)],
+        [
+            "Answers called good, wrong, not looked at",
+            *(f"{c.good}, {c.wrong}, {c.review}" for c in evaluation.outcomes),
+        ],
     ]
     table = [_row(["", *heads]), _row(["---"] * (len(heads) + 1)), *map(_row, rows)]
     others = [f"- {title}" for title, v in zip(heads, evaluation.variants, strict=True) if v != material.variant]

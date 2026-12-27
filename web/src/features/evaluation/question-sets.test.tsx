@@ -26,10 +26,12 @@ const SET = {
   created_at: "2026-12-24T10:00:00Z",
   status: "ready",
   generation: null as object | null,
+  input_columns: [] as string[],
 };
 const QUESTION = {
   id: id(2),
   question: "Opening hours?",
+  inputs: {},
   expected_answer: "9 to 17",
   criterion: "Names the days.",
   must_contain: [],
@@ -176,6 +178,7 @@ it("edits a question, and an emptied expected answer is removed", async () => {
       path: `/${SET.id}/questions/${QUESTION.id}`,
       body: {
         question: "When do you open?",
+        inputs: {},
         expected_answer: null,
         criterion: "Names the days.",
         must_contain: [],
@@ -188,9 +191,9 @@ it("edits a question, and an emptied expected answer is removed", async () => {
 
 it("adds a question, and removes one only after asking", async () => {
   show(<QuestionSetPage setId={SET.id} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Add question" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Add case" }));
   write("Question", "Where are you?");
-  press("Add question");
+  press("Add case");
   await waitFor(() => expect(sent).toHaveLength(1));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
@@ -218,6 +221,7 @@ it("keeps a real question with the agent's answer to correct", async () => {
         path: `/${SET.id}/questions`,
         body: {
           question: "Are you open on Sunday?",
+          inputs: {},
           expected_answer: "Closed.",
           criterion: null,
           must_contain: [],
@@ -257,7 +261,7 @@ it("cannot be changed while questions are generated, and can be stopped", async 
   expect(
     screen.getByText("18 model calls, 1,000 tokens, tries without a question: 2"),
   ).toBeTruthy();
-  for (const name of ["Add question", "Edit", "Remove", "Use this set"]) {
+  for (const name of ["Add case", "Edit", "Remove", "Use this set"]) {
     expect(screen.queryByRole("button", { name })).toBeNull();
   }
   fireEvent.click(screen.getByRole("button", { name: "Stop" }));

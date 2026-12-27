@@ -24,6 +24,7 @@ it("reads texts back line by line", () => {
   const form = formWith({ mustContain: ["Article 301", "8%"], documents: ["Law"], label: "law" });
   expect(questionOf(form)).toEqual({
     question: "Fine?",
+    inputs: {},
     expected_answer: null,
     criterion: null,
     must_contain: ["Article 301", "8%"],
@@ -38,4 +39,9 @@ it("sends empty lists while the part for checks is closed", () => {
     expected_documents: [],
     expected_label: null,
   });
+});
+
+it("gives a workflow one text per field, and leaves empty ones out", () => {
+  const form = formWith({ question: "", columns: ["cv", "notes"], inputs: { cv: "An" } });
+  expect(questionOf(form)).toMatchObject({ question: "", inputs: { cv: "An" } });
 });

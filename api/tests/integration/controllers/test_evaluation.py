@@ -168,7 +168,7 @@ def world(client: TestClient) -> World:
 
 def test_two_variants_are_answered_scored_and_compared(world: World, migrated_engine: Engine) -> None:
     created = world.upload().json()
-    assert (created["questions"], created["with_expected_answer"], created["ignored_columns"]) == (3, 2, [])
+    assert (created["questions"], created["with_expected_answer"], created["input_columns"]) == (3, 2, [])
     other_model = {"provider": "openai", "model": "gpt-other"}
 
     started = world.start(
@@ -287,7 +287,6 @@ def test_a_model_that_is_gone_ends_it_before_paying_for_answers(world: World) ->
         ({"judge": None}, 422, "judge_not_configured"),
         ({"metrics": ["semantic_similarity"]}, 422, "embedding_required"),
         ({"metrics": ["context_recall"]}, 422, "missing_expected_answers"),
-        ({"metrics": []}, 422, "no_metrics"),
         ({"metrics": [], "criteria": ["Is polite."], "judge": None}, 422, "judge_not_configured"),
         ({"criteria": ["  "]}, 422, "invalid_evaluation"),
         ({"criteria": ["x" * 501]}, 422, "invalid_evaluation"),
@@ -317,7 +316,7 @@ def test_only_a_few_evaluations_run_at_once(world: World) -> None:
 def test_question_sets_are_listed_read_and_deleted(world: World) -> None:
     created = world.upload().json()
     assert world.upload().json()["code"] == "question_set_name_taken"
-    assert world.upload("nothing\n1\n", name="Bad").json()["code"] == "invalid_question_file"
+    assert world.upload("criteria\n1\n", name="Bad").json()["code"] == "invalid_question_file"
     run = world.start(created["id"]).json()
 
     detail = world.client.get(f"{URL}/question-sets/{created['id']}").json()
@@ -357,6 +356,7 @@ def test_a_set_is_written_by_hand(world: World) -> None:
     assert changed == {
         "id": first["id"],
         "question": "Uno?",
+        "inputs": {},
         "expected_answer": None,
         "criterion": None,
         "must_contain": [],
@@ -433,7 +433,7 @@ def test_questions_added_at_once_all_get_a_place_up_to_the_limit(world: World) -
 
 def test_criteria_are_judged_compared_and_exported(world: World) -> None:
     created = world.upload("question,criteria\nOne?,One\nTwo?,\nThree?,Better\n").json()
-    assert (created["with_criterion"], created["ignored_columns"]) == (2, [])
+    assert (created["with_criterion"], created["input_columns"]) == (2, [])
 
     # Criteria alone: no score and no embedding.
     run = world.start(created["id"], metrics=[], criteria=[" Better. "], variants=[{}, {"prompt": "Better."}]).json()

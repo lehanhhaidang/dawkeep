@@ -10,6 +10,7 @@ import {
   Check,
   ChevronsUpDown,
   Cpu,
+  FlaskConical,
   Globe,
   MessagesSquare,
   Settings,
@@ -22,6 +23,7 @@ import { type MouseEvent, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type AppResponse, listAppDeploymentsOptions, useApiErrorText } from "@/shared/api";
+import { ROUTES } from "@/shared/routes";
 import {
   PendingDestination,
   AgentAvatar,
@@ -279,7 +281,16 @@ function AppTopBar({
           backLabel={backLabel}
           items={items}
         />
-        <ReadinessBadge appId={appId} />
+        <div className="flex items-center gap-2">
+          <Link
+            href={ROUTES.evaluationOf("agent", appId)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-control border border-border px-3 text-sm font-medium hover-fill"
+          >
+            <FlaskConical size={14} aria-hidden="true" />
+            {t("evaluation.testThis")}
+          </Link>
+          <ReadinessBadge appId={appId} />
+        </div>
       </div>
     </div>
   );

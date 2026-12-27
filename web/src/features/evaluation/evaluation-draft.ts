@@ -50,6 +50,10 @@ export type EvaluationDraft = {
   useTools: boolean;
   /** The admin knows that writing steps of the workflows really run. */
   confirmActions: boolean;
+  /** The judge compares an answer that needs a look with one marked good before. */
+  sameMeaning: boolean;
+  /** Only this many cases from the start of the set; null for all. */
+  first: number | null;
 };
 
 export const EMPTY_AGENT: AgentDraft = { kind: "agent", appId: null, prompt: null, model: null };
@@ -79,7 +83,21 @@ export const EMPTY_DRAFT: EvaluationDraft = {
   embedding: null,
   useTools: true,
   confirmActions: false,
+  sameMeaning: false,
+  first: null,
 };
+
+/** What the address of the page asks for: a page elsewhere can open the form with its agent or workflow. */
+export function draftFrom(wanted: {
+  compare: boolean;
+  agent: string | null;
+  workflow: string | null;
+}): EvaluationDraft {
+  const first: VariantDraft = wanted.workflow
+    ? { id: 0, ...EMPTY_WORKFLOW, workflowId: wanted.workflow }
+    : { id: 0, ...EMPTY_AGENT, appId: wanted.agent };
+  return { ...EMPTY_DRAFT, variants: wanted.compare ? withAnother([first]) : [first] };
+}
 
 /** Another variant of the same kind, asking the same agent or workflow until the admin changes it. */
 export function withAnother(variants: readonly VariantDraft[]): VariantDraft[] {
@@ -119,6 +137,7 @@ export function needsJudge(
   set: QuestionSetResponse | undefined,
 ): boolean {
   return (
+    draft.sameMeaning ||
     metrics.some((metric) => metric.needs_judge) ||
     writtenCriteria(draft).length > 0 ||
     (set?.with_criterion ?? 0) > 0
@@ -139,11 +158,13 @@ export function costOf(
   metrics: readonly MetricResponse[],
   set: QuestionSetResponse,
 ): EvaluationCost {
+  const cases = Math.min(draft.first ?? set.questions, set.questions);
   const calls = (metric: MetricResponse) =>
-    metric.judge_calls * (metric.needs_expected_answer ? set.with_expected_answer : set.questions);
+    metric.judge_calls *
+    (metric.needs_expected_answer ? Math.min(set.with_expected_answer, cases) : cases);
   const sum = (some: readonly MetricResponse[]) =>
     some.reduce((total, metric) => total + calls(metric), 0);
-  const criteria = writtenCriteria(draft).length * set.questions + set.with_criterion;
+  const criteria = writtenCriteria(draft).length * cases + Math.min(set.with_criterion, cases);
   const written = sum(metrics) + criteria;
   // A search has no answer to judge, only passages.
   const searched = sum(metrics.filter((metric) => metric.group === "retrieval"));
@@ -151,27 +172,39 @@ export function costOf(
     draft.variants.filter((variant) => variant.kind === kind).length;
   const searches = count("knowledge");
   return {
-    answers: set.questions * draft.variants.length * draft.repeats,
+    answers: cases * draft.variants.length * draft.repeats,
     judgeCalls:
       (written * (draft.variants.length - searches) + searched * searches) * draft.repeats,
-    workflowRuns: set.questions * count("workflow") * draft.repeats,
-    searches: set.questions * searches * draft.repeats,
+    workflowRuns: cases * count("workflow") * draft.repeats,
+    searches: cases * searches * draft.repeats,
   };
 }
 
 /** Why a workflow cannot be asked as it is chosen now. */
 export type WorkflowProblem = "waits" | "noQuestion" | "otherInputs" | "questionField";
 
+/** `columns` are the inputs of the chosen cases; each fills the field with its name. */
 export function workflowProblem(
   facts: WorkflowFactsResponse,
   questionField: string | null,
+  columns: readonly string[],
 ): WorkflowProblem | null {
   if (facts.waits.length > 0) return "waits";
-  if (facts.takes_chat && questionField === null) return null;
-  if (facts.text_fields.length === 0) return "noQuestion";
-  const field = questionField ?? facts.default_field;
-  if (!field || !facts.text_fields.includes(field)) return "questionField";
-  return facts.required_fields.some((name) => name !== field) ? "otherInputs" : null;
+  const missing = missingFields(facts, columns);
+  const filled = missing.length === 0 && facts.fields.some((name) => columns.includes(name));
+  if (questionField === null && (facts.takes_chat || filled)) return null;
+  if (facts.fields.length === 0 && facts.text_fields.length === 0) return "noQuestion";
+  const only = columns.length > 0 && missing.length === 1 ? missing[0] : undefined;
+  const field = questionField ?? only ?? facts.default_field;
+  if (!field || !facts.text_fields.includes(field)) {
+    return missing.length > 0 || facts.text_fields.length === 0 ? "otherInputs" : "questionField";
+  }
+  return missing.some((name) => name !== field) ? "otherInputs" : null;
+}
+
+/** Required fields that no column of the cases fills. */
+export function missingFields(facts: WorkflowFactsResponse, columns: readonly string[]): string[] {
+  return facts.required_fields.filter((name) => !columns.includes(name));
 }
 
 type VariantBody = StartEvaluationBody["variants"][number];
@@ -211,7 +244,6 @@ export type DraftGap =
   | "workflow"
   | "questionField"
   | "confirm"
-  | "metrics"
   | "checks"
   | "sameChecks"
   | "sameCriteria"
@@ -219,10 +251,14 @@ export type DraftGap =
   | "embedding";
 
 /** What is missing in the variants. `facts` holds what the API found about each workflow variant, by its id. */
-function variantGap(
-  draft: EvaluationDraft,
-  facts: ReadonlyMap<number, WorkflowFactsResponse>,
-): DraftGap | null {
+/** What the form learned about the chosen workflows and cases; undefined while it is still loading. */
+export type Known = {
+  facts: ReadonlyMap<number, WorkflowFactsResponse>;
+  columns: readonly string[] | undefined;
+};
+const NOTHING: Known = { facts: new Map(), columns: [] };
+
+function variantGap(draft: EvaluationDraft, { facts, columns }: Known): DraftGap | null {
   const bodies = draft.variants.map(bodyOf);
   if (bodies.includes(null)) return "approach";
   if (draft.variants.some((v) => v.kind === "agent" && v.prompt?.trim() === "")) return "prompt";
@@ -230,8 +266,11 @@ function variantGap(
     return "sameVariants";
   }
   const workflows = draft.variants.filter((variant) => variant.kind === "workflow");
+  if (workflows.length > 0 && !columns) return "checking";
   if (workflows.some((variant) => !facts.has(variant.id))) return "checking";
-  const problems = workflows.map((v) => workflowProblem(facts.get(v.id)!, v.questionField));
+  const problems = workflows.map((v) =>
+    workflowProblem(facts.get(v.id)!, v.questionField, columns ?? []),
+  );
   if (problems.some((problem) => problem !== null && problem !== "questionField")) {
     return "workflow";
   }
@@ -245,16 +284,15 @@ export function requestOf(
   draft: EvaluationDraft,
   metrics: readonly MetricResponse[],
   set: QuestionSetResponse | undefined,
-  facts: ReadonlyMap<number, WorkflowFactsResponse> = new Map(),
+  known: Known = NOTHING,
 ): { gap: DraftGap } | { body: StartEvaluationBody } {
-  const gap = variantGap(draft, facts);
+  const gap = variantGap(draft, known);
   if (gap === "approach") return { gap };
   if (!draft.setId) return { gap: "questions" };
   if (gap) return { gap };
   const criteria = writtenCriteria(draft);
   const judged = needsJudge(draft, metrics, set);
   const checks = draft.checks.map(checkBody);
-  if (metrics.length === 0 && !judged && checks.length === 0) return { gap: "metrics" };
   if (checks.includes(null)) return { gap: "checks" };
   if (new Set(checks.map((check) => JSON.stringify(check))).size < checks.length) {
     return { gap: "sameChecks" };
@@ -277,6 +315,8 @@ export function requestOf(
       embedding: needsEmbedding ? draft.embedding : null,
       use_tools: draft.useTools,
       confirm_actions: draft.confirmActions,
+      same_meaning: draft.sameMeaning,
+      first: draft.first,
     },
   };
 }

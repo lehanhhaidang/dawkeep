@@ -50,6 +50,8 @@ const CHANCE = { clear: false, low: null, high: null };
 
 const DETAIL: EvaluationDetailResponse = {
   id: "ev",
+  question_set_id: null,
+  outcomes: [],
   question_set_name: "Refunds",
   status: "completed",
   error_code: null,
@@ -161,6 +163,9 @@ vi.mock("./evaluation-queries", () => {
       state.asked = asked;
       return { isError: false, data: ROWS };
     },
+    // Old evaluations have no board; `board.test.tsx` covers it.
+    useBoard: () => ({ isError: false, data: { variants: [], answers: [] } }),
+    useRunAgain: action("again"),
     useCancelEvaluation: action("cancel"),
     useResumeEvaluation: action("resume"),
     useDeleteEvaluation: action("delete"),

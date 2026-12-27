@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type KnowledgeBaseBody, type PendingFileResponse, useApiErrorText } from "@/shared/api";
-import { Breadcrumbs, cx, PageHeader } from "@/shared/ui";
+import { PageTrail, cx, PageHeader } from "@/shared/ui";
 
 import { useAddDocumentsFromFiles, useCreateKnowledgeBase } from "../knowledge-queries";
 import { ProcessStep } from "./process-step";
@@ -43,15 +43,7 @@ export function KnowledgeWizard() {
   const failure = create.error ?? addFiles.error;
   return (
     <>
-      <Breadcrumbs
-        ariaLabel={t("nav.breadcrumb")}
-        backHref="/knowledge"
-        backLabel={t("knowledge.backToList")}
-        items={[
-          { label: t("nav.knowledge"), href: "/knowledge" },
-          { label: t("knowledge.wizard.title") },
-        ]}
-      />
+      <PageTrail items={[{ label: t("knowledge.wizard.title") }]} />
       <PageHeader
         title={t("knowledge.wizard.title")}
         description={t("knowledge.wizard.description")}

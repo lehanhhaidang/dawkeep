@@ -224,6 +224,36 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * AnswerPartResponse
+ */
+export type AnswerPartResponse = {
+    /**
+     * Good Before
+     *
+     * What was marked good last for this case, when it is not the same.
+     */
+    good_before: string | null;
+    /**
+     * Key
+     */
+    key: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     */
+    name: string;
+    problem: PartProblem | null;
+    state: PartState;
+    /**
+     * Value
+     */
+    value: string;
+};
+
+/**
  * AnswerStatus
  */
 export type AnswerStatus = 'pending' | 'running' | 'asked' | 'done' | 'failed';
@@ -1134,6 +1164,74 @@ export type Binding = {
      * Port
      */
     port: string;
+};
+
+/**
+ * BoardAnswerResponse
+ */
+export type BoardAnswerResponse = {
+    decided_by: OutcomeBy | null;
+    /**
+     * Id
+     */
+    id: string;
+    outcome: OutcomeState | null;
+    /**
+     * Parts
+     */
+    parts: Array<BoardPartResponse>;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Question
+     *
+     * Its beginning.
+     */
+    question: string;
+    /**
+     * Repeat
+     */
+    repeat: number;
+    status: AnswerStatus;
+    /**
+     * Step
+     *
+     * Where it began to go wrong.
+     */
+    step: string | null;
+    /**
+     * Variant
+     */
+    variant: number;
+};
+
+/**
+ * BoardPartResponse
+ */
+export type BoardPartResponse = {
+    /**
+     * Key
+     */
+    key: string;
+    state: PartState;
+};
+
+/**
+ * BoardResponse
+ */
+export type BoardResponse = {
+    /**
+     * Answers
+     *
+     * By case, then variant, then repeat.
+     */
+    answers: Array<BoardAnswerResponse>;
+    /**
+     * Variants
+     */
+    variants: Array<VariantBoardResponse>;
 };
 
 /**
@@ -3067,6 +3165,18 @@ export type EvaluationDetailResponse = {
      */
     metrics: Array<MetricName>;
     /**
+     * Outcomes
+     *
+     * One per variant, in order.
+     */
+    outcomes: Array<OutcomeCountsResponse>;
+    /**
+     * Question Set Id
+     *
+     * Null when the set was deleted; it cannot run again then.
+     */
+    question_set_id: string | null;
+    /**
      * Question Set Name
      */
     question_set_name: string;
@@ -3141,6 +3251,18 @@ export type EvaluationResponse = {
      * Metrics
      */
     metrics: Array<MetricName>;
+    /**
+     * Outcomes
+     *
+     * One per variant, in order.
+     */
+    outcomes: Array<OutcomeCountsResponse>;
+    /**
+     * Question Set Id
+     *
+     * Null when the set was deleted; it cannot run again then.
+     */
+    question_set_id: string | null;
     /**
      * Question Set Name
      */
@@ -3874,6 +3996,8 @@ export type InputAnswerRequest = {
  */
 export type InputKind = 'approval' | 'confirm' | 'choose' | 'form' | 'workflow';
 
+export type InputName = string;
+
 /**
  * InputOptionView
  */
@@ -3971,6 +4095,8 @@ export type InputRequired = {
      */
     type?: 'input_required';
 };
+
+export type InputText = string;
 
 /**
  * Keep
@@ -4371,11 +4497,81 @@ export type LoggedToolCallResponse = {
 };
 
 /**
+ * LookedAnswerResponse
+ */
+export type LookedAnswerResponse = {
+    decided_by: OutcomeBy | null;
+    /**
+     * Expected Answer
+     */
+    expected_answer: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Inputs
+     */
+    inputs: {
+        [key: string]: string;
+    };
+    outcome: OutcomeState | null;
+    /**
+     * Parts
+     */
+    parts: Array<AnswerPartResponse>;
+    /**
+     * Position
+     */
+    position: number;
+    /**
+     * Question
+     */
+    question: string;
+    /**
+     * Reason
+     */
+    reason: string;
+    /**
+     * Repeat
+     */
+    repeat: number;
+    /**
+     * Step
+     */
+    step: string | null;
+    /**
+     * Variant
+     */
+    variant: number;
+    /**
+     * Workflow Run Id
+     */
+    workflow_run_id: string | null;
+};
+
+/**
  * ManagedModelKind
  *
  * What a model lent by the system admin is for.
  */
 export type ManagedModelKind = 'chat' | 'embedding' | 'rerank';
+
+/**
+ * MarkBody
+ */
+export type MarkBody = {
+    /**
+     * Good
+     */
+    good: boolean;
+    /**
+     * Step
+     *
+     * Where a wrong one began to go wrong; null when not sure.
+     */
+    step?: string | null;
+};
 
 /**
  * MarkInfo
@@ -5178,6 +5374,40 @@ export type OperationResponse = {
 };
 
 /**
+ * OutcomeBy
+ *
+ * Who or what decided.
+ */
+export type OutcomeBy = 'person' | 'known' | 'meaning' | 'rules' | 'error';
+
+/**
+ * OutcomeCountsResponse
+ *
+ * Answers of one variant. Those without an outcome yet are in none.
+ */
+export type OutcomeCountsResponse = {
+    /**
+     * Good
+     */
+    good: number;
+    /**
+     * Review
+     *
+     * A person has to look.
+     */
+    review: number;
+    /**
+     * Wrong
+     */
+    wrong: number;
+};
+
+/**
+ * OutcomeState
+ */
+export type OutcomeState = 'good' | 'wrong' | 'review';
+
+/**
  * Package
  */
 export type Package = {
@@ -5235,6 +5465,18 @@ export type ParentChildChunkingBody = {
  * ParentMode
  */
 export type ParentMode = 'paragraph' | 'full_document';
+
+/**
+ * PartProblem
+ *
+ * What is plainly wrong with the result of a step (spec EV-06).
+ */
+export type PartProblem = 'failed' | 'empty' | 'nothing_found' | 'tools_left_out' | 'tool_refused';
+
+/**
+ * PartState
+ */
+export type PartState = 'good' | 'wrong' | 'after' | 'unsure';
 
 export type Path = Array<string | number>;
 
@@ -5700,6 +5942,14 @@ export type QuestionBody = {
      */
     expected_label?: string | null;
     /**
+     * Inputs
+     *
+     * Values for the Start fields of a workflow, by name.
+     */
+    inputs?: {
+        [key in InputName]?: InputText;
+    };
+    /**
      * Must Contain
      *
      * Texts the answer has to contain.
@@ -5707,8 +5957,10 @@ export type QuestionBody = {
     must_contain?: Array<ExpectedText>;
     /**
      * Question
+     *
+     * May be empty when there are inputs.
      */
-    question: string;
+    question?: string;
 };
 
 /**
@@ -5741,6 +5993,12 @@ export type QuestionResponse = {
      */
     id: string;
     /**
+     * Inputs
+     */
+    inputs: {
+        [key: string]: string;
+    };
+    /**
      * Must Contain
      */
     must_contain: Array<string>;
@@ -5770,6 +6028,12 @@ export type QuestionSetDetailResponse = {
      * Id
      */
     id: string;
+    /**
+     * Input Columns
+     *
+     * Every input that a case has.
+     */
+    input_columns: Array<string>;
     /**
      * Items
      */
@@ -6405,6 +6669,22 @@ export type RuleModel = {
 export type RuleOperator = '=' | '!=' | '>' | '>=' | '<' | '<=' | 'in' | 'not_in' | 'contains' | 'not_contains' | 'starts_with' | 'ends_with' | 'not_ends_with' | 'is_empty' | 'is_not_empty';
 
 /**
+ * RunAgainBody
+ */
+export type RunAgainBody = {
+    /**
+     * Confirm Actions
+     */
+    confirm_actions?: boolean;
+    /**
+     * First
+     *
+     * Only this many cases from the start of the set.
+     */
+    first?: number | null;
+};
+
+/**
  * RunError
  */
 export type RunError = {
@@ -6965,6 +7245,25 @@ export type SetupStatusResponse = {
 };
 
 /**
+ * SetupWarningResponse
+ */
+export type SetupWarningResponse = {
+    code: WarningCode;
+    /**
+     * Names
+     *
+     * Tools, knowledge bases, columns, models, or numbers of passages.
+     */
+    names: Array<string>;
+    /**
+     * Variant
+     *
+     * Index into the variants; null when it is about all of them.
+     */
+    variant: number | null;
+};
+
+/**
  * SignInRequest
  */
 export type SignInRequest = {
@@ -7023,6 +7322,34 @@ export type SignUpSettings = {
 };
 
 /**
+ * SignalCode
+ *
+ * What looks strange without anybody marking.
+ */
+export type SignalCode = 'failed' | 'empty' | 'nothing_found' | 'tools_left_out' | 'tool_refused' | 'always_the_same' | 'changes_each_time';
+
+/**
+ * SignalResponse
+ */
+export type SignalResponse = {
+    code: SignalCode;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Positions
+     *
+     * The cases it was seen in.
+     */
+    positions: Array<number>;
+    /**
+     * Step
+     */
+    step: string;
+};
+
+/**
  * SigningKeyResponse
  */
 export type SigningKeyResponse = {
@@ -7052,6 +7379,34 @@ export type SigningKeyResponse = {
     public_jwk: {
         [key: string]: string;
     };
+};
+
+/**
+ * SinceLastResponse
+ */
+export type SinceLastResponse = {
+    /**
+     * Better
+     *
+     * Cases that were wrong and are good now.
+     */
+    better: Array<number>;
+    /**
+     * Broke
+     */
+    broke: Array<number>;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Evaluation Id
+     */
+    evaluation_id: string;
+    /**
+     * Still Wrong
+     */
+    still_wrong: Array<number>;
 };
 
 /**
@@ -7151,11 +7506,17 @@ export type StartEvaluationBody = {
      */
     criteria?: Array<string>;
     embedding?: EvaluationModelBody | null;
+    /**
+     * First
+     *
+     * Only this many cases from the start of the set.
+     */
+    first?: number | null;
     judge?: EvaluationModelBody | null;
     /**
      * Metrics
      *
-     * May be empty when there is a criterion or a check.
+     * May be empty: a person can mark the answers.
      */
     metrics: Array<MetricName>;
     /**
@@ -7168,6 +7529,12 @@ export type StartEvaluationBody = {
      * How often each question is asked: (1, 3, 5, 10).
      */
     repeats?: number;
+    /**
+     * Same Meaning
+     *
+     * The judge compares an answer that needs a look with one marked good before.
+     */
+    same_meaning?: boolean;
     /**
      * Use Tools
      *
@@ -7200,6 +7567,44 @@ export type StartSignInResponse = {
      * Authorization Url
      */
     authorization_url: string;
+};
+
+/**
+ * StepCountResponse
+ */
+export type StepCountResponse = {
+    /**
+     * Broken
+     *
+     * Answers that began to go wrong here.
+     */
+    broken: number;
+    /**
+     * Good
+     */
+    good: number;
+    /**
+     * Key
+     *
+     * `$answer` for the answer, `$tools` for the calls of an agent.
+     */
+    key: string;
+    /**
+     * Kind
+     */
+    kind: string;
+    /**
+     * Name
+     *
+     * Empty for the answer and the calls of an agent.
+     */
+    name: string;
+    /**
+     * Reached
+     *
+     * Answers in which it ran.
+     */
+    reached: number;
 };
 
 /**
@@ -8204,9 +8609,11 @@ export type UploadedQuestionSetResponse = {
      */
     id: string;
     /**
-     * Ignored Columns
+     * Input Columns
+     *
+     * Columns that fill the Start fields of a workflow with that name.
      */
-    ignored_columns: Array<string>;
+    input_columns: Array<string>;
     /**
      * Name
      */
@@ -8299,6 +8706,36 @@ export type ValidationError = {
 
 export type Values = {
     [key: string]: string;
+};
+
+/**
+ * VariantBoardResponse
+ */
+export type VariantBoardResponse = {
+    approach: ApproachResponse;
+    /**
+     * Good
+     *
+     * Cases. With repeats, one wrong answer makes the case wrong.
+     */
+    good: number;
+    /**
+     * Review
+     */
+    review: number;
+    /**
+     * Signals
+     */
+    signals: Array<SignalResponse>;
+    since_last: SinceLastResponse | null;
+    /**
+     * Steps
+     */
+    steps: Array<StepCountResponse>;
+    /**
+     * Wrong
+     */
+    wrong: number;
 };
 
 /**
@@ -8531,6 +8968,13 @@ export type VersionSummaryResponse = {
 };
 
 /**
+ * WarningCode
+ *
+ * What is probably wrong with a setup before it starts.
+ */
+export type WarningCode = 'search_tool_missing' | 'tool_needs_approval' | 'knowledge_empty' | 'column_unused' | 'different_models' | 'different_passages';
+
+/**
  * WebhookResponse
  */
 export type WebhookResponse = {
@@ -8671,6 +9115,12 @@ export type WorkflowFactsResponse = {
      * Default Field
      */
     default_field: string | null;
+    /**
+     * Fields
+     *
+     * Every Start field. A column of the cases with that name fills it.
+     */
+    fields: Array<string>;
     /**
      * Required Fields
      */
@@ -12010,6 +12460,33 @@ export type StartEvaluationResponses = {
 
 export type StartEvaluationResponse = StartEvaluationResponses[keyof StartEvaluationResponses];
 
+export type PreviewEvaluationData = {
+    body: StartEvaluationBody;
+    path?: never;
+    query?: never;
+    url: '/console/api/evaluation/runs/preview';
+};
+
+export type PreviewEvaluationErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type PreviewEvaluationError = PreviewEvaluationErrors[keyof PreviewEvaluationErrors];
+
+export type PreviewEvaluationResponses = {
+    /**
+     * Response Preview Evaluation
+     *
+     * Successful Response
+     */
+    200: Array<SetupWarningResponse>;
+};
+
+export type PreviewEvaluationResponse = PreviewEvaluationResponses[keyof PreviewEvaluationResponses];
+
 export type DeleteEvaluationData = {
     body?: never;
     path: {
@@ -12069,6 +12546,134 @@ export type GetEvaluationResponses = {
 };
 
 export type GetEvaluationResponse = GetEvaluationResponses[keyof GetEvaluationResponses];
+
+export type RunEvaluationAgainData = {
+    body: RunAgainBody;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/again';
+};
+
+export type RunEvaluationAgainErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RunEvaluationAgainError = RunEvaluationAgainErrors[keyof RunEvaluationAgainErrors];
+
+export type RunEvaluationAgainResponses = {
+    /**
+     * Successful Response
+     */
+    201: EvaluationResponse;
+};
+
+export type RunEvaluationAgainResponse = RunEvaluationAgainResponses[keyof RunEvaluationAgainResponses];
+
+export type GetEvaluationAnswerData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+        /**
+         * Answer Id
+         */
+        answer_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/answers/{answer_id}';
+};
+
+export type GetEvaluationAnswerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEvaluationAnswerError = GetEvaluationAnswerErrors[keyof GetEvaluationAnswerErrors];
+
+export type GetEvaluationAnswerResponses = {
+    /**
+     * Successful Response
+     */
+    200: LookedAnswerResponse;
+};
+
+export type GetEvaluationAnswerResponse = GetEvaluationAnswerResponses[keyof GetEvaluationAnswerResponses];
+
+export type MarkEvaluationAnswerData = {
+    body: MarkBody;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+        /**
+         * Answer Id
+         */
+        answer_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/answers/{answer_id}/mark';
+};
+
+export type MarkEvaluationAnswerErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type MarkEvaluationAnswerError = MarkEvaluationAnswerErrors[keyof MarkEvaluationAnswerErrors];
+
+export type MarkEvaluationAnswerResponses = {
+    /**
+     * Successful Response
+     */
+    200: LookedAnswerResponse;
+};
+
+export type MarkEvaluationAnswerResponse = MarkEvaluationAnswerResponses[keyof MarkEvaluationAnswerResponses];
+
+export type GetEvaluationBoardData = {
+    body?: never;
+    path: {
+        /**
+         * Evaluation Id
+         */
+        evaluation_id: string;
+    };
+    query?: never;
+    url: '/console/api/evaluation/runs/{evaluation_id}/board';
+};
+
+export type GetEvaluationBoardErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetEvaluationBoardError = GetEvaluationBoardErrors[keyof GetEvaluationBoardErrors];
+
+export type GetEvaluationBoardResponses = {
+    /**
+     * Successful Response
+     */
+    200: BoardResponse;
+};
+
+export type GetEvaluationBoardResponse = GetEvaluationBoardResponses[keyof GetEvaluationBoardResponses];
 
 export type CancelEvaluationData = {
     body?: never;
@@ -12315,6 +12920,41 @@ export type CheckEvaluationWorkflowResponses = {
 };
 
 export type CheckEvaluationWorkflowResponse = CheckEvaluationWorkflowResponses[keyof CheckEvaluationWorkflowResponses];
+
+export type DownloadWorkflowCasesTemplateData = {
+    body?: never;
+    path: {
+        /**
+         * Workflow Id
+         */
+        workflow_id: string;
+    };
+    query?: {
+        /**
+         * Version
+         *
+         * None reads the draft.
+         */
+        version?: number | null;
+    };
+    url: '/console/api/evaluation/workflows/{workflow_id}/template';
+};
+
+export type DownloadWorkflowCasesTemplateErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DownloadWorkflowCasesTemplateError = DownloadWorkflowCasesTemplateErrors[keyof DownloadWorkflowCasesTemplateErrors];
+
+export type DownloadWorkflowCasesTemplateResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
 
 export type ListExternalApisData = {
     body?: never;

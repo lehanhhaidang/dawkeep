@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { SessionGuard } from "@/features/session";
 import { SetupAgentLauncher } from "@/features/setup-agent";
-import { cx } from "@/shared/ui";
+import { cx, PageTrailProvider } from "@/shared/ui";
 import { ROUTE_PATTERNS, ROUTES } from "@/shared/routes";
 import { SIDEBAR_CHANGE_EVENT, SIDEBAR_STORAGE_KEY } from "@/shared/storage";
 import { CatalogHeader } from "./catalog-header";
@@ -59,15 +59,17 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             }
           >
             {directory && !inApp ? (
-              <div className="flex min-w-0 flex-1 flex-col bg-surface">
-                <CatalogHeader label={directory} />
-                <div
-                  key={directory}
-                  className="motion-safe:animate-tab-in mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 py-6 md:px-8 md:py-9 xl:px-12"
-                >
-                  {children}
+              <PageTrailProvider>
+                <div className="flex min-w-0 flex-1 flex-col bg-surface">
+                  <CatalogHeader section={directory} />
+                  <div
+                    key={directory.href}
+                    className="motion-safe:animate-tab-in mx-auto flex w-full max-w-[1240px] min-w-0 flex-col gap-5 px-4 py-6 md:px-8 md:py-9 xl:px-12"
+                  >
+                    {children}
+                  </div>
                 </div>
-              </div>
+              </PageTrailProvider>
             ) : (
               children
             )}

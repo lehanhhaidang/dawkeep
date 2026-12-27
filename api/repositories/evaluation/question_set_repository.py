@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from enums.evaluation import QuestionKind, QuestionSetStatus
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
-from models import EvaluationDataset, EvaluationDatasetRow
+from models import EvaluationDataset, EvaluationDatasetRow, EvaluationKnownResult
 from repositories.evaluation.expectations import expectations_json, expectations_of
 from services.evaluation.contracts import JudgeUsage
 from services.evaluation.run_contracts import (
@@ -69,6 +69,7 @@ class SqlQuestionSetStore:
                         expected_answer=item.expected_answer,
                         criterion=item.criterion,
                         expectations=expectations_json(item.expectations),
+                        inputs=dict(item.inputs),
                     )
                     for position, item in enumerate(questions, start=1)
                 )
@@ -112,6 +113,7 @@ class SqlQuestionSetStore:
                 expected_answer=question.expected_answer,
                 criterion=question.criterion,
                 expectations=expectations_json(question.expectations),
+                inputs=dict(question.inputs),
             )
             session.add(row)
             session.flush()
@@ -132,7 +134,15 @@ class SqlQuestionSetStore:
             )
             if row is None:
                 raise QuestionNotFoundError
+            if (row.question, row.inputs) != (question.question, dict(question.inputs)):
+                # Another case now: what was said about the results of the old one means nothing.
+                session.execute(
+                    delete(EvaluationKnownResult).where(
+                        EvaluationKnownResult.workspace_id == workspace_id, EvaluationKnownResult.question_id == row.id
+                    )
+                )
             row.question, row.expected_answer = question.question, question.expected_answer
+            row.inputs = dict(question.inputs)
             row.criterion = question.criterion
             row.expectations = expectations_json(question.expectations)
             row.updated_at = utcnow()
@@ -190,7 +200,9 @@ def _question(row: EvaluationDatasetRow) -> StoredQuestion:
     data = row.source
     source = QuestionSource(QuestionKind(data["kind"]), data["document_name"], data["passage"]) if data else None
     wanted = expectations_of(row.expectations)
-    return StoredQuestion(QuestionId(row.id), row.question, row.expected_answer, source, row.criterion, wanted)
+    return StoredQuestion(
+        QuestionId(row.id), row.question, row.expected_answer, source, row.criterion, wanted, dict(row.inputs)
+    )
 
 
 def _record(row: EvaluationDataset, questions: int, with_expected_answer: int, with_criterion: int) -> QuestionSet:

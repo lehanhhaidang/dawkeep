@@ -25,7 +25,7 @@ import {
   type VariantDraft,
   withAnother,
 } from "./evaluation-draft";
-import { useMetrics, useQuestionSets } from "./evaluation-queries";
+import { useInputColumns, useMetrics, useQuestionSets } from "./evaluation-queries";
 import { QUIET_LINK_BUTTON_CLASS, VARIANT_NAMES } from "./evaluation-style";
 import { ScoringCards } from "./scoring-cards";
 import { StartCard } from "./start-card";
@@ -50,6 +50,7 @@ export function NewEvaluationPage() {
   );
   const change = (next: Partial<EvaluationDraft>) =>
     setDraft((current) => ({ ...current, ...next }));
+  const columns = useInputColumns(draft.setId);
   const error = metrics.error ?? sets.error;
   const set = sets.data?.find((item) => item.id === draft.setId);
   const title = t(draft.variants.length > 1 ? "evaluation.home.compare" : "evaluation.home.test");
@@ -69,6 +70,7 @@ export function NewEvaluationPage() {
         <>
           <Variants
             variants={draft.variants}
+            columns={columns}
             // What was confirmed belongs to the workflows chosen then.
             onChange={(variants) => change({ variants, confirmActions: false })}
           />
@@ -92,9 +94,11 @@ export function NewEvaluationPage() {
 
 function Variants({
   variants,
+  columns,
   onChange,
 }: {
   variants: VariantDraft[];
+  columns: readonly string[] | undefined;
   onChange: (variants: VariantDraft[]) => void;
 }) {
   const { t } = useTranslation();
@@ -117,6 +121,7 @@ function Variants({
               : t("evaluation.new.answersWithHint")
           }
           value={variant}
+          columns={columns}
           onChange={(next) =>
             onChange(variants.map((current) => (current.id === variant.id ? next : current)))
           }

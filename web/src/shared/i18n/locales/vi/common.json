@@ -2604,10 +2604,7 @@
           "Chỉ người cần liên hệ khi sổ tay không có câu trả lời.",
           "Chỉ thành viên workspace vào được, qua trang chat riêng tư."
         ],
-        "needs": [
-          "Một model và một knowledge base chứa sổ tay.",
-          "Một trang chat riêng tư."
-        ]
+        "needs": ["Một model và một knowledge base chứa sổ tay.", "Một trang chat riêng tư."]
       },
       "contentWriter": {
         "title": "Viết nội dung cho thương hiệu",
@@ -2617,10 +2614,7 @@
           "Viết vài phiên bản để bạn chọn.",
           "Chỉ dùng thông tin sản phẩm có trong tài liệu."
         ],
-        "needs": [
-          "Một model.",
-          "Một knowledge base chứa brand guide và thông tin sản phẩm."
-        ]
+        "needs": ["Một model.", "Một knowledge base chứa brand guide và thông tin sản phẩm."]
       },
       "morningDigest": {
         "title": "Bản tin buổi sáng",
@@ -2647,10 +2641,7 @@
           "Kiểm tra có phải khách nóng không.",
           "Gửi khách nóng vào chat của sale trên Telegram."
         ],
-        "needs": [
-          "Một model.",
-          "Một kết nối Telegram, và form gọi tới webhook của workflow."
-        ]
+        "needs": ["Một model.", "Một kết nối Telegram, và form gọi tới webhook của workflow."]
       },
       "reviewReplies": {
         "title": "Trả lời review",
@@ -2855,7 +2846,7 @@
       "chooseQuestions": "Chọn các ca thử",
       "noSets": "Hãy thêm vài ca trước.",
       "useTools": "Cho các agent dùng công cụ",
-      "useToolsHint": "Công cụ chạy thật với từng câu hỏi cần đến: công cụ gửi tin sẽ gửi tin thật. Lệnh cần duyệt bị từ chối. Khi tắt, agent chỉ đọc kho tri thức.",
+      "useToolsHint": "Công cụ chạy thật với từng ca cần đến: công cụ gửi tin sẽ gửi tin thật. Lệnh cần duyệt bị từ chối. Khi tắt, agent chỉ đọc kho tri thức.",
       "answersWith": "Kiểm tra gì",
       "prompt": "Prompt",
       "publishedPrompt": "Prompt đang chạy",
@@ -2873,13 +2864,13 @@
       "chooseModel": "Chọn nhà cung cấp",
       "start": "Bắt đầu",
       "gaps": {
-        "questions": "Hãy chọn bộ câu hỏi.",
+        "questions": "Hãy chọn các ca thử.",
         "prompt": "Hãy viết prompt muốn thử.",
         "sameVariants": "Có hai phương án giống nhau. Hãy đổi một bên.",
         "judge": "Hãy chọn model chấm điểm.",
         "embedding": "Hãy chọn model embedding.",
         "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái.",
-        "approach": "Hãy chọn mỗi phương án hỏi gì, và tìm kiếm thế nào.",
+        "approach": "Hãy chọn thứ cần thử trước.",
         "checking": "Đang kiểm tra workflow…",
         "workflow": "Có workflow chưa hỏi được với lựa chọn hiện tại.",
         "confirm": "Hãy xác nhận các bước của workflow sẽ chạy thật.",
@@ -2900,15 +2891,15 @@
       "chooseWorkflow": "Chọn workflow",
       "version": "Phiên bản",
       "questionField": "Ô nhận câu hỏi",
-      "questionFieldHint": "Các ô khác của bước Start để trống.",
+      "questionFieldHint": "Các ô khác được điền bởi cột cùng tên, hoặc để trống.",
       "chooseField": "Chọn ô",
       "baselineHint": "Các phương án khác được so với phương án này.",
-      "confirmActions": "Các bước này chạy thật, mỗi câu hỏi một lần: {{steps}}",
+      "confirmActions": "Các bước này chạy thật, mỗi ca một lần: {{steps}}",
       "costWorkflows": "Trong đó {{runs}} lượt là chạy workflow, không biết trước tốn bao nhiêu lượt gọi model.",
       "workflowProblems": {
         "waits": "Khi đánh giá không có ai trả lời workflow, mà các bước này phải chờ người: {{steps}}.",
         "noQuestion": "Workflow này không nhận tin nhắn chat, cũng không có ô chữ nào, nên không hỏi được.",
-        "otherInputs": "Workflow này còn ô bắt buộc khác mà đánh giá không điền được."
+        "otherInputs": "Ca thử cần có cột cho từng ô này: {{fields}}."
       },
       "knowledge": "Chỉ tìm kiếm",
       "knowledgeBases": "Kho tri thức",
@@ -2922,7 +2913,7 @@
       },
       "topK": "Số đoạn (Top K)",
       "threshold": "Ngưỡng điểm (không bắt buộc)",
-      "repeats": "Hỏi mỗi câu",
+      "repeats": "Lặp lại mỗi ca",
       "repeatsHint": "Model không phải lúc nào cũng trả lời giống nhau. Hỏi nhiều lần để biết nó ổn định tới đâu, và tốn gấp bấy nhiêu lần.",
       "times_one": "1 lần",
       "times_other": "{{count}} lần",
@@ -3188,7 +3179,8 @@
         "wrong": "Hỏng ở đây",
         "after": "Sau bước hỏng",
         "unsure": "Chưa biết"
-      }
+      },
+      "noChange": "Chưa thấy ca nào khá lên hay hỏng thêm."
     },
     "signals": {
       "failed": "bước này bị lỗi.",

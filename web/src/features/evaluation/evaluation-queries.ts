@@ -148,6 +148,15 @@ export function useQuestionSet(setId: string) {
   });
 }
 
+/** The columns of the chosen cases that fill fields of a workflow; undefined until they are known. */
+export function useInputColumns(setId: string | null): readonly string[] | undefined {
+  const set = useQuery({
+    ...getQuestionSetOptions({ path: { set_id: setId ?? "" } }),
+    enabled: setId !== null,
+  });
+  return set.data?.input_columns;
+}
+
 /** The agent's knowledge bases that have their own documents; external ones keep no passages here. */
 export function useAgentKnowledge(appId: string | null) {
   const linked = useQuery({

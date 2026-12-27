@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { SignalCode, SinceLastResponse, VariantBoardResponse } from "@/shared/api";
 import { useFormat } from "@/shared/i18n";
 import { ROUTES } from "@/shared/routes";
-import { Panel } from "@/shared/ui";
+import { cx, Panel } from "@/shared/ui";
 
 import { OutcomeBar } from "./outcome-bar";
 import { useStepName } from "./step-name";
@@ -99,6 +99,7 @@ export function SinceLastCard({
     { key: "broke", cases: since.broke, tone: "text-danger" },
     { key: "stillWrong", cases: since.still_wrong, tone: "text-muted" },
   ] as const;
+  const changed = groups.filter(({ cases }) => cases.length > 0);
   return (
     <Panel
       title={t("evaluation.board.since")}
@@ -109,15 +110,18 @@ export function SinceLastCard({
       }
     >
       <ul className="flex flex-col gap-3 text-sm">
-        {groups.map(({ key, cases, tone }) => (
+        {changed.map(({ key, cases, tone }) => (
           <li key={key} className="flex flex-col gap-1">
-            <span className={cases.length > 0 ? `font-medium ${tone}` : "text-muted"}>
+            <span className={cx("font-medium", tone)}>
               {t(`evaluation.board.${key}`, { count: cases.length })}
             </span>
             <CaseLinks cases={cases} onOpen={onOpen} />
           </li>
         ))}
       </ul>
+      {changed.length === 0 ? (
+        <p className="text-sm text-muted">{t("evaluation.board.noChange")}</p>
+      ) : null}
     </Panel>
   );
 }

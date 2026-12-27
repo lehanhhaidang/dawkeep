@@ -54,10 +54,14 @@ export function Board({ evaluation }: { evaluation: EvaluationDetailResponse }) 
         />
       ) : null}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <OutcomeCard board={found} />
-        <SinceLastCard since={found.since_last} onOpen={openCase} />
-        <StepsCard board={found} />
-        <SignalsCard board={found} onOpen={openCase} />
+        <div className="grid min-w-0 gap-4">
+          <OutcomeCard board={found} />
+          <StepsCard board={found} />
+        </div>
+        <div className="grid min-w-0 gap-4">
+          <SinceLastCard since={found.since_last} onOpen={openCase} />
+          <SignalsCard board={found} onOpen={openCase} />
+        </div>
       </div>
       <div ref={review} className="scroll-mt-20">
         <ReviewCard

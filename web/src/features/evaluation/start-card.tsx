@@ -9,7 +9,7 @@ import { ROUTES } from "@/shared/routes";
 import { Button, CheckboxField, FormError, Panel } from "@/shared/ui";
 
 import { costOf, type EvaluationCost, type EvaluationDraft, requestOf } from "./evaluation-draft";
-import { useFactsOfVariants, useStartEvaluation } from "./evaluation-queries";
+import { useFactsOfVariants, useInputColumns, useStartEvaluation } from "./evaluation-queries";
 import { SetupWarnings } from "./setup-warnings";
 
 /** What is missing or looks wrong, what it costs, and the button. */
@@ -29,7 +29,8 @@ export function StartCard({
   const router = useRouter();
   const start = useStartEvaluation();
   const facts = useFactsOfVariants(draft.variants);
-  const request = requestOf(draft, metrics, set, facts);
+  const columns = useInputColumns(draft.setId);
+  const request = requestOf(draft, metrics, set, { facts, columns });
   const writes = [...new Set([...facts.values()].flatMap((found) => found.writes))];
   const cost = set ? costOf(draft, metrics, set) : null;
 

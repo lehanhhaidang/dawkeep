@@ -2617,10 +2617,7 @@
           "Writes several versions to choose from.",
           "Keeps product facts to what your documents say."
         ],
-        "needs": [
-          "A model.",
-          "A knowledge base with your brand guide and product sheets."
-        ]
+        "needs": ["A model.", "A knowledge base with your brand guide and product sheets."]
       },
       "morningDigest": {
         "title": "Morning news digest",
@@ -2855,7 +2852,7 @@
       "chooseQuestions": "Choose cases",
       "noSets": "Add some cases first.",
       "useTools": "Let the agents use their tools",
-      "useToolsHint": "Tools really run, once per question that needs them: a tool that sends messages sends them. Calls that need approval are refused. Turned off, the agent only reads its knowledge.",
+      "useToolsHint": "Tools really run, once per case that needs them: a tool that sends messages sends them. Calls that need approval are refused. Turned off, the agent only reads its knowledge.",
       "answersWith": "What to test",
       "prompt": "Prompt",
       "publishedPrompt": "The published prompt",
@@ -2873,13 +2870,13 @@
       "chooseModel": "Choose a provider",
       "start": "Start",
       "gaps": {
-        "questions": "Choose a question set.",
+        "questions": "Choose the cases.",
         "prompt": "Write the prompt to try.",
         "sameVariants": "Two variants are the same. Change one of them.",
         "judge": "Choose the judge model.",
         "embedding": "Choose the embedding model.",
         "sameCriteria": "Two criteria are the same. Change or remove one.",
-        "approach": "Choose what each variant asks, and how it searches.",
+        "approach": "Choose what to test first.",
         "checking": "Checking the workflow…",
         "workflow": "One of the workflows cannot be asked like this.",
         "confirm": "Confirm that the steps of the workflows really run.",
@@ -2900,15 +2897,15 @@
       "chooseWorkflow": "Choose a workflow",
       "version": "Version",
       "questionField": "Field that takes the question",
-      "questionFieldHint": "The other fields of the Start step stay empty.",
+      "questionFieldHint": "The other fields are filled by columns with their name, or stay empty.",
       "chooseField": "Choose a field",
       "baselineHint": "The others are compared with this one.",
-      "confirmActions": "These steps really run, once per question: {{steps}}",
+      "confirmActions": "These steps really run, once per case: {{steps}}",
       "costWorkflows": "{{runs}} of them are workflow runs, whose model calls are not known beforehand.",
       "workflowProblems": {
         "waits": "Nobody answers a workflow during an evaluation, but these steps wait for a person: {{steps}}.",
         "noQuestion": "This workflow takes neither chat messages nor a text field, so it cannot be asked a question.",
-        "otherInputs": "This workflow has other required fields, which an evaluation cannot fill in."
+        "otherInputs": "The cases need a column for each of these fields: {{fields}}."
       },
       "knowledge": "Search only",
       "knowledgeBases": "Knowledge bases",
@@ -2922,7 +2919,7 @@
       },
       "topK": "Passages (Top K)",
       "threshold": "Score threshold (optional)",
-      "repeats": "Ask each question",
+      "repeats": "Repeat each case",
       "repeatsHint": "Models do not always answer the same. More times show how steady they are, and cost as many times more.",
       "times_one": "Once",
       "times_other": "{{count}} times",
@@ -3188,7 +3185,8 @@
         "wrong": "Went wrong here",
         "after": "After the step that went wrong",
         "unsure": "Not known yet"
-      }
+      },
+      "noChange": "Nothing got better or broke so far."
     },
     "signals": {
       "failed": "the step failed.",

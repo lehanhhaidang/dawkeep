@@ -156,7 +156,9 @@ it("sends an agent and a workflow together once the workflow was checked", () =>
   const draft = { ...READY, variants: [agent(0), flow(1)] };
   expect(costOf(draft, [], SET).workflowRuns).toBe(10);
   expect(requestOf(draft, METRICS, SET)).toEqual({ gap: "checking" });
-  expect(requestOf(draft, METRICS, SET, new Map([[1, FACTS]]))).toMatchObject({
+  expect(
+    requestOf(draft, METRICS, SET, { facts: new Map([[1, FACTS]]), columns: [] }),
+  ).toMatchObject({
     body: {
       variants: [
         { kind: "agent", app_id: "app" },
@@ -169,15 +171,19 @@ it("sends an agent and a workflow together once the workflow was checked", () =>
 it("asks for a confirmation while a workflow has steps that write", () => {
   const draft = { ...READY, variants: [flow(0)] };
   const facts = new Map([[0, { ...FACTS, writes: ["Send mail"] }]]);
-  expect(requestOf(draft, METRICS, SET, facts)).toEqual({ gap: "confirm" });
-  expect(requestOf({ ...draft, confirmActions: true }, METRICS, SET, facts)).toMatchObject({
+  expect(requestOf(draft, METRICS, SET, { facts, columns: [] })).toEqual({ gap: "confirm" });
+  expect(
+    requestOf({ ...draft, confirmActions: true }, METRICS, SET, { facts, columns: [] }),
+  ).toMatchObject({
     body: { confirm_actions: true },
   });
 });
 
 it("asks for the field before anything else about a workflow", () => {
   const facts = new Map([[0, { ...FACTS, takes_chat: false, text_fields: ["a", "b"] }]]);
-  expect(requestOf({ ...READY, variants: [flow(0)] }, METRICS, SET, facts)).toEqual({
+  expect(
+    requestOf({ ...READY, variants: [flow(0)] }, METRICS, SET, { facts, columns: [] }),
+  ).toEqual({
     gap: "questionField",
   });
 });
@@ -188,7 +194,7 @@ it("tells versions of one workflow apart", () => {
     [1, FACTS],
   ]);
   const gap = (second: VariantDraft) =>
-    requestOf({ ...READY, variants: [flow(0), second] }, METRICS, SET, facts);
+    requestOf({ ...READY, variants: [flow(0), second] }, METRICS, SET, { facts, columns: [] });
   expect(gap(flow(1))).toEqual({ gap: "sameVariants" });
   expect(gap(flow(1, null))).toHaveProperty("body");
 });
@@ -206,7 +212,7 @@ it.each([
     "otherInputs",
   ],
 ])("knows why a workflow cannot be asked: %o", (facts, field, problem) => {
-  expect(workflowProblem({ ...FACTS, ...facts }, field)).toBe(problem);
+  expect(workflowProblem({ ...FACTS, ...facts }, field, [])).toBe(problem);
 });
 
 it("adds a variant like the last one, under an id of its own", () => {
@@ -327,4 +333,22 @@ it("opens with the agent or workflow another page asked for", () => {
     { kind: "agent", appId: "app" },
     { kind: "agent", appId: "app" },
   ]);
+});
+
+it.each([
+  [["cv", "years"], null],
+  [["cv", "years", "notes"], null],
+  [["years"], null],
+  [["cv"], "otherInputs"],
+  [[], "otherInputs"],
+])("lets the columns %o fill the fields of a workflow", (columns, problem) => {
+  const facts = {
+    ...FACTS,
+    takes_chat: false,
+    fields: ["cv", "years"],
+    text_fields: ["cv"],
+    default_field: "cv",
+    required_fields: ["cv", "years"],
+  };
+  expect(workflowProblem(facts, null, columns)).toBe(problem);
 });

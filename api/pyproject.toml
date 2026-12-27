@@ -66,6 +66,8 @@ dev = [
 # (`adapters/evaluation/ragas`), so the API process never loads LangChain.
 evaluation = [
     "ragas==0.4.4",
+    # Whether a difference between two variants could be chance. Already there through Ragas; loaded only in the worker.
+    "scipy>=1.18",
 ]
 
 [tool.uv]

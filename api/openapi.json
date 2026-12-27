@@ -247,6 +247,50 @@
         "title": "AgentCallResponse",
         "type": "object"
       },
+      "AgentVariantBody": {
+        "properties": {
+          "app_id": {
+            "format": "uuid",
+            "title": "App Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "agent",
+            "title": "Kind",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the agent's model."
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "maxLength": 100000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the agent's published prompt.",
+            "title": "Prompt"
+          }
+        },
+        "required": [
+          "kind",
+          "app_id"
+        ],
+        "title": "AgentVariantBody",
+        "type": "object"
+      },
       "AllowedChannelUserSchema": {
         "properties": {
           "id": {
@@ -321,6 +365,7 @@
         "enum": [
           "pending",
           "running",
+          "asked",
           "done",
           "failed"
         ],
@@ -913,6 +958,86 @@
           "name"
         ],
         "title": "AppUseResponse",
+        "type": "object"
+      },
+      "ApproachResponse": {
+        "description": "What a variant asks. Its agent, workflow, or knowledge bases may be deleted by now.",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for a search, which may cover several knowledge bases.",
+            "title": "Id"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VariantKind"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RetrievalMethod"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a search."
+          },
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvaluationModelBody"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an agent."
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "top_k": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a search.",
+            "title": "Top K"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of a workflow; null for its draft and for an agent.",
+            "title": "Version"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "version",
+          "model"
+        ],
+        "title": "ApproachResponse",
         "type": "object"
       },
       "ApprovalDecision": {
@@ -1903,6 +2028,45 @@
         "title": "CallerResponse",
         "type": "object"
       },
+      "CertaintyResponse": {
+        "properties": {
+          "clear": {
+            "description": "False when the difference could be chance.",
+            "title": "Clear",
+            "type": "boolean"
+          },
+          "high": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "High"
+          },
+          "low": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of the 95% interval of a score's mean difference.",
+            "title": "Low"
+          }
+        },
+        "required": [
+          "clear",
+          "low",
+          "high"
+        ],
+        "title": "CertaintyResponse",
+        "type": "object"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -2299,6 +2463,84 @@
         "title": "ChatResponse",
         "type": "object"
       },
+      "CheckBody": {
+        "description": "A rule for every answer, without a judge. Only what its kind uses counts.",
+        "properties": {
+          "json_schema": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `json`. None accepts any JSON.",
+            "title": "Json Schema"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/CheckKind"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `max_seconds`, `max_tokens`.",
+            "title": "Number"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `step_gives`: its value.",
+            "title": "Path"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `step_gives`: the step's key.",
+            "title": "Step"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `contains`, `not_contains`.",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "CheckBody",
+        "type": "object"
+      },
       "CheckCodeSandboxRequest": {
         "properties": {
           "credentials": {
@@ -2326,6 +2568,47 @@
           "provider"
         ],
         "title": "CheckCodeSandboxRequest",
+        "type": "object"
+      },
+      "CheckKind": {
+        "description": "Rules that pass or fail an answer without a judge (specs EV-02 and EV-03).",
+        "enum": [
+          "must_contain",
+          "contains",
+          "not_contains",
+          "equals_expected",
+          "json",
+          "max_seconds",
+          "max_tokens",
+          "found_documents",
+          "step_gives"
+        ],
+        "title": "CheckKind",
+        "type": "string"
+      },
+      "CheckResultResponse": {
+        "properties": {
+          "check": {
+            "description": "Index into the evaluation's `checks`.",
+            "title": "Check",
+            "type": "integer"
+          },
+          "detail": {
+            "description": "What was missing, or what was found instead.",
+            "title": "Detail",
+            "type": "string"
+          },
+          "passed": {
+            "title": "Passed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "check",
+          "passed",
+          "detail"
+        ],
+        "title": "CheckResultResponse",
         "type": "object"
       },
       "CheckSubjectResponse": {
@@ -4786,11 +5069,27 @@
             "title": "Answer",
             "type": "string"
           },
+          "checks": {
+            "description": "Without those that do not apply to this answer.",
+            "items": {
+              "$ref": "#/components/schemas/CheckResultResponse"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
           "contexts": {
             "items": {
               "type": "string"
             },
             "title": "Contexts",
+            "type": "array"
+          },
+          "documents": {
+            "description": "The document of each passage; empty for old evaluations.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Documents",
             "type": "array"
           },
           "error_code": {
@@ -4804,8 +5103,16 @@
             ],
             "title": "Error Code"
           },
+          "input_tokens": {
+            "title": "Input Tokens",
+            "type": "integer"
+          },
           "latency_ms": {
             "title": "Latency Ms",
+            "type": "integer"
+          },
+          "output_tokens": {
+            "title": "Output Tokens",
             "type": "integer"
           },
           "problems": {
@@ -4814,6 +5121,11 @@
             },
             "title": "Problems",
             "type": "array"
+          },
+          "repeat": {
+            "description": "Which time the question was asked, from 1.",
+            "title": "Repeat",
+            "type": "integer"
           },
           "scores": {
             "additionalProperties": {
@@ -4835,24 +5147,48 @@
             "title": "Tools",
             "type": "array"
           },
+          "variant": {
+            "title": "Variant",
+            "type": "integer"
+          },
           "verdicts": {
             "items": {
               "$ref": "#/components/schemas/VerdictResponse"
             },
             "title": "Verdicts",
             "type": "array"
+          },
+          "workflow_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The run that gave it. Runs are forgotten after a while.",
+            "title": "Workflow Run Id"
           }
         },
         "required": [
+          "variant",
+          "repeat",
           "status",
           "answer",
           "contexts",
+          "documents",
           "tools",
           "scores",
           "problems",
           "verdicts",
+          "checks",
           "error_code",
-          "latency_ms"
+          "input_tokens",
+          "output_tokens",
+          "latency_ms",
+          "workflow_run_id"
         ],
         "title": "EvaluationAnswerResponse",
         "type": "object"
@@ -4863,21 +5199,27 @@
             "title": "Answers",
             "type": "integer"
           },
-          "app_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "App Id"
+          "approaches": {
+            "description": "One per variant, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ApproachResponse"
+            },
+            "title": "Approaches",
+            "type": "array"
           },
-          "app_name": {
-            "title": "App Name",
-            "type": "string"
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckBody"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "checks_comparison": {
+            "items": {
+              "$ref": "#/components/schemas/VerdictComparisonResponse"
+            },
+            "title": "Checks Comparison",
+            "type": "array"
           },
           "comparison": {
             "items": {
@@ -4935,7 +5277,7 @@
             "type": "integer"
           },
           "failed_criteria": {
-            "description": "Questions where an answer failed a criterion.",
+            "description": "Questions where an answer failed a criterion or a check.",
             "title": "Failed Criteria",
             "type": "integer"
           },
@@ -4985,16 +5327,13 @@
             "title": "Metrics",
             "type": "array"
           },
-          "models": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Models",
-            "type": "array"
-          },
           "question_set_name": {
             "title": "Question Set Name",
             "type": "string"
+          },
+          "repeats": {
+            "title": "Repeats",
+            "type": "integer"
           },
           "status": {
             "$ref": "#/components/schemas/EvaluationStatus"
@@ -5014,9 +5353,7 @@
         "required": [
           "id",
           "question_set_name",
-          "app_id",
-          "app_name",
-          "models",
+          "approaches",
           "metrics",
           "status",
           "error_code",
@@ -5029,6 +5366,9 @@
           "variants",
           "comparison",
           "criteria_comparison",
+          "checks",
+          "checks_comparison",
+          "repeats",
           "failed_criteria",
           "judge",
           "embedding",
@@ -5068,21 +5408,13 @@
             "title": "Answers",
             "type": "integer"
           },
-          "app_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "App Id"
-          },
-          "app_name": {
-            "title": "App Name",
-            "type": "string"
+          "approaches": {
+            "description": "One per variant, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ApproachResponse"
+            },
+            "title": "Approaches",
+            "type": "array"
           },
           "created_at": {
             "format": "date-time",
@@ -5132,13 +5464,6 @@
             "title": "Metrics",
             "type": "array"
           },
-          "models": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Models",
-            "type": "array"
-          },
           "question_set_name": {
             "title": "Question Set Name",
             "type": "string"
@@ -5150,9 +5475,7 @@
         "required": [
           "id",
           "question_set_name",
-          "app_id",
-          "app_name",
-          "models",
+          "approaches",
           "metrics",
           "status",
           "error_code",
@@ -5168,7 +5491,7 @@
       "EvaluationRowResponse": {
         "properties": {
           "answers": {
-            "description": "One per variant, in order.",
+            "description": "By variant, then by repeat.",
             "items": {
               "$ref": "#/components/schemas/EvaluationAnswerResponse"
             },
@@ -5197,6 +5520,31 @@
             ],
             "title": "Expected Answer"
           },
+          "expected_documents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expected Documents",
+            "type": "array"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
+          "must_contain": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Must Contain",
+            "type": "array"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -5211,6 +5559,9 @@
           "question",
           "expected_answer",
           "criterion",
+          "must_contain",
+          "expected_documents",
+          "expected_label",
           "answers"
         ],
         "title": "EvaluationRowResponse",
@@ -5226,6 +5577,10 @@
           "cancelled"
         ],
         "title": "EvaluationStatus",
+        "type": "string"
+      },
+      "ExpectedText": {
+        "maxLength": 500,
         "type": "string"
       },
       "ExternalApiBody": {
@@ -5709,6 +6064,67 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HandoffBody": {
+        "properties": {
+          "needs": {
+            "default": "",
+            "description": "What the product needs that Dawkeep cannot do.",
+            "maxLength": 20000,
+            "title": "Needs",
+            "type": "string"
+          },
+          "problem": {
+            "default": "",
+            "description": "What the product is for.",
+            "maxLength": 20000,
+            "title": "Problem",
+            "type": "string"
+          },
+          "rejected": {
+            "default": "",
+            "description": "Why the other variants were not chosen.",
+            "maxLength": 20000,
+            "title": "Rejected",
+            "type": "string"
+          },
+          "variant": {
+            "description": "Index of the variant to hand over.",
+            "exclusiveMaximum": 4.0,
+            "minimum": 0.0,
+            "title": "Variant",
+            "type": "integer"
+          },
+          "with_questions": {
+            "default": false,
+            "description": "Questions may hold names of real people.",
+            "title": "With Questions",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "variant"
+        ],
+        "title": "HandoffBody",
+        "type": "object"
+      },
+      "HandoffFileResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "HandoffFileResponse",
         "type": "object"
       },
       "HeaderMap": {
@@ -6721,6 +7137,56 @@
         "title": "KnowledgeRelationResponse",
         "type": "object"
       },
+      "KnowledgeVariantBody": {
+        "description": "Search on its own: no answer is written.",
+        "properties": {
+          "kind": {
+            "const": "knowledge",
+            "title": "Kind",
+            "type": "string"
+          },
+          "knowledge_base_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Knowledge Base Ids",
+            "type": "array"
+          },
+          "method": {
+            "$ref": "#/components/schemas/RetrievalMethod",
+            "default": "hybrid"
+          },
+          "score_threshold": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Threshold"
+          },
+          "top_k": {
+            "default": 5,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Top K",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "knowledge_base_ids"
+        ],
+        "title": "KnowledgeVariantBody",
+        "type": "object"
+      },
       "LastRunResponse": {
         "properties": {
           "created_at": {
@@ -7547,11 +8013,22 @@
         "type": "string"
       },
       "MetricComparisonResponse": {
-        "description": "The second variant against the first, over questions where both have the score.",
+        "description": "A variant against the first, over questions where both have the score.",
         "properties": {
           "better": {
             "title": "Better",
             "type": "integer"
+          },
+          "certainty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CertaintyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until every answer was made."
           },
           "compared": {
             "title": "Compared",
@@ -7575,18 +8052,25 @@
             "title": "Same",
             "type": "integer"
           },
+          "variant": {
+            "description": "Index into `variants`.",
+            "title": "Variant",
+            "type": "integer"
+          },
           "worse": {
             "title": "Worse",
             "type": "integer"
           }
         },
         "required": [
+          "variant",
           "metric",
           "compared",
           "difference",
           "better",
           "worse",
-          "same"
+          "same",
+          "certainty"
         ],
         "title": "MetricComparisonResponse",
         "type": "object"
@@ -7618,12 +8102,25 @@
           "scored": {
             "title": "Scored",
             "type": "integer"
+          },
+          "spread": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mean standard deviation between repeats of a question.",
+            "title": "Spread"
           }
         },
         "required": [
           "metric",
           "mean",
-          "scored"
+          "scored",
+          "spread"
         ],
         "title": "MetricMeanResponse",
         "type": "object"
@@ -9159,6 +9656,39 @@
             ],
             "title": "Expected Answer"
           },
+          "expected_documents": {
+            "default": [],
+            "description": "Names of documents a search has to find.",
+            "items": {
+              "$ref": "#/components/schemas/ExpectedText"
+            },
+            "maxItems": 20,
+            "title": "Expected Documents",
+            "type": "array"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a chosen step of a workflow has to give.",
+            "title": "Expected Label"
+          },
+          "must_contain": {
+            "default": [],
+            "description": "Texts the answer has to contain.",
+            "items": {
+              "$ref": "#/components/schemas/ExpectedText"
+            },
+            "maxItems": 20,
+            "title": "Must Contain",
+            "type": "array"
+          },
           "question": {
             "maxLength": 8000,
             "minLength": 1,
@@ -9206,10 +9736,35 @@
             ],
             "title": "Expected Answer"
           },
+          "expected_documents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Expected Documents",
+            "type": "array"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "must_contain": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Must Contain",
+            "type": "array"
           },
           "question": {
             "title": "Question",
@@ -9232,6 +9787,9 @@
           "question",
           "expected_answer",
           "criterion",
+          "must_contain",
+          "expected_documents",
+          "expected_label",
           "source"
         ],
         "title": "QuestionResponse",
@@ -10519,7 +11077,8 @@
           "api",
           "mcp",
           "chat",
-          "sse"
+          "sse",
+          "evaluation"
         ],
         "title": "RunTrigger",
         "type": "string"
@@ -10723,6 +11282,7 @@
           "missing_expected_answer",
           "judge_failed",
           "embedding_failed",
+          "no_answer",
           "no_score"
         ],
         "title": "ScoreProblem",
@@ -11461,10 +12021,20 @@
       },
       "StartEvaluationBody": {
         "properties": {
-          "app_id": {
-            "format": "uuid",
-            "title": "App Id",
-            "type": "string"
+          "checks": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CheckBody"
+            },
+            "maxItems": 10,
+            "title": "Checks",
+            "type": "array"
+          },
+          "confirm_actions": {
+            "default": false,
+            "description": "The writing steps of the workflows really run, once per question.",
+            "title": "Confirm Actions",
+            "type": "boolean"
           },
           "criteria": {
             "default": [],
@@ -11496,7 +12066,7 @@
             ]
           },
           "metrics": {
-            "description": "May be empty when there is a criterion to check.",
+            "description": "May be empty when there is a criterion or a check.",
             "items": {
               "$ref": "#/components/schemas/MetricName"
             },
@@ -11508,17 +12078,42 @@
             "title": "Question Set Id",
             "type": "string"
           },
+          "repeats": {
+            "default": 1,
+            "description": "How often each question is asked: (1, 3, 5, 10).",
+            "title": "Repeats",
+            "type": "integer"
+          },
           "use_tools": {
             "default": true,
-            "description": "Tools really run. False keeps only reading the knowledge.",
+            "description": "The agents' tools really run. False keeps only reading the knowledge.",
             "title": "Use Tools",
             "type": "boolean"
           },
           "variants": {
+            "description": "The first is the baseline of the comparison.",
             "items": {
-              "$ref": "#/components/schemas/VariantBody"
+              "discriminator": {
+                "mapping": {
+                  "agent": "#/components/schemas/AgentVariantBody",
+                  "knowledge": "#/components/schemas/KnowledgeVariantBody",
+                  "workflow": "#/components/schemas/WorkflowVariantBody"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AgentVariantBody"
+                },
+                {
+                  "$ref": "#/components/schemas/WorkflowVariantBody"
+                },
+                {
+                  "$ref": "#/components/schemas/KnowledgeVariantBody"
+                }
+              ]
             },
-            "maxItems": 2,
+            "maxItems": 4,
             "minItems": 1,
             "title": "Variants",
             "type": "array"
@@ -11526,7 +12121,6 @@
         },
         "required": [
           "question_set_id",
-          "app_id",
           "variants",
           "metrics"
         ],
@@ -11557,6 +12151,33 @@
           "authorization_url"
         ],
         "title": "StartSignInResponse",
+        "type": "object"
+      },
+      "StepFactResponse": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "paths": {
+            "description": "Its values that a check can look at.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "paths"
+        ],
+        "title": "StepFactResponse",
         "type": "object"
       },
       "Stopped": {
@@ -13252,41 +13873,31 @@
         "maxProperties": 10,
         "type": "object"
       },
-      "VariantBody": {
-        "properties": {
-          "model": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/EvaluationModelBody"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "None uses the agent's model."
-          },
-          "prompt": {
-            "anyOf": [
-              {
-                "maxLength": 100000,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "None uses the agent's published prompt.",
-            "title": "Prompt"
-          }
-        },
-        "title": "VariantBody",
-        "type": "object"
+      "VariantKind": {
+        "enum": [
+          "agent",
+          "workflow",
+          "knowledge"
+        ],
+        "title": "VariantKind",
+        "type": "string"
       },
       "VariantSummaryResponse": {
         "properties": {
           "answered": {
             "title": "Answered",
             "type": "integer"
+          },
+          "approach": {
+            "$ref": "#/components/schemas/ApproachResponse"
+          },
+          "checks": {
+            "description": "One per check, in order.",
+            "items": {
+              "$ref": "#/components/schemas/VerdictCountResponse"
+            },
+            "title": "Checks",
+            "type": "array"
           },
           "failed": {
             "title": "Failed",
@@ -13314,16 +13925,21 @@
             "title": "Means",
             "type": "array"
           },
-          "model": {
-            "$ref": "#/components/schemas/EvaluationModelBody"
-          },
           "output_tokens": {
             "title": "Output Tokens",
             "type": "integer"
           },
           "prompt": {
-            "title": "Prompt",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Of an agent.",
+            "title": "Prompt"
           },
           "verdicts": {
             "items": {
@@ -13334,10 +13950,11 @@
           }
         },
         "required": [
+          "approach",
           "prompt",
-          "model",
           "means",
           "verdicts",
+          "checks",
           "answered",
           "failed",
           "input_tokens",
@@ -13348,12 +13965,22 @@
         "type": "object"
       },
       "VerdictComparisonResponse": {
-        "description": "Over questions judged for both variants.",
+        "description": "A variant against the first, over questions judged for both. With repeats, a question is better when more of\nits answers passed.",
         "properties": {
           "better": {
-            "description": "Only the second variant passed.",
             "title": "Better",
             "type": "integer"
+          },
+          "certainty": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CertaintyResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until every answer was made."
           },
           "compared": {
             "title": "Compared",
@@ -13368,25 +13995,31 @@
                 "type": "null"
               }
             ],
-            "description": "Index into `criteria`; null sums the criteria of single questions.",
+            "description": "Index into `criteria` or `checks`; null sums the criteria of single questions.",
             "title": "Criterion"
           },
           "same": {
             "title": "Same",
             "type": "integer"
           },
+          "variant": {
+            "description": "Index into `variants`.",
+            "title": "Variant",
+            "type": "integer"
+          },
           "worse": {
-            "description": "Only the first variant passed.",
             "title": "Worse",
             "type": "integer"
           }
         },
         "required": [
+          "variant",
           "criterion",
           "compared",
           "better",
           "worse",
-          "same"
+          "same",
+          "certainty"
         ],
         "title": "VerdictComparisonResponse",
         "type": "object"
@@ -13402,7 +14035,7 @@
                 "type": "null"
               }
             ],
-            "description": "Index into `criteria`; null sums the criteria of single questions.",
+            "description": "Index into `criteria` or `checks`; null sums the criteria of single questions.",
             "title": "Criterion"
           },
           "judged": {
@@ -13412,12 +14045,25 @@
           "passed": {
             "title": "Passed",
             "type": "integer"
+          },
+          "steady": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of questions whose repeats all passed or all failed.",
+            "title": "Steady"
           }
         },
         "required": [
           "criterion",
           "passed",
-          "judged"
+          "judged",
+          "steady"
         ],
         "title": "VerdictCountResponse",
         "type": "object"
@@ -13881,6 +14527,77 @@
           "outputs"
         ],
         "title": "WorkflowCallResponse",
+        "type": "object"
+      },
+      "WorkflowFactsResponse": {
+        "description": "What to know about a workflow before it is asked anything.",
+        "properties": {
+          "default_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Field"
+          },
+          "required_fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Required Fields",
+            "type": "array"
+          },
+          "steps": {
+            "description": "Steps that run at most once in a run.",
+            "items": {
+              "$ref": "#/components/schemas/StepFactResponse"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "takes_chat": {
+            "description": "The question arrives as a chat message; no field is needed.",
+            "title": "Takes Chat",
+            "type": "boolean"
+          },
+          "text_fields": {
+            "description": "Start fields that can take the question.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Text Fields",
+            "type": "array"
+          },
+          "waits": {
+            "description": "Steps that wait for a person. With any, it cannot be evaluated.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Waits",
+            "type": "array"
+          },
+          "writes": {
+            "description": "Steps that change something outside, once per question.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Writes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "takes_chat",
+          "text_fields",
+          "default_field",
+          "required_fields",
+          "writes",
+          "waits",
+          "steps"
+        ],
+        "title": "WorkflowFactsResponse",
         "type": "object"
       },
       "WorkflowFormResponse": {
@@ -14971,6 +15688,52 @@
           "name"
         ],
         "title": "WorkflowUseResponse",
+        "type": "object"
+      },
+      "WorkflowVariantBody": {
+        "properties": {
+          "kind": {
+            "const": "workflow",
+            "title": "Kind",
+            "type": "string"
+          },
+          "question_field": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Start field that takes the question. None: a chat message.",
+            "title": "Question Field"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None uses the draft.",
+            "title": "Version"
+          },
+          "workflow_id": {
+            "format": "uuid",
+            "title": "Workflow Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "workflow_id"
+        ],
+        "title": "WorkflowVariantBody",
         "type": "object"
       },
       "WorkspaceModelResponse": {
@@ -19244,7 +20007,7 @@
         ]
       },
       "post": {
-        "description": "Asks the agent every question once per variant, and has the judge score each answer.",
+        "description": "Asks every variant, an agent or a workflow, every question, and has the judge score each answer.",
         "operationId": "start_evaluation",
         "requestBody": {
           "content": {
@@ -19363,7 +20126,7 @@
     },
     "/console/api/evaluation/runs/{evaluation_id}/cancel": {
       "post": {
-        "description": "Answers being made are finished; no new ones start.",
+        "description": "Agents finish the answers they are making, workflow runs stop, and no new ones start.",
         "operationId": "cancel_evaluation",
         "parameters": [
           {
@@ -19400,6 +20163,111 @@
           }
         },
         "summary": "Cancel Evaluation",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/handoff": {
+      "post": {
+        "description": "The files of a package for whoever builds the real product. Calls no model and stores nothing.",
+        "operationId": "preview_handoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HandoffFileResponse"
+                  },
+                  "title": "Response Preview Handoff",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Handoff",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/runs/{evaluation_id}/handoff/archive": {
+      "post": {
+        "description": "The same files as a ZIP archive.",
+        "operationId": "download_handoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evaluation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Evaluation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoffBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Handoff",
         "tags": [
           "evaluation"
         ]
@@ -19577,6 +20445,69 @@
           }
         },
         "summary": "Download Question Set Template",
+        "tags": [
+          "evaluation"
+        ]
+      }
+    },
+    "/console/api/evaluation/workflows/{workflow_id}": {
+      "get": {
+        "description": "What an evaluation of this workflow needs to know, and what it would do. Starts nothing.",
+        "operationId": "check_evaluation_workflow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workflow_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workflow Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "None checks the draft.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "None checks the draft.",
+              "title": "Version"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowFactsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Evaluation Workflow",
         "tags": [
           "evaluation"
         ]

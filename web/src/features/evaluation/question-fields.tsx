@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { QuestionBody } from "@/shared/api";
-import { Field, FieldControl, formText, TextareaField } from "@/shared/ui";
+import { Disclosure, Field, FieldControl, formLines, formText, TextareaField } from "@/shared/ui";
 
 import { MAX_CRITERION } from "./evaluation-draft";
 
@@ -17,12 +17,18 @@ export function QuestionFields({
   question = "",
   expectedAnswer = "",
   criterion = "",
+  mustContain = [],
+  documents = [],
+  label = "",
   answerHint,
   note,
 }: {
   question?: string;
   expectedAnswer?: string;
   criterion?: string;
+  mustContain?: readonly string[];
+  documents?: readonly string[];
+  label?: string;
   answerHint: ReactNode;
   /** Shown under the question. */
   note?: ReactNode;
@@ -53,6 +59,30 @@ export function QuestionFields({
       >
         <FieldControl name="criterion" defaultValue={criterion} maxLength={MAX_CRITERION} />
       </Field>
+      <Disclosure
+        variant="inline"
+        title={t("evaluation.sets.forChecks")}
+        description={t("evaluation.sets.forChecksHint")}
+        defaultOpen={mustContain.length + documents.length > 0 || label !== ""}
+      >
+        <TextareaField
+          name="must_contain"
+          label={t("evaluation.sets.mustContain")}
+          description={t("evaluation.sets.onePerLine")}
+          defaultValue={mustContain.join("\n")}
+          rows={2}
+        />
+        <TextareaField
+          name="expected_documents"
+          label={t("evaluation.sets.documents")}
+          description={t("evaluation.sets.onePerLine")}
+          defaultValue={documents.join("\n")}
+          rows={2}
+        />
+        <Field label={t("evaluation.sets.label")} description={t("evaluation.sets.labelHint")}>
+          <FieldControl name="expected_label" defaultValue={label} maxLength={MAX_CRITERION} />
+        </Field>
+      </Disclosure>
     </div>
   );
 }
@@ -62,5 +92,8 @@ export function questionOf(form: FormData): QuestionBody {
     question: formText(form, "question"),
     expected_answer: formText(form, "expected_answer") || null,
     criterion: formText(form, "criterion") || null,
+    must_contain: formLines(form, "must_contain"),
+    expected_documents: formLines(form, "expected_documents"),
+    expected_label: formText(form, "expected_label") || null,
   };
 }

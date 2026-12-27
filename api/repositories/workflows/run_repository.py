@@ -605,7 +605,11 @@ class SqlWorkflowRunStore:
         with self._sessions() as session:
             found = session.scalar(
                 select(WorkflowRun.id)
-                .where(WorkflowRun.workflow_id == workflow_id, WorkflowRun.status.in_(OPEN))
+                .where(
+                    WorkflowRun.workflow_id == workflow_id,
+                    WorkflowRun.status.in_(OPEN),
+                    WorkflowRun.trigger != RunTrigger.EVALUATION,
+                )
                 .limit(1)
             )
             return found is not None

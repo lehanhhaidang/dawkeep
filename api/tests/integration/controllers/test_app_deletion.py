@@ -145,7 +145,7 @@ def test_an_evaluation_keeps_the_agent_until_it_ends(client: TestClient) -> None
     assert users(client, world.csrf, app_id) == [("evaluation", "Basics")]
     world.work()
     assert deleted(client, world.csrf, app_id).status_code == 204
-    assert world.detail(run["id"])["app_name"] == world.app["name"]
+    assert world.detail(run["id"])["approaches"][0]["name"] == world.app["name"]
 
 
 def test_files_only_its_chats_used_are_removed(client: TestClient, migrated_engine: Engine) -> None:

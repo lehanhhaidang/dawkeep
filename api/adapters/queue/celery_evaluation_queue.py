@@ -12,6 +12,12 @@ class CeleryEvaluationQueue:
         self._celery = Celery(CELERY_APP_NAME, broker=broker_url)
 
     def enqueue(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> None:
+        self.enqueue_later(workspace_id, evaluation_id, 0)
+
+    def enqueue_later(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, seconds: int) -> None:
         self._celery.send_task(
-            TASK_ADVANCE_EVALUATION, args=[str(workspace_id), str(evaluation_id)], queue=DEFAULT_QUEUE
+            TASK_ADVANCE_EVALUATION,
+            args=[str(workspace_id), str(evaluation_id)],
+            queue=DEFAULT_QUEUE,
+            countdown=seconds or None,
         )

@@ -1,5 +1,6 @@
 """Migrations apply cleanly, match the models, and can be reverted."""
 
+import json
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -192,3 +193,43 @@ def test_removing_roles_keeps_apps_and_deployments_and_reverts(database_url: str
         command.upgrade(config, "head")
         with migrated_engine.begin() as conn:
             conn.execute(sa.text("TRUNCATE workspaces RESTART IDENTITY CASCADE"))
+
+
+def test_evaluations_from_before_workflow_variants(database_url: str, migrated_engine: Engine) -> None:
+    """Their variants learn which agent they asked, and going back works (spec EV-01, example 11)."""
+    config = alembic_config(database_url)
+    command.downgrade(config, "d7b3f5a81c42")
+    now, workspace, app, kept, orphan = datetime.now(UTC), uuid4(), uuid4(), uuid4(), uuid4()
+    old = [{"prompt": "Be kind.", "provider": "openai", "model": "gpt-test"}]
+    insert = sa.text(
+        "INSERT INTO evaluation_runs (id, workspace_id, dataset_name, app_id, app_name, variants, metrics, use_tools, "
+        "status, judge_requests, judge_input_tokens, judge_output_tokens, created_at, updated_at) VALUES "
+        "(:id, :ws, 'Basics', :app, 'Support', CAST(:variants AS jsonb), '[]', true, 'completed', 0, 0, 0, :t, :t)"
+    )
+    with migrated_engine.begin() as conn:
+        conn.execute(
+            sa.text("INSERT INTO workspaces (id, name, created_at, updated_at) VALUES (:id, 'W', :t, :t)"),
+            {"id": workspace, "t": now},
+        )
+        conn.execute(
+            sa.text(
+                "INSERT INTO apps (id, workspace_id, name, draft_prompt, created_at, updated_at) "
+                "VALUES (:id, :ws, 'Support', '', :t, :t)"
+            ),
+            {"id": app, "ws": workspace, "t": now},
+        )
+        for key, owner in ((kept, app), (orphan, None)):
+            conn.execute(insert, {"id": key, "ws": workspace, "app": owner, "variants": json.dumps(old), "t": now})
+
+    command.upgrade(config, "head")
+    with migrated_engine.connect() as conn:
+        found = {r.id: r.variants for r in conn.execute(sa.text("SELECT id, variants FROM evaluation_runs"))}
+    assert found[kept] == [{"kind": "agent", "app_id": str(app), "name": "Support", **old[0]}]
+    assert found[orphan][0]["name"] == "Support"
+
+    command.downgrade(config, "d7b3f5a81c42")
+    with migrated_engine.connect() as conn:
+        rows = conn.execute(sa.text("SELECT id, app_id, app_name, variants FROM evaluation_runs")).all()
+    assert {(r.id, r.app_id, r.app_name) for r in rows} == {(kept, app, "Support"), (orphan, None, "Support")}
+    assert all(r.variants == old for r in rows)
+    command.upgrade(config, "head")

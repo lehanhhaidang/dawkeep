@@ -30,6 +30,7 @@ const TRIGGERS: RunTrigger[] = [
   "mcp",
   "error",
   "test",
+  "evaluation",
 ];
 const DAYS = [1, 7, 30] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;

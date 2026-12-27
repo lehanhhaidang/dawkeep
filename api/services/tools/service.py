@@ -168,7 +168,7 @@ class ToolService:
             description=description,
             parameters=plugin.model_parameters(tool, context),
             invoke=invoke,
-            asks=asks,
+            asks=asks if plugin.can_ask(tool) else None,
             admin=spec.admin,
         )
 

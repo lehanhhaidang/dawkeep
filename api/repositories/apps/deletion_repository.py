@@ -109,10 +109,9 @@ def _uses(session: Session, workspace_id: WorkspaceId, app_id: AppId, tools: Map
         .order_by(App.name)
     )
     evaluations = (
-        select(EvaluationRun.id, EvaluationRun.dataset_name)
+        select(EvaluationRun.id, EvaluationRun.dataset_name, EvaluationRun.variants)
         .where(
             EvaluationRun.workspace_id == workspace_id,
-            EvaluationRun.app_id == app_id,
             EvaluationRun.status.in_(UNFINISHED_EVALUATIONS),
         )
         .order_by(EvaluationRun.created_at)
@@ -120,7 +119,12 @@ def _uses(session: Session, workspace_id: WorkspaceId, app_id: AppId, tools: Map
     return (
         *_workflows(session, workspace_id, app_id, frozenset(tools.values())),
         *(AppUse(AppUseKind.AGENT, key, name) for key, name in session.execute(callers)),
-        *(AppUse(AppUseKind.EVALUATION, key, name) for key, name in session.execute(evaluations)),
+        # Few run at once, so their variants are looked through here.
+        *(
+            AppUse(AppUseKind.EVALUATION, key, name)
+            for key, name, variants in session.execute(evaluations)
+            if any(variant.get("app_id") == str(app_id) for variant in variants)
+        ),
     )
 
 

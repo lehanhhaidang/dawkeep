@@ -21,7 +21,7 @@ from services.chat.contracts import (
     RunToolsets,
 )
 from services.chat.service import ChatRunService
-from services.evaluation.run_contracts import AnswerResult, Variant
+from services.evaluation.run_contracts import AgentVariant, AnswerResult
 from services.retrieval.contracts import Requester
 
 logger = logging.getLogger(__name__)
@@ -35,7 +35,7 @@ UNEXPECTED = "internal_error"
 class VariantConfig:
     """`ChatConfigSource` that always answers with one variant. No prompt version: it may not be a published one."""
 
-    variant: Variant
+    variant: AgentVariant
 
     def resolve(self, owner: Owner) -> ChatConfig:  # noqa: ARG002 - the port passes the owner
         return ChatConfig(
@@ -63,7 +63,7 @@ class AgentAnswers:
     chat: ChatRunService
     conversations: ConversationStore
 
-    def ask(self, owner: Owner, scope: str, variant: Variant, question: str, *, use_tools: bool) -> AnswerResult:
+    def ask(self, owner: Owner, scope: str, variant: AgentVariant, question: str, *, use_tools: bool) -> AnswerResult:
         """Never raises for a run that fails: its error code is on the result. `scope` marks the conversation."""
         toolsets = self.chat.toolsets
         if toolsets is not None and not use_tools:
@@ -85,6 +85,7 @@ def _result(run: RunRecord) -> AnswerResult:
     return AnswerResult(
         answer=without_citations(run.answer, run.sources),
         contexts=tuple(source.content for source in run.sources),
+        documents=tuple(source.document_name for source in run.sources),
         tools=tuple(call.tool for call in run.tool_calls),
         error_code=(run.error_code or UNEXPECTED) if failed else None,
         input_tokens=run.usage.input_tokens,

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from domain.workflows.graph import triggers_of
 from enums.apps import AppUseKind
 from enums.tools import ToolSource
-from enums.workflows import RunTrigger, WorkflowRunStatus
+from enums.workflows import TRIALS, RunTrigger, WorkflowRunStatus
 from libs.caller import AccountId, AdminCaller, WorkspaceId
 from libs.clock import utcnow
 from models import (
@@ -94,7 +94,7 @@ class SqlWorkflowStore:
                 .where(
                     WorkflowRun.workspace_id == workspace_id,
                     WorkflowRun.workflow_id == Workflow.id,
-                    WorkflowRun.trigger != RunTrigger.TEST,
+                    WorkflowRun.trigger.not_in(TRIALS),
                     WorkflowRun.status != WorkflowRunStatus.SKIPPED,
                 )
                 .order_by(WorkflowRun.created_at.desc())

@@ -5,7 +5,7 @@ import pytest
 from adapters.workflows.spreadsheets import Spreadsheets
 from enums.evaluation import QuestionFileProblem
 from services.evaluation.question_files import read_questions, template
-from services.evaluation.run_contracts import InvalidQuestionFileError, Question
+from services.evaluation.run_contracts import Expectations, InvalidQuestionFileError, Question
 from services.files import checks
 
 BOOKS = Spreadsheets()
@@ -76,3 +76,21 @@ def test_a_workbook_that_unpacks_to_too_much_is_too_large(monkeypatch: pytest.Mo
         read(BOOKS.write([["question"], ["Hi"]]), "q.xlsx")
 
     assert raised.value.reason is QuestionFileProblem.TOO_LARGE
+
+
+def test_a_question_may_say_what_checks_look_for() -> None:
+    data = (
+        "question,Must contain,expected_documents,expected_label\nPhạt bao nhiêu?,Điều 301; 8%;;8%,Luật,luat\nHi,,,\n"
+    )
+
+    questions, ignored = read(data.encode())
+
+    wanted = Expectations(("Điều 301", "8%"), ("Luật",), "luat")
+    assert questions == [Question("Phạt bao nhiêu?", expectations=wanted), Question("Hi")]
+    assert ignored == ()
+
+
+def test_too_many_texts_to_look_for_are_refused() -> None:
+    texts = ";".join(str(n) for n in range(21))
+    with pytest.raises(InvalidQuestionFileError):
+        read(f"question,must_contain\nHi,{texts}\n".encode())

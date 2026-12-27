@@ -1,6 +1,7 @@
 import {
   Bot,
   CalendarClock,
+  ClipboardCheck,
   ClipboardList,
   FlaskConical,
   KeyRound,
@@ -31,6 +32,7 @@ export const TRIGGER_ICONS: Record<RunTrigger, LucideIcon> = {
   api: KeyRound,
   mcp: Plug,
   error: TriangleAlert,
+  evaluation: ClipboardCheck,
 };
 
 /** Every morning at 8, in the admin's own time zone. */

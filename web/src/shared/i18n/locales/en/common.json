@@ -221,7 +221,14 @@
     "workflow_in_use": "This workflow is still in use. Stop using it there first.",
     "workflow_tool_not_found": "This tool no longer exists.",
     "workflow_tool_invalid": "Choose a workflow, and fill in the name and description.",
-    "workflow_already_tool": "This workflow is already offered as a tool."
+    "workflow_already_tool": "This workflow is already offered as a tool.",
+    "workflow_takes_no_question": "This workflow takes neither chat messages nor a text field, so it cannot be asked a question.",
+    "question_field_needed": "Choose the field of the workflow that takes the question.",
+    "workflow_needs_other_inputs": "This workflow has other required fields, which an evaluation cannot fill in.",
+    "workflow_waits_for_person": "This workflow waits for a person, and nobody answers during an evaluation.",
+    "confirmation_required": "Confirm first that the steps of the workflows really run.",
+    "missing_expectations": "A chosen check reads something that no question of this set has. Add it to the questions, or remove the check.",
+    "handoff_unavailable": "This evaluation was made before Dawkeep kept what a package needs. Run it again to export it."
   },
   "nav": {
     "label": "Main",
@@ -2066,7 +2073,8 @@
       "api": "API",
       "mcp": "MCP",
       "agent": "Agent",
-      "sse": "Event stream"
+      "sse": "Event stream",
+      "evaluation": "Evaluation"
     },
     "fields": {
       "model": "Model",
@@ -2673,7 +2681,7 @@
   },
   "evaluation": {
     "title": "Evaluation",
-    "description": "Ask an agent a list of questions and score its answers, or compare two prompts or models.",
+    "description": "Ask agents and workflows the same questions, score their answers, and see which does better.",
     "runs": "Evaluations",
     "empty": "No evaluations yet. Upload a question set, then start one.",
     "variant": "Variant {{name}}",
@@ -2698,7 +2706,8 @@
       "pending": "Waiting",
       "running": "Answering…",
       "done": "No score",
-      "failed": "Failed"
+      "failed": "Failed",
+      "asked": "Workflow running…"
     },
     "failures": {
       "judge_not_configured": "The judge's provider has no credentials any more. Add them, then continue.",
@@ -2715,14 +2724,21 @@
       "tool_limit_reached": "The agent used too many tool calls.",
       "scoring_failed": "The answer could not be scored because of an unexpected error.",
       "interrupted": "The worker stopped twice while answering.",
-      "internal_error": "Something went wrong while answering."
+      "internal_error": "Something went wrong while answering.",
+      "agent_deleted": "The agent was deleted.",
+      "workflow_deleted": "The workflow was deleted.",
+      "workflow_stopped": "The workflow run was stopped.",
+      "workflow_gave_no_answer": "The workflow ended without saying anything.",
+      "answer_timed_out": "The workflow took too long and was stopped.",
+      "invalid_inputs": "The workflow does not accept this question in that field."
     },
     "problems": {
-      "missing_contexts": "the agent used no knowledge",
+      "missing_contexts": "no knowledge was used",
       "missing_expected_answer": "no expected answer",
       "judge_failed": "the judge failed",
       "embedding_failed": "the embedding model failed",
-      "no_score": "the judge gave no score"
+      "no_score": "the judge gave no score",
+      "no_answer": "no answer, only a search"
     },
     "groups": {
       "answer": "The answer",
@@ -2760,7 +2776,7 @@
     },
     "sets": {
       "title": "Question sets",
-      "description": "An Excel or CSV file with a column “question” and, if you have them, “expected_answer” and “criteria”.",
+      "description": "An Excel or CSV file with a column “question”. Optional columns are in the template.",
       "empty": "No question sets yet. Upload a file, write a new set, or generate one from documents.",
       "template": "Download template",
       "upload": "Upload questions",
@@ -2808,27 +2824,34 @@
       },
       "withCriterion": "{{count}} with a criterion",
       "criterion": "Criterion of this question (optional)",
-      "criterionHint": "One sentence the answer has to meet, for example: Mentions project X."
+      "criterionHint": "One sentence the answer has to meet, for example: Mentions project X.",
+      "forChecks": "For checks without a judge (optional)",
+      "forChecksHint": "Only used when an evaluation chooses such a check.",
+      "mustContain": "Must contain",
+      "documents": "Documents to find",
+      "onePerLine": "One per line.",
+      "label": "Label",
+      "labelHint": "What a chosen step of a workflow has to give, for example: contract."
     },
     "new": {
       "title": "New evaluation",
       "description": "Every question is asked in a new conversation, without memory.",
-      "subject": "What to test",
-      "subjectHint": "The agent answers with its own knowledge.",
+      "subject": "Questions",
+      "subjectHint": "Every variant below gets the same questions.",
       "agent": "Agent",
       "chooseAgent": "Choose an agent",
       "questions": "Question set",
       "chooseQuestions": "Choose a question set",
       "noSets": "Upload a question set first.",
-      "useTools": "Let the agent use its tools",
+      "useTools": "Let the agents use their tools",
       "useToolsHint": "Tools really run, once per question that needs them: a tool that sends messages sends them. Calls that need approval are refused. Turned off, the agent only reads its knowledge.",
-      "answersWith": "Answers with",
+      "answersWith": "What to test",
       "prompt": "Prompt",
       "publishedPrompt": "The published prompt",
       "customPrompt": "Another prompt",
       "customPromptHint": "Starts from the agent's draft. The agent itself does not change.",
       "agentModel": "The agent's model",
-      "compare": "Compare with another prompt or model",
+      "compare": "Add a variant to compare",
       "scoring": "How to score",
       "scoringHint": "Scores run from 0 to 1, and higher is better. Your own criteria are passed or failed.",
       "needsExpected": "This question set has no expected answers.",
@@ -2838,16 +2861,21 @@
       "embeddingHint": "Measures how close two texts are in meaning.",
       "chooseModel": "Choose a provider",
       "start": "Start",
-      "cost": "The agent gives {{answers}} answers. Scoring takes about {{calls}} judge calls.",
       "gaps": {
-        "agent": "Choose an agent.",
         "questions": "Choose a question set.",
         "prompt": "Write the prompt to try.",
-        "sameVariants": "The two variants are the same. Change the prompt or the model of one.",
-        "metrics": "Choose at least one score or write a criterion.",
+        "sameVariants": "Two variants are the same. Change one of them.",
+        "metrics": "Choose at least one score, criterion, or check.",
         "judge": "Choose the judge model.",
         "embedding": "Choose the embedding model.",
-        "sameCriteria": "Two criteria are the same. Change or remove one."
+        "sameCriteria": "Two criteria are the same. Change or remove one.",
+        "approach": "Choose what each variant asks, and how it searches.",
+        "checking": "Checking the workflow…",
+        "workflow": "One of the workflows cannot be asked like this.",
+        "confirm": "Confirm that the steps of the workflows really run.",
+        "questionField": "Choose the field of the workflow that takes the question.",
+        "checks": "Fill in the setting of each check.",
+        "sameChecks": "Two checks are the same. Change or remove one."
       },
       "criteria": "Your own criteria",
       "criteriaHint": "One sentence each. The judge says for every answer whether it meets them, and why.",
@@ -2856,19 +2884,52 @@
       "criterion": "Criterion {{number}}",
       "criterionExample": "Politely declines questions outside its scope",
       "addCriterion": "Add criterion",
-      "removeCriterion": "Remove criterion {{number}}"
+      "removeCriterion": "Remove criterion {{number}}",
+      "kind": "Kind",
+      "workflow": "Workflow",
+      "chooseWorkflow": "Choose a workflow",
+      "version": "Version",
+      "questionField": "Field that takes the question",
+      "questionFieldHint": "The other fields of the Start step stay empty.",
+      "chooseField": "Choose a field",
+      "baselineHint": "The others are compared with this one.",
+      "confirmActions": "These steps really run, once per question: {{steps}}",
+      "costWorkflows": "{{runs}} of them are workflow runs, whose model calls are not known beforehand.",
+      "workflowProblems": {
+        "waits": "Nobody answers a workflow during an evaluation, but these steps wait for a person: {{steps}}.",
+        "noQuestion": "This workflow takes neither chat messages nor a text field, so it cannot be asked a question.",
+        "otherInputs": "This workflow has other required fields, which an evaluation cannot fill in."
+      },
+      "knowledge": "Search only",
+      "knowledgeBases": "Knowledge bases",
+      "noKnowledgeBases": "No knowledge base yet.",
+      "searchHint": "Only searches: no answer is written and no chat model is called. Compare bases with other chunking or embedding this way.",
+      "method": "Search method",
+      "methods": {
+        "hybrid": "Hybrid",
+        "vector": "Vector",
+        "full_text": "Keywords"
+      },
+      "topK": "Passages (Top K)",
+      "threshold": "Score threshold (optional)",
+      "repeats": "Ask each question",
+      "repeatsHint": "Models do not always answer the same. More times show how steady they are, and cost as many times more.",
+      "times_one": "Once",
+      "times_other": "{{count}} times",
+      "costSearches": "{{searches}} of them only search; each embeds the question once.",
+      "costAnswers": "The variants give {{answers}} answers.",
+      "costJudge": "Scoring takes about {{calls}} judge calls.",
+      "costNoJudge": "Checks cost no judge calls."
     },
     "result": {
       "metric": "Average score",
-      "difference": "B against A",
-      "byQuestion": "By question",
       "counts": "{{better}} better, {{worse}} worse, {{same}} same",
       "scored_one": "{{count}} scored",
       "scored_other": "{{count}} scored",
-      "tokens": "Tokens of the answers",
+      "tokens": "Tokens per answer",
       "latency": "Average time",
       "seconds": "{{value}} s",
-      "prompts": "Prompts used",
+      "prompts": "What was asked",
       "withoutTools": "Ran without tools, except reading the knowledge.",
       "questions": "Questions",
       "expected": "Expected answer",
@@ -2883,12 +2944,23 @@
       "criterion": "Criterion",
       "ofQuestions": "Criteria of single questions",
       "passed": "{{passed}} of {{judged}} passed",
-      "verdictCounts": "{{better}} only B passed, {{worse}} only A passed, {{same}} same",
+      "verdictCounts": "{{better}} only {{name}} passed, {{worse}} only A passed, {{same}} same",
       "criteriaMet": "{{passed}} of {{judged}} criteria met",
-      "onlyFailed": "Only questions that failed a criterion ({{count}})",
+      "onlyFailed": "Only questions that failed a criterion or check ({{count}})",
       "pass": "Pass",
       "fail": "Fail",
-      "notJudged": "Not judged"
+      "notJudged": "Not judged",
+      "baseline": "Differences are against A, only over questions both answered. “Clear” means that chance alone would rarely make such a difference; with fewer than 6 questions nothing is clear. Tokens and time compare the averages.",
+      "openWorkflow": "Open the workflow",
+      "openRun": "Open the run",
+      "usageOfAnswer": "{{seconds}} s · {{tokens}} tokens",
+      "clear": "Clear",
+      "chance": "Could be chance",
+      "steady": "{{share}} of questions steady",
+      "spread": "±{{value}} between repeats",
+      "repeated_one": "asked once",
+      "repeated_other": "asked {{count}} times each",
+      "onlySearch": "Only searched, no answer."
     },
     "generate": {
       "title": "Generate from documents",
@@ -2945,6 +3017,86 @@
         "blocked_address": "The model's address is blocked by the network policy.",
         "internal_error": "It stopped because of an unexpected error."
       }
+    },
+    "draftVersion": "Draft",
+    "searchDetail": "{{method}}, {{count}} passages",
+    "checks": {
+      "title": "Checks without a judge",
+      "hint": "Rules that cost nothing and always decide the same way. A question without what a check reads is left out.",
+      "check": "Check {{number}}",
+      "add": "Add check",
+      "remove": "Remove check {{number}}",
+      "text": "Text",
+      "seconds": "Seconds",
+      "tokens": "Tokens",
+      "schema": "JSON Schema (optional)",
+      "schemaHint": "An object. Empty accepts any JSON.",
+      "step": "Step",
+      "chooseStep": "Choose a step",
+      "noSteps": "Choose a workflow first.",
+      "path": "Value",
+      "met": "{{passed}} of {{checked}} checks passed",
+      "kinds": {
+        "must_contain": {
+          "name": "Contains the question's texts",
+          "hint": "Every text in the question's “Must contain”."
+        },
+        "contains": {
+          "name": "Contains a text",
+          "hint": "Upper and lower case do not matter."
+        },
+        "not_contains": {
+          "name": "Does not contain a text",
+          "hint": "Upper and lower case do not matter."
+        },
+        "equals_expected": {
+          "name": "Is the expected answer",
+          "hint": "Word for word, except for case and spaces."
+        },
+        "json": {
+          "name": "Is JSON",
+          "hint": "The whole answer, and nothing around it."
+        },
+        "max_seconds": {
+          "name": "Is fast enough",
+          "hint": "The time a person would have waited."
+        },
+        "max_tokens": {
+          "name": "Uses few tokens",
+          "hint": "What went into the models and came out, for one answer."
+        },
+        "found_documents": {
+          "name": "Finds the right documents",
+          "hint": "Every document in the question's “Documents to find”."
+        },
+        "step_gives": {
+          "name": "A step gives the right label",
+          "hint": "A step of a workflow gives the question's “Label”, for example of a classification."
+        }
+      },
+      "details": {
+        "missing": "Missing: {{detail}}",
+        "problem": "{{detail}}",
+        "found": "Was: {{detail}}"
+      }
+    },
+    "handoff": {
+      "open": "Hand over",
+      "title": "Hand over to a real product",
+      "hint": "Makes a package of plain files that explains one approach to a person or a coding agent: how it works, its prompts, what Dawkeep did silently, and what was measured. No model is called.",
+      "variant": "Approach to hand over",
+      "problem": "What is the product for?",
+      "problemHint": "Who uses it, and for what. Empty fields are marked “Not given”, so nobody guesses.",
+      "rejected": "Why not the others?",
+      "rejectedHint": "Keeps the next team from trying them again.",
+      "needs": "What must it do that Dawkeep cannot?",
+      "needsHint": "For example sign-in, load, or a link to another system.",
+      "questions": "Include the test questions",
+      "questionsHint": "Lets the new product be measured the same way. Real questions may hold names and private details.",
+      "preview": "Preview",
+      "download": "Download",
+      "files": "Files",
+      "warning": "Read the files before you share them. Known keys are removed, but not a key or customer data typed into a prompt."
     }
   },
   "signUp": {

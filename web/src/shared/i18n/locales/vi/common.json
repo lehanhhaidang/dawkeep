@@ -221,7 +221,14 @@
     "workflow_in_use": "Workflow này đang được dùng. Hãy gỡ nó ở nơi đang dùng trước.",
     "workflow_tool_not_found": "Công cụ này không còn tồn tại.",
     "workflow_tool_invalid": "Hãy chọn workflow và điền tên, mô tả.",
-    "workflow_already_tool": "Workflow này đã là công cụ rồi."
+    "workflow_already_tool": "Workflow này đã là công cụ rồi.",
+    "workflow_takes_no_question": "Workflow này không nhận tin nhắn chat, cũng không có ô chữ nào, nên không hỏi được.",
+    "question_field_needed": "Hãy chọn ô của workflow nhận câu hỏi.",
+    "workflow_needs_other_inputs": "Workflow này còn ô bắt buộc khác mà đánh giá không điền được.",
+    "workflow_waits_for_person": "Workflow này phải chờ người, mà khi đánh giá không có ai trả lời.",
+    "confirmation_required": "Hãy xác nhận trước là các bước của workflow sẽ chạy thật.",
+    "missing_expectations": "Có kiểm tra cần thông tin mà không câu hỏi nào trong bộ này có. Hãy bổ sung vào câu hỏi, hoặc bỏ kiểm tra đó.",
+    "handoff_unavailable": "Lần đánh giá này có từ trước khi Dawkeep lưu đủ thông tin để xuất. Hãy chạy lại rồi xuất."
   },
   "nav": {
     "label": "Chính",
@@ -2066,7 +2073,8 @@
       "api": "API",
       "mcp": "MCP",
       "agent": "Agent",
-      "sse": "Luồng sự kiện"
+      "sse": "Luồng sự kiện",
+      "evaluation": "Đánh giá"
     },
     "fields": {
       "model": "Model",
@@ -2667,7 +2675,7 @@
   },
   "evaluation": {
     "title": "Đánh giá",
-    "description": "Hỏi agent một danh sách câu hỏi rồi chấm điểm câu trả lời, hoặc so sánh hai prompt hay hai model.",
+    "description": "Hỏi agent và workflow cùng một bộ câu hỏi, chấm điểm câu trả lời, xem bên nào làm tốt hơn.",
     "runs": "Các lần đánh giá",
     "empty": "Chưa có lần đánh giá nào. Tải lên một bộ câu hỏi rồi bắt đầu.",
     "variant": "Phương án {{name}}",
@@ -2692,7 +2700,8 @@
       "pending": "Đang chờ",
       "running": "Đang trả lời…",
       "done": "Không có điểm",
-      "failed": "Lỗi"
+      "failed": "Lỗi",
+      "asked": "Workflow đang chạy…"
     },
     "failures": {
       "judge_not_configured": "Nhà cung cấp của model chấm không còn khoá truy cập. Thêm lại rồi bấm Chạy tiếp.",
@@ -2709,14 +2718,21 @@
       "tool_limit_reached": "Agent gọi công cụ quá nhiều lần.",
       "scoring_failed": "Không chấm được câu trả lời vì lỗi ngoài dự kiến.",
       "interrupted": "Worker bị dừng hai lần khi đang trả lời.",
-      "internal_error": "Có lỗi khi đang trả lời."
+      "internal_error": "Có lỗi khi đang trả lời.",
+      "agent_deleted": "Agent đã bị xoá.",
+      "workflow_deleted": "Workflow đã bị xoá.",
+      "workflow_stopped": "Lần chạy workflow đã bị dừng.",
+      "workflow_gave_no_answer": "Workflow kết thúc mà không trả lời gì.",
+      "answer_timed_out": "Workflow chạy quá lâu nên đã bị dừng.",
+      "invalid_inputs": "Workflow không nhận câu hỏi này ở ô đã chọn."
     },
     "problems": {
-      "missing_contexts": "agent không dùng tài liệu nào",
+      "missing_contexts": "không dùng tài liệu nào",
       "missing_expected_answer": "không có đáp án mong đợi",
       "judge_failed": "model chấm bị lỗi",
       "embedding_failed": "model embedding bị lỗi",
-      "no_score": "model chấm không cho điểm"
+      "no_score": "model chấm không cho điểm",
+      "no_answer": "không có câu trả lời, chỉ tìm kiếm"
     },
     "groups": {
       "answer": "Câu trả lời",
@@ -2754,7 +2770,7 @@
     },
     "sets": {
       "title": "Bộ câu hỏi",
-      "description": "File Excel hoặc CSV có cột “question”, thêm cột “expected_answer” và “criteria” nếu có.",
+      "description": "File Excel hoặc CSV có cột “question”. Các cột không bắt buộc có trong file mẫu.",
       "empty": "Chưa có bộ câu hỏi nào. Tải file lên, tự viết hoặc sinh từ tài liệu.",
       "template": "Tải file mẫu",
       "upload": "Tải câu hỏi lên",
@@ -2802,27 +2818,34 @@
       },
       "withCriterion": "{{count}} câu có tiêu chí",
       "criterion": "Tiêu chí của câu này (không bắt buộc)",
-      "criterionHint": "Một câu mà câu trả lời phải đạt, ví dụ: Có nhắc đến dự án X."
+      "criterionHint": "Một câu mà câu trả lời phải đạt, ví dụ: Có nhắc đến dự án X.",
+      "forChecks": "Cho các kiểm tra không cần model chấm (không bắt buộc)",
+      "forChecksHint": "Chỉ dùng khi lần đánh giá có chọn kiểm tra tương ứng.",
+      "mustContain": "Phải có",
+      "documents": "Tài liệu cần tìm ra",
+      "onePerLine": "Mỗi dòng một mục.",
+      "label": "Nhãn",
+      "labelHint": "Kết quả đúng của một bước trong workflow, ví dụ: hop_dong."
     },
     "new": {
       "title": "Đánh giá mới",
       "description": "Mỗi câu được hỏi trong một hội thoại mới, không nhớ câu trước.",
-      "subject": "Kiểm tra gì",
-      "subjectHint": "Agent trả lời bằng kho tri thức của nó.",
+      "subject": "Câu hỏi",
+      "subjectHint": "Mọi phương án bên dưới nhận cùng một bộ câu hỏi.",
       "agent": "Agent",
       "chooseAgent": "Chọn agent",
       "questions": "Bộ câu hỏi",
       "chooseQuestions": "Chọn bộ câu hỏi",
       "noSets": "Hãy tải lên một bộ câu hỏi trước.",
-      "useTools": "Cho agent dùng công cụ",
+      "useTools": "Cho các agent dùng công cụ",
       "useToolsHint": "Công cụ chạy thật với từng câu hỏi cần đến: công cụ gửi tin sẽ gửi tin thật. Lệnh cần duyệt bị từ chối. Khi tắt, agent chỉ đọc kho tri thức.",
-      "answersWith": "Trả lời bằng",
+      "answersWith": "Kiểm tra gì",
       "prompt": "Prompt",
       "publishedPrompt": "Prompt đang chạy",
       "customPrompt": "Prompt khác",
       "customPromptHint": "Lấy sẵn từ bản nháp của agent. Bản thân agent không bị thay đổi.",
       "agentModel": "Model của agent",
-      "compare": "So sánh với prompt hoặc model khác",
+      "compare": "Thêm phương án để so sánh",
       "scoring": "Chấm thế nào",
       "scoringHint": "Điểm từ 0 đến 1, càng cao càng tốt. Tiêu chí riêng thì chỉ có đạt hoặc không đạt.",
       "needsExpected": "Bộ câu hỏi này không có đáp án mong đợi.",
@@ -2832,16 +2855,21 @@
       "embeddingHint": "Đo mức độ gần nghĩa của hai đoạn văn.",
       "chooseModel": "Chọn nhà cung cấp",
       "start": "Bắt đầu",
-      "cost": "Agent trả lời {{answers}} lượt. Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
       "gaps": {
-        "agent": "Hãy chọn agent.",
         "questions": "Hãy chọn bộ câu hỏi.",
         "prompt": "Hãy viết prompt muốn thử.",
-        "sameVariants": "Hai phương án đang giống nhau. Hãy đổi prompt hoặc model của một bên.",
-        "metrics": "Hãy chọn ít nhất một loại điểm hoặc viết một tiêu chí.",
+        "sameVariants": "Có hai phương án giống nhau. Hãy đổi một bên.",
+        "metrics": "Hãy chọn ít nhất một điểm, một tiêu chí hoặc một kiểm tra.",
         "judge": "Hãy chọn model chấm điểm.",
         "embedding": "Hãy chọn model embedding.",
-        "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái."
+        "sameCriteria": "Hai tiêu chí đang giống nhau. Hãy sửa hoặc bỏ một cái.",
+        "approach": "Hãy chọn mỗi phương án hỏi gì, và tìm kiếm thế nào.",
+        "checking": "Đang kiểm tra workflow…",
+        "workflow": "Có workflow chưa hỏi được với lựa chọn hiện tại.",
+        "confirm": "Hãy xác nhận các bước của workflow sẽ chạy thật.",
+        "questionField": "Hãy chọn ô của workflow nhận câu hỏi.",
+        "checks": "Hãy điền đủ cài đặt của từng kiểm tra.",
+        "sameChecks": "Có hai kiểm tra giống nhau. Hãy đổi hoặc bỏ một cái."
       },
       "criteria": "Tiêu chí riêng",
       "criteriaHint": "Mỗi tiêu chí một câu. Model chấm xem từng câu trả lời có đạt không và nêu lý do.",
@@ -2850,19 +2878,52 @@
       "criterion": "Tiêu chí {{number}}",
       "criterionExample": "Từ chối lịch sự khi câu hỏi ngoài phạm vi",
       "addCriterion": "Thêm tiêu chí",
-      "removeCriterion": "Bỏ tiêu chí {{number}}"
+      "removeCriterion": "Bỏ tiêu chí {{number}}",
+      "kind": "Loại",
+      "workflow": "Workflow",
+      "chooseWorkflow": "Chọn workflow",
+      "version": "Phiên bản",
+      "questionField": "Ô nhận câu hỏi",
+      "questionFieldHint": "Các ô khác của bước Start để trống.",
+      "chooseField": "Chọn ô",
+      "baselineHint": "Các phương án khác được so với phương án này.",
+      "confirmActions": "Các bước này chạy thật, mỗi câu hỏi một lần: {{steps}}",
+      "costWorkflows": "Trong đó {{runs}} lượt là chạy workflow, không biết trước tốn bao nhiêu lượt gọi model.",
+      "workflowProblems": {
+        "waits": "Khi đánh giá không có ai trả lời workflow, mà các bước này phải chờ người: {{steps}}.",
+        "noQuestion": "Workflow này không nhận tin nhắn chat, cũng không có ô chữ nào, nên không hỏi được.",
+        "otherInputs": "Workflow này còn ô bắt buộc khác mà đánh giá không điền được."
+      },
+      "knowledge": "Chỉ tìm kiếm",
+      "knowledgeBases": "Kho tri thức",
+      "noKnowledgeBases": "Chưa có kho tri thức nào.",
+      "searchHint": "Chỉ tìm kiếm: không viết câu trả lời, không gọi model chat. Dùng để so các kho có cách cắt đoạn hoặc embedding khác nhau.",
+      "method": "Cách tìm",
+      "methods": {
+        "hybrid": "Kết hợp",
+        "vector": "Vector",
+        "full_text": "Từ khoá"
+      },
+      "topK": "Số đoạn (Top K)",
+      "threshold": "Ngưỡng điểm (không bắt buộc)",
+      "repeats": "Hỏi mỗi câu",
+      "repeatsHint": "Model không phải lúc nào cũng trả lời giống nhau. Hỏi nhiều lần để biết nó ổn định tới đâu, và tốn gấp bấy nhiêu lần.",
+      "times_one": "1 lần",
+      "times_other": "{{count}} lần",
+      "costSearches": "Trong đó {{searches}} lượt chỉ tìm kiếm, mỗi lượt embedding câu hỏi một lần.",
+      "costAnswers": "Các phương án trả lời {{answers}} lượt.",
+      "costJudge": "Chấm điểm tốn khoảng {{calls}} lượt gọi model chấm.",
+      "costNoJudge": "Các kiểm tra không gọi model chấm."
     },
     "result": {
       "metric": "Điểm trung bình",
-      "difference": "B so với A",
-      "byQuestion": "Theo từng câu",
       "counts": "{{better}} tốt hơn, {{worse}} kém hơn, {{same}} bằng",
       "scored_one": "{{count}} câu",
       "scored_other": "{{count}} câu",
-      "tokens": "Token trả lời",
+      "tokens": "Token mỗi câu trả lời",
       "latency": "Thời gian trung bình",
       "seconds": "{{value}} giây",
-      "prompts": "Prompt đã dùng",
+      "prompts": "Đã hỏi cái gì",
       "withoutTools": "Chạy không dùng công cụ, trừ việc đọc kho tri thức.",
       "questions": "Từng câu hỏi",
       "expected": "Đáp án mong đợi",
@@ -2877,12 +2938,23 @@
       "criterion": "Tiêu chí",
       "ofQuestions": "Tiêu chí của từng câu hỏi",
       "passed": "{{passed}}/{{judged}} đạt",
-      "verdictCounts": "{{better}} chỉ B đạt, {{worse}} chỉ A đạt, {{same}} như nhau",
+      "verdictCounts": "{{better}} chỉ {{name}} đạt, {{worse}} chỉ A đạt, {{same}} như nhau",
       "criteriaMet": "đạt {{passed}}/{{judged}} tiêu chí",
-      "onlyFailed": "Chỉ hiện câu không đạt tiêu chí ({{count}})",
+      "onlyFailed": "Chỉ hiện câu trượt tiêu chí hoặc kiểm tra ({{count}})",
       "pass": "Đạt",
       "fail": "Không đạt",
-      "notJudged": "Chưa chấm được"
+      "notJudged": "Chưa chấm được",
+      "baseline": "Chênh lệch là so với A, chỉ tính các câu cả hai cùng trả lời. “Rõ ràng” nghĩa là may rủi hiếm khi tạo ra chênh lệch như vậy; dưới 6 câu thì không có gì là rõ ràng. Token và thời gian so theo trung bình.",
+      "openWorkflow": "Mở workflow",
+      "openRun": "Mở lần chạy",
+      "usageOfAnswer": "{{seconds}} giây · {{tokens}} token",
+      "clear": "Rõ ràng",
+      "chance": "Có thể do may rủi",
+      "steady": "{{share}} số câu ổn định",
+      "spread": "±{{value}} giữa các lần hỏi",
+      "repeated_one": "hỏi một lần",
+      "repeated_other": "mỗi câu hỏi {{count}} lần",
+      "onlySearch": "Chỉ tìm kiếm, không có câu trả lời."
     },
     "generate": {
       "title": "Sinh từ tài liệu",
@@ -2939,6 +3011,86 @@
         "blocked_address": "Địa chỉ của model bị chính sách mạng chặn.",
         "internal_error": "Đã dừng vì lỗi ngoài dự kiến."
       }
+    },
+    "draftVersion": "Bản nháp",
+    "searchDetail": "{{method}}, {{count}} đoạn",
+    "checks": {
+      "title": "Kiểm tra không cần model chấm",
+      "hint": "Luật miễn phí, lần nào cũng cho cùng kết quả. Câu hỏi thiếu thông tin mà luật cần thì không tính.",
+      "check": "Kiểm tra {{number}}",
+      "add": "Thêm kiểm tra",
+      "remove": "Bỏ kiểm tra {{number}}",
+      "text": "Cụm từ",
+      "seconds": "Số giây",
+      "tokens": "Số token",
+      "schema": "JSON Schema (không bắt buộc)",
+      "schemaHint": "Phải là một object. Để trống thì chấp nhận mọi JSON.",
+      "step": "Bước",
+      "chooseStep": "Chọn bước",
+      "noSteps": "Hãy chọn workflow trước.",
+      "path": "Giá trị",
+      "met": "đạt {{passed}} trên {{checked}} kiểm tra",
+      "kinds": {
+        "must_contain": {
+          "name": "Có đủ cụm từ của câu hỏi",
+          "hint": "Mọi cụm từ trong mục “Phải có” của câu hỏi."
+        },
+        "contains": {
+          "name": "Có một cụm từ",
+          "hint": "Không phân biệt hoa thường."
+        },
+        "not_contains": {
+          "name": "Không có một cụm từ",
+          "hint": "Không phân biệt hoa thường."
+        },
+        "equals_expected": {
+          "name": "Đúng y câu trả lời mong muốn",
+          "hint": "Từng chữ, chỉ bỏ qua hoa thường và khoảng trắng."
+        },
+        "json": {
+          "name": "Là JSON",
+          "hint": "Cả câu trả lời, không có gì bao quanh."
+        },
+        "max_seconds": {
+          "name": "Đủ nhanh",
+          "hint": "Thời gian người dùng phải chờ."
+        },
+        "max_tokens": {
+          "name": "Ít token",
+          "hint": "Tổng token vào và ra của các model, cho một câu trả lời."
+        },
+        "found_documents": {
+          "name": "Tìm ra đúng tài liệu",
+          "hint": "Mọi tài liệu trong mục “Tài liệu cần tìm ra” của câu hỏi."
+        },
+        "step_gives": {
+          "name": "Một bước ra đúng nhãn",
+          "hint": "Một bước của workflow cho ra “Nhãn” của câu hỏi, ví dụ bước phân loại."
+        }
+      },
+      "details": {
+        "missing": "Thiếu: {{detail}}",
+        "problem": "{{detail}}",
+        "found": "Thực tế: {{detail}}"
+      }
+    },
+    "handoff": {
+      "open": "Bàn giao",
+      "title": "Bàn giao sang sản phẩm thật",
+      "hint": "Tạo một gói file văn bản giải thích một phương án cho người hoặc AI viết code: nó chạy thế nào, prompt, những gì Dawkeep tự làm ngầm, và kết quả đo. Không gọi model nào.",
+      "variant": "Phương án muốn bàn giao",
+      "problem": "Sản phẩm dùng để làm gì?",
+      "problemHint": "Ai dùng, dùng vào việc gì. Ô bỏ trống sẽ ghi “Not given” để không ai tự đoán.",
+      "rejected": "Vì sao không chọn các phương án kia?",
+      "rejectedHint": "Để nhóm sau không thử lại từ đầu.",
+      "needs": "Cần gì mà Dawkeep không làm được?",
+      "needsHint": "Ví dụ đăng nhập, lượng truy cập, nối với hệ thống khác.",
+      "questions": "Kèm bộ câu hỏi đã dùng để đo",
+      "questionsHint": "Để đo sản phẩm mới theo cùng một cách. Câu hỏi thật có thể có tên và thông tin riêng.",
+      "preview": "Xem trước",
+      "download": "Tải về",
+      "files": "Các file",
+      "warning": "Hãy đọc các file trước khi gửi đi. Khoá đã biết được bỏ ra, nhưng khoá hoặc dữ liệu khách hàng gõ thẳng trong prompt thì không."
     }
   },
   "signUp": {

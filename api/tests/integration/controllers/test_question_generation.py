@@ -184,8 +184,7 @@ def world(client: TestClient, migrated_engine: Engine) -> World:
 def _run_body(world: World, set_id: str) -> dict[str, Any]:
     return {
         "question_set_id": set_id,
-        "app_id": world.app["id"],
-        "variants": [{}],
+        "variants": [{"kind": "agent", "app_id": world.app["id"]}],
         "metrics": ["context_relevance"],
         "judge": MODEL,
     }

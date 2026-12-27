@@ -35,7 +35,7 @@ from domain.workflows.scheduling import Finished, next_nodes
 from domain.workflows.service_catalog import SERVICES
 from domain.workflows.values import VariableMissingError, all_or_any, evaluate_rule, fill, fill_all, resolve
 from enums.audit import AuditAction, AuditActor
-from enums.workflows import Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
+from enums.workflows import TRIALS, Effect, NodeRunStatus, NodeType, RunTrigger, WorkflowRunStatus
 from libs.caller import AdminCaller, WorkspaceId
 from libs.rate_limits import RATE_LIMIT_WINDOW_SECONDS, RateLimitedError, RateLimiter, RateRule, rate_limit_key
 from services.audit.contracts import AuditLog, NewAuditEvent
@@ -90,6 +90,7 @@ from services.workflows.run_contracts import (
     RunSummary,
     StartRequest,
     TooManyRunsError,
+    TrialStart,
     UnknownAction,
     WebhookBodyError,
     WebhookNotFoundError,
@@ -578,6 +579,29 @@ class WorkflowRunService:
         execution = {"chat": str(start.report.conversation_id)}
         return self._start_called(start, RunTrigger.CHAT, execution, start.report)
 
+    def start_trial(self, trial: TrialStart) -> WorkflowRunId:
+        """Queue a run of the evaluation's copy of a graph, whether or not the workflow is on. The same `run_id`
+        again is the run it started. Raises `InvalidInputsError`, `TooManyRunsError`, or `WorkflowNotFoundError`."""
+        if self.runs.load(trial.run_id) is not None:
+            return trial.run_id
+        self.workflows.get(trial.workspace_id, trial.workflow_id)
+        try:
+            graph = parse(trial.graph, len(trial.graph.get("nodes", [])) or 1)
+        except GraphShapeError as error:
+            raise InvalidGraphError(error.reason) from error
+        inputs, message = {}, {**NO_MESSAGE}
+        if trial.field is None:
+            message = message_of(trial.question)
+        else:
+            inputs = _checked_inputs(graph, {trial.field: trial.question})
+        target = TriggerTarget(trial.workspace_id, trial.workflow_id, True, trial.version, None)
+        try:
+            return self._start_system(
+                target, graph, RunTrigger.EVALUATION, reserved_id=trial.run_id, inputs=inputs, message=message
+            )
+        except AlreadyQueuedError:
+            return trial.run_id
+
     def _callable(self, workspace_id: WorkspaceId, workflow_id: WorkflowId) -> tuple[TriggerTarget, Graph]:
         summary = self.workflows.get(workspace_id, workflow_id).summary
         if not summary.enabled or summary.published_version is None:
@@ -994,7 +1018,7 @@ class WorkflowRunService:
             graph=graph,
             ports=ports,
             chat=UUID(chat) if (chat := run.execution.get("chat")) else None,
-            is_test=run.summary.trigger is RunTrigger.TEST,
+            is_test=run.summary.trigger in TRIALS,
         )
         execute = partial(self._contain, run, node, step, nodes) if is_container(node) else None
         return self._try(run, node, step, execute or partial(self._execute, run, node, step, earlier), inside)

@@ -72,6 +72,9 @@ class NativeToolPlugin:
             return ToolOutcome.error(ToolErrorCode.INVALID_ARGUMENTS, f"Unknown tool {invocation.tool}.")
         return handler(invocation)
 
+    def can_ask(self, tool: str) -> bool:
+        return tool in self._askers
+
     def asks(self, invocation: ToolInvocation) -> InputAsk | ToolOutcome | None:
         """What the call must ask before it runs (spec P4-01); None for a tool that asks nothing."""
         asker = self._askers.get(invocation.tool)

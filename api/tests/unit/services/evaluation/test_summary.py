@@ -1,5 +1,8 @@
 """Means per variant and the comparison of two variants (spec P7-02, item 6)."""
 
+from collections.abc import Sequence
+from types import SimpleNamespace
+from typing import Any, cast
 from uuid import uuid4
 
 import pytest
@@ -7,9 +10,19 @@ import pytest
 from enums.evaluation import AnswerStatus, MetricName, ScoreProblem
 from services.evaluation.contracts import Verdict
 from services.evaluation.run_contracts import AnswerId, AnswerResult, StoredAnswer
-from services.evaluation.summary import VerdictComparison, VerdictCount, summarize
+from services.evaluation.summary import EvaluationSummary, VerdictComparison, VerdictCount
+from services.evaluation.summary import summarize as summarize_evaluation
 
 METRIC = MetricName.ANSWER_CORRECTNESS
+
+
+def summarize(
+    answers: Sequence[StoredAnswer], metrics: Sequence[MetricName], criteria: int, variants: int
+) -> EvaluationSummary:
+    evaluation = SimpleNamespace(
+        metrics=metrics, criteria=("x",) * criteria, checks=(), variants=(None,) * variants, certainty=()
+    )
+    return summarize_evaluation(cast(Any, evaluation), answers)
 
 
 def answer(position: int, variant: int, score: float | None, *, failed: bool = False) -> StoredAnswer:
@@ -90,8 +103,22 @@ def test_only_questions_judged_for_both_variants_count_in_the_comparison() -> No
     assert first.verdicts == (VerdictCount(0, passed=3, judged=4), VerdictCount(None, passed=1, judged=1))
     assert second.verdicts == (VerdictCount(0, passed=2, judged=3), VerdictCount(None, passed=1, judged=1))
     assert summary.criteria_comparison == (
-        VerdictComparison(0, compared=3, better=1, worse=1, same=1),
-        VerdictComparison(None, compared=1, better=0, worse=0, same=1),
+        VerdictComparison(1, 0, compared=3, better=1, worse=1, same=1),
+        VerdictComparison(1, None, compared=1, better=0, worse=0, same=1),
     )
     # An answer that could not be judged is no fail.
     assert summary.failed_criteria == 2
+
+
+def test_every_variant_is_compared_with_the_first() -> None:
+    scores = {1: (0.5, 0.9, 0.1, 0.5), 2: (0.5, 0.7, None, 0.5)}
+    answers = [answer(position, variant, s) for position, row in scores.items() for variant, s in enumerate(row)]
+
+    summary = summarize(answers, [METRIC], 0, 4)
+
+    assert len(summary.variants) == 4
+    assert [(c.variant, c.compared, c.better, c.worse, c.same) for c in summary.comparison] == [
+        (1, 2, 2, 0, 0),
+        (2, 1, 0, 1, 0),
+        (3, 2, 0, 0, 2),
+    ]

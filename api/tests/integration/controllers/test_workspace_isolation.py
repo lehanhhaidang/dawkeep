@@ -160,6 +160,8 @@ GRAPH = {
 CHUNKING = {"chunking": {"mode": "general"}}
 NIL = "00000000-0000-0000-0000-000000000000"
 BODIES: dict[str, Any] = {
+    "POST /evaluation/runs/{evaluation_id}/handoff": {"variant": 0},
+    "POST /evaluation/runs/{evaluation_id}/handoff/archive": {"variant": 0},
     "PUT /system/workspaces/{workspace_id}/lock": {"locked": True},
     "PUT /system/workspaces/{workspace_id}/quotas": {"agents": 1},
     "POST /system/workspaces/{workspace_id}/models": {
@@ -503,8 +505,7 @@ class Seeder:
         set_id = self.call("POST", "/evaluation/question-sets", files=questions, data={"name": "Basics"})["id"]
         run = {
             "question_set_id": set_id,
-            "app_id": self.app,
-            "variants": [{}],
+            "variants": [{"kind": "agent", "app_id": self.app}],
             "metrics": ["context_relevance"],
             "judge": {"provider": "openai", "model": "gpt-judge"},
         }

@@ -14,3 +14,6 @@ class EvaluationSettings(BaseSettings):
     EVALUATION_PARALLEL_ROWS: int = Field(
         default=4, gt=0, le=32, description="Answers one evaluation asks for at the same time."
     )
+    EVALUATION_WORKFLOW_TIMEOUT_SECONDS: int = Field(
+        default=600, gt=0, description="A workflow that has not answered a question after this long is stopped."
+    )

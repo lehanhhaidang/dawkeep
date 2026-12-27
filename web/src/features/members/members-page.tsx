@@ -39,7 +39,7 @@ export function MembersPage() {
       ) : null}
       {members.data ? (
         <ListCard>
-          <div className="overflow-x-scroll">
+          <div className="relative overflow-x-scroll">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-foreground/3 text-xs text-muted">
                 <tr>

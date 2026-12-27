@@ -9,6 +9,7 @@ import secrets
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from pathlib import Path
 from uuid import UUID
 
@@ -34,6 +35,7 @@ from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
 from adapters.evaluation.question_writer import PydanticAIQuestionWriter
 from adapters.evaluation.ragas.orchestration import RetryPolicy
 from adapters.evaluation.ragas.scorer import RagasScorer
+from adapters.evaluation.statistics import ScipyStatistics
 from adapters.external_knowledge.http_gateway import HttpExternalGateway
 from adapters.ingestion.redis_progress import RedisIndexingCancelStore, RedisIndexingProgressStore, RedisLostWorkerStore
 from adapters.knowledge_graph.lightrag_engine import DatabaseAddress, LightRagEngine
@@ -131,6 +133,7 @@ from repositories.evaluation.evaluation_repository import SqlEvaluationStore
 from repositories.evaluation.generation_repository import SqlQuestionGenerationStore
 from repositories.evaluation.passage_repository import SqlPassageSource
 from repositories.evaluation.question_set_repository import SqlQuestionSetStore
+from repositories.evaluation.snapshot_repository import SqlSnapshotSource
 from repositories.external_knowledge.external_api_repository import SqlExternalApiStore
 from repositories.files.upload_limits_repository import SqlUploadLimitsStore
 from repositories.http_credentials.credential_repository import SqlHttpCredentialStore
@@ -189,6 +192,8 @@ from services.deployments.contracts import RateLimitCeilings
 from services.deployments.service import DeploymentService
 from services.embeddings.service import EmbeddingService
 from services.evaluation.agent_answers import AgentAnswers
+from services.evaluation.handoff import HandoffService
+from services.evaluation.knowledge_answers import KnowledgeAnswers
 from services.evaluation.question_generation import QuestionGenerationService, QuestionGenerationWorker
 from services.evaluation.runs import EvaluationRunService, QuestionSetService
 from services.evaluation.service import EvaluationService
@@ -246,6 +251,7 @@ from services.workflows.agents import WorkflowAgentService
 from services.workflows.answers import PublicAnswers
 from services.workflows.bots import WorkflowBotService
 from services.workflows.chats import ChatAnswers, ChatReplies, WorkflowChatService
+from services.workflows.evaluation import WorkflowTrials
 from services.workflows.listeners import WorkflowListeners
 from services.workflows.packages import Choice, WorkflowPackages
 from services.workflows.questions import ChatQuestions
@@ -364,6 +370,7 @@ class ApplicationServices:
     question_sets: QuestionSetService
     evaluation_runs: EvaluationRunService
     evaluation_worker: EvaluationWorker
+    handoffs: HandoffService
     question_generation: QuestionGenerationService
     question_generation_worker: QuestionGenerationWorker
     knowledge: KnowledgeService
@@ -680,7 +687,9 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         embeddings=embeddings,
         managed=lent_models,
     )
-    evaluation = _evaluation_slice(settings, limits, session_factory, redis, chat_runs, chat_store, scoring)
+    evaluation = _evaluation_slice(
+        settings, limits, session_factory, redis, chat_runs, chat_store, scoring, workflow.trials
+    )
     generation = _generation_slice(
         settings,
         limits,
@@ -837,6 +846,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         question_sets=evaluation.question_sets,
         evaluation_runs=evaluation.runs,
         evaluation_worker=evaluation.worker,
+        handoffs=evaluation.handoffs,
         question_generation=generation.service,
         question_generation_worker=generation.worker,
         knowledge=KnowledgeService(
@@ -886,6 +896,7 @@ class _EvaluationSlice:
     question_sets: QuestionSetService
     runs: EvaluationRunService
     worker: EvaluationWorker
+    handoffs: HandoffService
 
 
 def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the evaluation slice
@@ -896,12 +907,14 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
     chat_runs: ChatRunService,
     conversations: SqlChatStore,
     scoring: EvaluationService,
+    trials: WorkflowTrials,
 ) -> _EvaluationSlice:
     question_sets, store = SqlQuestionSetStore(session_factory), SqlEvaluationStore(session_factory)
     queue = CeleryEvaluationQueue(settings.REDIS_URL)
     return _EvaluationSlice(
         scoring=scoring,
         question_sets=QuestionSetService(question_sets, Spreadsheets(), lambda: limits().questions_per_set),
+        handoffs=HandoffService(store, trials),
         runs=EvaluationRunService(
             store=store,
             question_sets=question_sets,
@@ -911,6 +924,8 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             queue=queue,
             workbooks=Spreadsheets(),
             max_active=lambda: limits().evaluations_at_once,
+            workflows=trials,
+            snapshots=SqlSnapshotSource(session_factory),
         ),
         worker=EvaluationWorker(
             store=store,
@@ -919,6 +934,10 @@ def _evaluation_slice(  # noqa: PLR0913 - composition root helper wiring the eva
             lock=RedisEvaluationLock(redis),
             queue=queue,
             parallel=settings.EVALUATION_PARALLEL_ROWS,
+            workflows=trials,
+            searches=KnowledgeAnswers(trials.runs.steps.knowledge),
+            statistics=ScipyStatistics(),
+            workflow_timeout=timedelta(seconds=settings.EVALUATION_WORKFLOW_TIMEOUT_SECONDS),
         ),
     )
 
@@ -1160,6 +1179,8 @@ class WorkflowSlice:
     resources: WorkflowResources
     packages: WorkflowPackages
     runs: WorkflowRunService
+    trials: WorkflowTrials
+    """Its workflows as an evaluation asks them."""
     requests: WorkflowRequestService
     connections: ConnectionService
     """Built with the workflows because Send nodes deliver through it (spec P4-08)."""
@@ -1338,6 +1359,7 @@ def _workflow_slice(
         resources=resources,
         packages=WorkflowPackages(workflows, store, choices, settings.WORKFLOW_PACKAGE_MAX_BYTES),
         runs=runs,
+        trials=WorkflowTrials(store, runs, parts.chat_store),
         requests=WorkflowRequestService(inbox=requests, continue_after=runs.continue_after, clock=utcnow),
         chats=WorkflowChatService(chat_messages, runs, answers, questions),
         questions=questions,

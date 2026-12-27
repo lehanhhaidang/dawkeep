@@ -37,6 +37,7 @@ from tests.integration.controllers.test_playground import _signed_in_app
 
 URL = "/console/api/evaluation"
 CSV = "question,expected_answer\nOne?,1\nTwo?,2\nThree?,\n"
+CHANCE = {"clear": False, "low": None, "high": None}
 JUDGE = {"provider": "openai", "model": "gpt-judge"}
 
 
@@ -94,6 +95,10 @@ class Queue:
     def enqueue(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId) -> None:
         self.queued.append((workspace_id, evaluation_id))
 
+    def enqueue_later(self, workspace_id: WorkspaceId, evaluation_id: EvaluationId, seconds: int) -> None:
+        del seconds
+        self.enqueue(workspace_id, evaluation_id)
+
 
 class World:
     def __init__(self, client: TestClient) -> None:
@@ -120,14 +125,14 @@ class World:
             f"{URL}/question-sets", data={"name": name}, files={"file": ("q.csv", content.encode())}, headers=self.csrf
         )
 
+    def agent_variant(self, **changes: Any) -> dict[str, Any]:
+        return {"kind": "agent", "app_id": self.app["id"], **changes}
+
     def body(self, set_id: str, **changes: Any) -> dict[str, Any]:
-        return {
-            "question_set_id": set_id,
-            "app_id": self.app["id"],
-            "variants": [{}],
-            "metrics": ["context_relevance"],
-            "judge": JUDGE,
-        } | changes
+        """`variants` of agents may leave out what they all share."""
+        variants = [v if "kind" in v else self.agent_variant(**v) for v in changes.pop("variants", [{}])]
+        body = {"question_set_id": set_id, "variants": variants, "metrics": ["context_relevance"], "judge": JUDGE}
+        return body | changes
 
     def start(self, set_id: str, **changes: Any) -> Any:
         return self.client.post(f"{URL}/runs", json=self.body(set_id, **changes), headers=self.csrf)
@@ -171,7 +176,8 @@ def test_two_variants_are_answered_scored_and_compared(world: World, migrated_en
     )
     assert started.status_code == 201, started.text
     run = started.json()
-    assert (run["status"], run["answers"], run["models"]) == ("pending", 6, ["gpt-test", "gpt-other"])
+    assert (run["status"], run["answers"]) == ("pending", 6)
+    assert [a["model"]["model"] for a in run["approaches"]] == ["gpt-test", "gpt-other"]
     assert world.work() == [Progress.MORE] * 3 + [Progress.DONE]
 
     detail = world.detail(run["id"])
@@ -179,12 +185,14 @@ def test_two_variants_are_answered_scored_and_compared(world: World, migrated_en
     assert [v["prompt"] for v in detail["variants"]] == ["Published words.", "Better."]
     assert [v["means"][0]["mean"] for v in detail["variants"]] == pytest.approx([0.4, 0.9])
     assert detail["comparison"][0] | {"difference": None} == {
+        "variant": 1,
         "metric": "context_recall",
         "compared": 3,
         "difference": None,
         "better": 3,
         "worse": 0,
         "same": 0,
+        "certainty": {"clear": False, "low": None, "high": None},
     }
     assert {r.model for r in world.agent.requests} == {"gpt-test", "gpt-other"}
     assert all(r.history == [] and not r.can_pause for r in world.agent.requests)
@@ -275,7 +283,7 @@ def test_a_model_that_is_gone_ends_it_before_paying_for_answers(world: World) ->
     ("changes", "status", "code"),
     [
         ({"question_set_id": str(UUID(int=1))}, 404, "question_set_not_found"),
-        ({"app_id": str(UUID(int=1))}, 404, "app_not_found"),
+        ({"variants": [{"app_id": str(UUID(int=1))}]}, 404, "app_not_found"),
         ({"judge": None}, 422, "judge_not_configured"),
         ({"metrics": ["semantic_similarity"]}, 422, "embedding_required"),
         ({"metrics": ["context_recall"]}, 422, "missing_expected_answers"),
@@ -351,6 +359,9 @@ def test_a_set_is_written_by_hand(world: World) -> None:
         "question": "Uno?",
         "expected_answer": None,
         "criterion": None,
+        "must_contain": [],
+        "expected_documents": [],
+        "expected_label": None,
         "source": None,
     }
     assert world.edit("DELETE", f"{set_id}/questions/{second['id']}").status_code == 204
@@ -433,13 +444,15 @@ def test_criteria_are_judged_compared_and_exported(world: World) -> None:
 
     detail = world.detail(run["id"])
     assert (detail["status"], detail["criteria"], detail["comparison"]) == ("completed", ["Better."], [])
-    assert [v["verdicts"] for v in detail["variants"]] == [
-        [{"criterion": 0, "passed": 0, "judged": 3}, {"criterion": None, "passed": 1, "judged": 2}],
-        [{"criterion": 0, "passed": 3, "judged": 3}, {"criterion": None, "passed": 2, "judged": 2}],
+    assert [
+        [(v["criterion"], v["passed"], v["judged"]) for v in found["verdicts"]] for found in detail["variants"]
+    ] == [
+        [(0, 0, 3), (None, 1, 2)],
+        [(0, 3, 3), (None, 2, 2)],
     ]
     assert detail["criteria_comparison"] == [
-        {"criterion": 0, "compared": 3, "better": 3, "worse": 0, "same": 0},
-        {"criterion": None, "compared": 2, "better": 1, "worse": 0, "same": 1},
+        {"variant": 1, "criterion": 0, "compared": 3, "better": 3, "worse": 0, "same": 0, "certainty": CHANCE},
+        {"variant": 1, "criterion": None, "compared": 2, "better": 1, "worse": 0, "same": 1, "certainty": CHANCE},
     ]
     assert detail["failed_criteria"] == 3
 

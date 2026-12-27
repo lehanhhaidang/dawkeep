@@ -12,6 +12,7 @@ import {
   uploadWorkflowFileMutation,
   type TableSchema,
 } from "@/shared/api";
+import { saveBlob } from "@/shared/save-blob";
 import { Button, Disclosure, Field, FileButton, FormError, Input } from "@/shared/ui";
 import {
   ChoiceSetting,
@@ -223,14 +224,6 @@ export function WorkflowFileLinks({ value }: { value: unknown }) {
       {failed ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
     </>
   );
-}
-
-export function saveBlob(data: Blob, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(data);
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 const FILE_FORMATS = [

@@ -13,7 +13,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Webhook, with or without a reply | **Data:** filter, sort, merge, summarize, remove duplicates, Python code, and more |
 | Public form | **Files and data:** HTTP request, data tables, spreadsheets, archives, RSS |
 | Message to a bot, widget, or API | **People:** ask an admin, ask the person chatting, send a message |
-| Agent, API key, or MCP client | **Services:** see [Service integrations](11-service-integrations.md) |
+| Agent, API key, MCP client, or an [evaluation](13-evaluation.md) | **Services:** see [Service integrations](11-service-integrations.md) |
 | Stream of events (SSE) | |
 | Failure of another workflow | |
 
@@ -65,6 +65,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | `_after_end` is safe to repeat, because a dead worker may leave it undone | The same file |
 | A waiting step frees its worker instead of sleeping in it | `NodeWaitingError` |
 | The API and the editor find the same problems in a graph | `api/tests/fixtures/workflow_checks.json`, tested on both sides |
+| Test runs and runs of evaluations leave no trace outside, except for writing steps an admin confirmed | `TRIALS` in `enums/workflows.py` |
 | Who is chatting comes from the stored run, never from a model's arguments | `start.caller` |
 
 ### What changes together

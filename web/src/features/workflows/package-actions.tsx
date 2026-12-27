@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { exportWorkflowPackageOptions } from "@/shared/api";
+import { saveBlob } from "@/shared/save-blob";
 import { Button, DialogRoot, DialogContent, DialogClose, FormError } from "@/shared/ui";
-import { saveBlob } from "./resource-settings";
 export { ImportWorkflowButton } from "@/features/workflow-packages";
 
 export function ExportWorkflowButton({

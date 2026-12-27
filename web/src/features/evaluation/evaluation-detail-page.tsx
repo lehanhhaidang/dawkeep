@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +19,8 @@ import {
 } from "@/shared/ui";
 
 import { AnswerRows } from "./answer-rows";
+import { approachNames, useApproachDetail } from "./approach-name";
+import { ChecksTable } from "./checks-table";
 import { CriteriaTable } from "./criteria-table";
 import {
   isActive,
@@ -27,6 +30,7 @@ import {
   useResumeEvaluation,
 } from "./evaluation-queries";
 import { QUIET_LINK_BUTTON_CLASS, STATUS_TONES, VARIANT_NAMES } from "./evaluation-style";
+import { HandoffDialog } from "./handoff-dialog";
 import { ScoreTable } from "./score-table";
 
 /** One evaluation: how far it is, its scores, and every answer. */
@@ -35,7 +39,7 @@ export function EvaluationDetailPage({ evaluationId }: { evaluationId: string })
   const errorText = useApiErrorText();
   const evaluation = useEvaluation(evaluationId);
   const name = evaluation.data
-    ? `${evaluation.data.app_name} · ${evaluation.data.question_set_name}`
+    ? `${approachNames(evaluation.data.approaches)} · ${evaluation.data.question_set_name}`
     : "…";
   return (
     <>
@@ -79,6 +83,9 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
         }
         description={[
           t("evaluation.progress", { done: evaluation.done, total: evaluation.answers }),
+          evaluation.repeats > 1
+            ? t("evaluation.result.repeated", { count: evaluation.repeats })
+            : null,
           evaluation.failed > 0 ? t("evaluation.failed", { count: evaluation.failed }) : null,
           evaluation.judge
             ? t("evaluation.judgeUse", {
@@ -111,6 +118,7 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
             >
               {t("evaluation.download")}
             </a>
+            {active ? null : <HandoffDialog evaluation={evaluation} />}
             {active ? null : (
               <ConfirmButton
                 variant="ghost"
@@ -134,6 +142,7 @@ function Result({ evaluation, name }: { evaluation: EvaluationDetailResponse; na
         {evaluation.status === "failed" ? <FailureText code={evaluation.error_code} /> : null}
       </FormError>
       <ScoreTable evaluation={evaluation} />
+      <ChecksTable evaluation={evaluation} />
       <CriteriaTable evaluation={evaluation} />
       <Prompts evaluation={evaluation} />
       <AnswerRows evaluation={evaluation} />
@@ -154,6 +163,7 @@ function FailureText({ code }: { code: string | null }) {
 
 function Prompts({ evaluation }: { evaluation: EvaluationDetailResponse }) {
   const { t } = useTranslation();
+  const detail = useApproachDetail();
   const compares = evaluation.variants.length > 1;
   return (
     <Disclosure title={t("evaluation.result.prompts")}>
@@ -165,9 +175,19 @@ function Prompts({ evaluation }: { evaluation: EvaluationDetailResponse }) {
           >
             <span className="text-xs font-medium text-muted">
               {compares ? `${t("evaluation.variant", { name: VARIANT_NAMES[index] })} · ` : null}
-              {variant.model.model}
+              {variant.approach.name} · {detail(variant.approach)}
             </span>
-            <p className="break-words whitespace-pre-wrap">{variant.prompt}</p>
+            {variant.approach.kind === "agent" ? (
+              <p className="break-words whitespace-pre-wrap">{variant.prompt}</p>
+            ) : null}
+            {variant.approach.kind === "workflow" && variant.approach.id ? (
+              <Link
+                href={ROUTES.workflow(variant.approach.id)}
+                className="w-fit text-primary hover:underline"
+              >
+                {t("evaluation.result.openWorkflow")}
+              </Link>
+            ) : null}
           </div>
         ))}
       </div>

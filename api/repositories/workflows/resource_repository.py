@@ -16,7 +16,7 @@ from domain.workflows.collections import matches_type
 from domain.workflows.marks import Mark, mark_text, read_mark
 from domain.workflows.resource_nodes import Operation, Table, TableSchema
 from domain.workflows.rows import token
-from enums.workflows import Keep, NodeType, RunTrigger
+from enums.workflows import TRIALS, Keep, NodeType
 from libs.caller import WorkspaceId
 from models import (
     Workflow,
@@ -209,7 +209,7 @@ class SqlResourceStore:
         try:
             with self.sessions.begin() as session:
                 owner = _owner(session, ws, run)
-                if owner.trigger == RunTrigger.TEST:
+                if owner.trigger in TRIALS:
                     return True
                 digest = _digest([node, key])
                 earlier = session.scalar(
@@ -258,7 +258,7 @@ class SqlResourceStore:
         try:
             with self.sessions.begin() as session:
                 owner = _owner(session, ws, run)
-                if owner.trigger == RunTrigger.TEST or not marks:
+                if owner.trigger in TRIALS or not marks:
                     return [True] * len(marks)
                 row = _mark(session, ws, owner.workflow_id, node)
                 if row is None:

@@ -4,32 +4,90 @@ import type {
   MetricResponse,
   QuestionSetResponse,
   StartEvaluationBody,
-  VariantBody,
+  WorkflowFactsResponse,
 } from "@/shared/api";
+
+import { checkBody, type CheckDraft } from "./check-draft";
+
+export type AgentDraft = {
+  kind: "agent";
+  appId: string | null;
+  /** Null keeps what the agent runs with. */
+  prompt: string | null;
+  model: EvaluationModelBody | null;
+};
+export type WorkflowDraft = {
+  kind: "workflow";
+  workflowId: string | null;
+  /** Null is the draft. */
+  version: number | null;
+  /** Null lets the API take the only field there is, or a chat message. */
+  questionField: string | null;
+};
+export type KnowledgeDraft = {
+  kind: "knowledge";
+  baseIds: string[];
+  method: "hybrid" | "vector" | "full_text";
+  /** As typed. */
+  topK: string;
+  threshold: string;
+};
+/** `id` keeps the fields of a variant with it when another one is removed. */
+export type VariantDraft = { id: number } & (AgentDraft | WorkflowDraft | KnowledgeDraft);
 
 /** What the admin has filled in so far. */
 export type EvaluationDraft = {
-  appId: string | null;
   setId: string | null;
-  variants: VariantBody[];
+  /** The first is the baseline. */
+  variants: VariantDraft[];
   metrics: MetricName[];
   /** As typed: blank ones are left out when the evaluation starts. */
   criteria: string[];
+  checks: CheckDraft[];
+  repeats: number;
   judge: EvaluationModelBody | null;
   embedding: EvaluationModelBody | null;
   useTools: boolean;
+  /** The admin knows that writing steps of the workflows really run. */
+  confirmActions: boolean;
+};
+
+export const EMPTY_AGENT: AgentDraft = { kind: "agent", appId: null, prompt: null, model: null };
+export const EMPTY_WORKFLOW: WorkflowDraft = {
+  kind: "workflow",
+  workflowId: null,
+  version: null,
+  questionField: null,
+};
+
+export const EMPTY_KNOWLEDGE: KnowledgeDraft = {
+  kind: "knowledge",
+  baseIds: [],
+  method: "hybrid",
+  topK: "5",
+  threshold: "",
 };
 
 export const EMPTY_DRAFT: EvaluationDraft = {
-  appId: null,
   setId: null,
-  variants: [{}],
+  variants: [{ id: 0, ...EMPTY_AGENT }],
   metrics: [],
   criteria: [],
+  checks: [],
+  repeats: 1,
   judge: null,
   embedding: null,
   useTools: true,
+  confirmActions: false,
 };
+
+/** Another variant of the same kind, asking the same agent or workflow until the admin changes it. */
+export function withAnother(variants: readonly VariantDraft[]): VariantDraft[] {
+  const last = variants.at(-1);
+  const id = Math.max(-1, ...variants.map((variant) => variant.id)) + 1;
+  if (last && last.kind !== "agent") return [...variants, { ...last, id }];
+  return [...variants, { ...EMPTY_AGENT, id, appId: last?.appId ?? null }];
+}
 
 /** The chosen metrics that can score `set`: a set without expected answers rules some out. */
 export function usableMetrics(
@@ -47,6 +105,8 @@ export function usableMetrics(
 /** The API's limits. */
 export const MAX_CRITERIA = 5;
 export const MAX_CRITERION = 500;
+export const MAX_VARIANTS = 4;
+export const REPEATS = [1, 3, 5, 10] as const;
 
 export function writtenCriteria(draft: EvaluationDraft): string[] {
   return draft.criteria.map((text) => text.trim().replace(/\s+/g, " ")).filter(Boolean);
@@ -65,9 +125,15 @@ export function needsJudge(
   );
 }
 
-export type EvaluationCost = { answers: number; judgeCalls: number };
+export type EvaluationCost = {
+  answers: number;
+  judgeCalls: number;
+  workflowRuns: number;
+  /** Of the answers, how many only search. */
+  searches: number;
+};
 
-/** How many answers and, roughly, how many judge calls the evaluation takes. */
+/** How many answers and, roughly, how many judge calls the evaluation takes. What a workflow run calls is not known. */
 export function costOf(
   draft: EvaluationDraft,
   metrics: readonly MetricResponse[],
@@ -75,47 +141,124 @@ export function costOf(
 ): EvaluationCost {
   const calls = (metric: MetricResponse) =>
     metric.judge_calls * (metric.needs_expected_answer ? set.with_expected_answer : set.questions);
+  const sum = (some: readonly MetricResponse[]) =>
+    some.reduce((total, metric) => total + calls(metric), 0);
   const criteria = writtenCriteria(draft).length * set.questions + set.with_criterion;
-  const perVariant = metrics.reduce((sum, metric) => sum + calls(metric), criteria);
+  const written = sum(metrics) + criteria;
+  // A search has no answer to judge, only passages.
+  const searched = sum(metrics.filter((metric) => metric.group === "retrieval"));
+  const count = (kind: VariantDraft["kind"]) =>
+    draft.variants.filter((variant) => variant.kind === kind).length;
+  const searches = count("knowledge");
   return {
-    answers: set.questions * draft.variants.length,
-    judgeCalls: perVariant * draft.variants.length,
+    answers: set.questions * draft.variants.length * draft.repeats,
+    judgeCalls:
+      (written * (draft.variants.length - searches) + searched * searches) * draft.repeats,
+    workflowRuns: set.questions * count("workflow") * draft.repeats,
+    searches: set.questions * searches * draft.repeats,
   };
 }
 
-function sameVariants([first, second]: readonly VariantBody[]): boolean {
-  return (
-    first !== undefined &&
-    second !== undefined &&
-    (first.prompt ?? null) === (second.prompt ?? null) &&
-    first.model?.provider === second.model?.provider &&
-    first.model?.model === second.model?.model
-  );
+/** Why a workflow cannot be asked as it is chosen now. */
+export type WorkflowProblem = "waits" | "noQuestion" | "otherInputs" | "questionField";
+
+export function workflowProblem(
+  facts: WorkflowFactsResponse,
+  questionField: string | null,
+): WorkflowProblem | null {
+  if (facts.waits.length > 0) return "waits";
+  if (facts.takes_chat && questionField === null) return null;
+  if (facts.text_fields.length === 0) return "noQuestion";
+  const field = questionField ?? facts.default_field;
+  if (!field || !facts.text_fields.includes(field)) return "questionField";
+  return facts.required_fields.some((name) => name !== field) ? "otherInputs" : null;
+}
+
+type VariantBody = StartEvaluationBody["variants"][number];
+
+function bodyOf(variant: VariantDraft): VariantBody | null {
+  if (variant.kind === "agent") {
+    const { appId, prompt, model } = variant;
+    return appId ? { kind: "agent", app_id: appId, prompt, model } : null;
+  }
+  if (variant.kind === "knowledge") {
+    const topK = Number(variant.topK);
+    const threshold = variant.threshold.trim() === "" ? null : Number(variant.threshold);
+    if (variant.baseIds.length === 0 || !Number.isInteger(topK) || topK < 1 || topK > 20) {
+      return null;
+    }
+    if (threshold !== null && !(threshold >= 0 && threshold <= 1)) return null;
+    return {
+      kind: "knowledge",
+      knowledge_base_ids: variant.baseIds,
+      method: variant.method,
+      top_k: topK,
+      score_threshold: threshold,
+    };
+  }
+  const { workflowId, version, questionField } = variant;
+  return workflowId
+    ? { kind: "workflow", workflow_id: workflowId, version, question_field: questionField }
+    : null;
 }
 
 export type DraftGap =
-  | "agent"
+  | "approach"
   | "questions"
   | "prompt"
   | "sameVariants"
+  | "checking"
+  | "workflow"
+  | "questionField"
+  | "confirm"
   | "metrics"
+  | "checks"
+  | "sameChecks"
   | "sameCriteria"
   | "judge"
   | "embedding";
+
+/** What is missing in the variants. `facts` holds what the API found about each workflow variant, by its id. */
+function variantGap(
+  draft: EvaluationDraft,
+  facts: ReadonlyMap<number, WorkflowFactsResponse>,
+): DraftGap | null {
+  const bodies = draft.variants.map(bodyOf);
+  if (bodies.includes(null)) return "approach";
+  if (draft.variants.some((v) => v.kind === "agent" && v.prompt?.trim() === "")) return "prompt";
+  if (new Set(bodies.map((body) => JSON.stringify(body))).size < bodies.length) {
+    return "sameVariants";
+  }
+  const workflows = draft.variants.filter((variant) => variant.kind === "workflow");
+  if (workflows.some((variant) => !facts.has(variant.id))) return "checking";
+  const problems = workflows.map((v) => workflowProblem(facts.get(v.id)!, v.questionField));
+  if (problems.some((problem) => problem !== null && problem !== "questionField")) {
+    return "workflow";
+  }
+  if (problems.includes("questionField")) return "questionField";
+  const writes = workflows.some((variant) => facts.get(variant.id)!.writes.length > 0);
+  return writes && !draft.confirmActions ? "confirm" : null;
+}
 
 /** The first thing still missing, or the request to send. */
 export function requestOf(
   draft: EvaluationDraft,
   metrics: readonly MetricResponse[],
   set: QuestionSetResponse | undefined,
+  facts: ReadonlyMap<number, WorkflowFactsResponse> = new Map(),
 ): { gap: DraftGap } | { body: StartEvaluationBody } {
-  if (!draft.appId) return { gap: "agent" };
+  const gap = variantGap(draft, facts);
+  if (gap === "approach") return { gap };
   if (!draft.setId) return { gap: "questions" };
-  if (draft.variants.some((variant) => variant.prompt?.trim() === "")) return { gap: "prompt" };
-  if (sameVariants(draft.variants)) return { gap: "sameVariants" };
+  if (gap) return { gap };
   const criteria = writtenCriteria(draft);
   const judged = needsJudge(draft, metrics, set);
-  if (metrics.length === 0 && !judged) return { gap: "metrics" };
+  const checks = draft.checks.map(checkBody);
+  if (metrics.length === 0 && !judged && checks.length === 0) return { gap: "metrics" };
+  if (checks.includes(null)) return { gap: "checks" };
+  if (new Set(checks.map((check) => JSON.stringify(check))).size < checks.length) {
+    return { gap: "sameChecks" };
+  }
   if (new Set(criteria.map((text) => text.toLowerCase())).size < criteria.length) {
     return { gap: "sameCriteria" };
   }
@@ -125,13 +268,15 @@ export function requestOf(
   return {
     body: {
       question_set_id: draft.setId,
-      app_id: draft.appId,
-      variants: draft.variants,
+      variants: draft.variants.map(bodyOf).filter((body) => body !== null),
       metrics: metrics.map((metric) => metric.name),
       criteria,
+      checks: checks.filter((check) => check !== null),
+      repeats: draft.repeats,
       judge: judged ? draft.judge : null,
       embedding: needsEmbedding ? draft.embedding : null,
       use_tools: draft.useTools,
+      confirm_actions: draft.confirmActions,
     },
   };
 }

@@ -49,7 +49,7 @@ export function SettingsLayout({ children }: { children: ReactNode }) {
     <div className="flex min-w-0 flex-col gap-5 lg:flex-row lg:gap-8">
       <aside
         data-navigation-strip=""
-        className="flex min-w-0 shrink-0 gap-3 max-lg:overflow-x-scroll lg:sticky lg:top-7 lg:w-48 lg:flex-col lg:gap-5 lg:self-start"
+        className="flex min-w-0 shrink-0 gap-3 max-lg:relative max-lg:overflow-x-scroll lg:sticky lg:top-7 lg:w-48 lg:flex-col lg:gap-5 lg:self-start"
       >
         {groups.map((group) => (
           <div key={group.label} className="flex shrink-0 flex-col gap-1">

@@ -3,13 +3,15 @@
 Invariants:
 - Every run gets a fresh worker process and interpreter; nothing survives between runs.
 - No host function, mount, or OS handler is passed in, so the code has no files, network, or environment.
+- A Code step's data goes in as values, never as code (spec W13).
 - The value of the last expression is turned into text and cut inside the interpreter, under its memory limit,
   so a huge value never reaches this process.
 """
 
 import ast
 import time
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, replace
 
 from pydantic_monty import (
     CollectStreams,
@@ -18,6 +20,7 @@ from pydantic_monty import (
     MontyError,
     MontyRuntimeError,
     MontySession,
+    MontySyntaxError,
     ResourceLimits,
 )
 
@@ -25,6 +28,7 @@ RESULT_NAME = "_dawkeep_result"
 TIMEOUT = "sandbox_timeout"
 MEMORY = "sandbox_memory"
 OUTPUT_LIMIT = "sandbox_output_limit"
+RESULT_LIMIT = "sandbox_result_limit"
 ERROR = "sandbox_error"
 MEGABYTE = 1024 * 1024
 OUTPUT_SLACK_BYTES = 64 * 1024
@@ -63,8 +67,31 @@ class _Output:
         return sum(len(text) for _, text in self.collector.output) > self.limit
 
 
+@dataclass(frozen=True, slots=True)
+class Snippets:
+    """A workflow's Code step: its code as a function, and the call that leaves its answer in `result_name`."""
+
+    definition: str
+    call: str
+    values: Mapping[str, str]
+    result_name: str
+
+
 def run(pool: Monty, code: str, limits: Limits) -> Finished:
     """Never raises for anything the code does. Raises `TimeoutError` when no worker is free in time."""
+    return _run(pool, limits, lambda session, output: _evaluated(session, code, output))
+
+
+def run_step(pool: Monty, step: Snippets, limits: Limits, max_result_bytes: int) -> Finished:
+    """As `run`. What the code printed on either stream is in `stdout`, and `stderr` holds only its error. The answer
+    is whole or missing: past `max_result_bytes` it becomes an error."""
+    finished = _run(pool, limits, lambda session, output: _called(session, step, output), whole=True)
+    if len(finished.result.encode()) > max_result_bytes:
+        return replace(finished, result="", error_code=RESULT_LIMIT)
+    return finished
+
+
+def _run(pool: Monty, limits: Limits, work: Callable[[MontySession, _Output], str], *, whole: bool = False) -> Finished:
     output = _Output(limits.output_chars)
     started = time.monotonic()
     result, error_code, problem = "", None, ""
@@ -76,18 +103,27 @@ def run(pool: Monty, code: str, limits: Limits) -> Finished:
                 max_memory=limits.memory_mb * MEGABYTE,
             )
         ) as session:
-            result = _evaluated(session, code, output)
+            result = work(session, output)
     except MontyError as error:
         error_code, problem = _failure(error, output)
     if output.over:
-        error_code, problem = OUTPUT_LIMIT, ""
+        result, error_code, problem = "" if whole else result, OUTPUT_LIMIT, ""
+    printed = "".join(text for _, text in output.collector.output) if whole else output.text("stdout")
+    errors = problem if whole else output.text("stderr") + problem
     return Finished(
-        stdout=output.text("stdout")[: limits.output_chars],
-        stderr=(output.text("stderr") + problem)[: limits.output_chars],
+        stdout=printed[: limits.output_chars],
+        stderr=errors[: limits.output_chars],
         result=result,
         error_code=error_code,
         duration_ms=int((time.monotonic() - started) * 1000),
     )
+
+
+def _called(session: MontySession, step: Snippets, output: _Output) -> str:
+    session.feed_run(step.definition, print_callback=output.collector)
+    session.feed_run(step.call, inputs=dict(step.values), print_callback=output.collector)
+    answer = session.feed_run(step.result_name, print_callback=output.collector)
+    return answer if isinstance(answer, str) else ""
 
 
 def _evaluated(session: MontySession, code: str, output: _Output) -> str:
@@ -128,6 +164,6 @@ def _failure(error: MontyError, output: _Output) -> tuple[str, str]:
         return TIMEOUT, ""
     if message.startswith("MemoryError: memory limit exceeded"):
         return (OUTPUT_LIMIT if message.endswith(f"> {output.cap} bytes") else MEMORY), ""
-    if isinstance(error, MontyRuntimeError):
+    if isinstance(error, MontyRuntimeError | MontySyntaxError):
         return ERROR, error.display().replace(f"{RESULT_NAME} = (", "")
     return ERROR, f"{type(error.exception()).__name__}: {error}"

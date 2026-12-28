@@ -1,4 +1,9 @@
-import { TRANSFORM_DEFAULTS, transformProblems, structuredPaths } from "./transform-config";
+import {
+  TRANSFORM_DEFAULTS,
+  codeProblems,
+  transformProblems,
+  structuredPaths,
+} from "./transform-config";
 import { resourceDefaults, resourceProblems } from "./resource-config";
 import { controlDefaults, controlProblems, webhookProblems } from "./control-config";
 import { formOk } from "./form-check";
@@ -253,7 +258,7 @@ function nodeProblems(graph: Graph, node: GraphNode): Problem[] {
   const own = isContainer(node)
     ? containerProblems(node)
     : [
-        ...settingsProblems(node.type, node.settings),
+        ...settingsProblems(node.type, node.settings, node.version),
         ...(service ? serviceProblems(service, node.settings) : []),
       ];
   const found = own.map((item) =>
@@ -270,8 +275,10 @@ function waitsForAnswer({ type, settings }: GraphNode): boolean {
   return type === "start" && Boolean(settings.webhook) && settings.response === "wait";
 }
 
-export function settingsProblems(kind: NodeKind, settings: Settings): Found[] {
-  const found = [...CHECKS[kind](settings)];
+export function settingsProblems(kind: NodeKind, settings: Settings, version = 1): Found[] {
+  const found = [
+    ...(kind === "code" && version > 1 ? codeProblems(settings) : CHECKS[kind](settings)),
+  ];
   if (kind in CAN_FAIL) found.push(...failureProblems(settings));
   return [...found, ...lengthProblems(settings)];
 }
@@ -732,6 +739,8 @@ function variableProblems(graph: Graph, node: GraphNode): Problem[] {
   const inside = graph.nodes.filter((item) => item.parent === node.key).map((item) => item.key);
   const problems: Problem[] = [];
   for (const [setting, value] of Object.entries(node.settings)) {
+    // Python: double braces in an f-string are no variable.
+    if (node.type === "code" && setting === "code") continue;
     const after = isContainer(node) && AFTER_INSIDE.includes(setting);
     const known = after ? new Set([...before, ...inside]) : before;
     const own =

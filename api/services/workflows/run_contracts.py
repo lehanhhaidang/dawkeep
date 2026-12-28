@@ -613,6 +613,33 @@ class WorkflowTools(Protocol):
 
 
 @dataclass(frozen=True, slots=True)
+class CodeRun:
+    """One run of a Code step (spec W13)."""
+
+    code: str
+    data: Any
+    """A list of items, or one object."""
+    inputs: Mapping[str, Any]
+    each: bool
+    """Call the code once per item."""
+
+
+@dataclass(frozen=True, slots=True)
+class CodeAnswer:
+    values: list[Any]
+    """What each call gave back; one value unless the code runs once per item."""
+    printed: str
+
+
+class WorkflowCode(Protocol):
+    def run(self, workspace_id: WorkspaceId, run_id: WorkflowRunId, work: CodeRun, key: str) -> CodeAnswer:
+        """Run the code in the workspace's sandbox, never in this process, and record it in the audit log under `key`.
+
+        Raises `NodeFailedError` with the sandbox's error code, `payload_limit_exceeded`, or `output_type_mismatch`."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
 class KnowledgeSearch:
     """Caller-side retrieval options for a Workflow Knowledge node."""
 

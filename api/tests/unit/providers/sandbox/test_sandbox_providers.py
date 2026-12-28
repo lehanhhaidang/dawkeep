@@ -1,6 +1,9 @@
 """The Monty client and the E2B plugin (spec P3-05, items 1, 5, and 7). No call leaves the machine."""
 
+import contextlib
+import io
 import json
+from collections.abc import Generator
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -13,7 +16,8 @@ from enums.providers import ProviderErrorKind
 from enums.sandbox import SandboxErrorCode
 from providers.sandbox.e2b import E2BSandbox
 from providers.sandbox.monty import MontySandbox
-from services.sandbox.contracts import SandboxLimits, SandboxRun
+from services.sandbox.contracts import SandboxLimits, SandboxRun, StepRun
+from services.sandbox.program import answers, program
 
 URL = "http://sandbox:8090"
 RUN = SandboxRun("print(1)", SandboxLimits(5, 128, 20), {"api_key": "e2b_key"})
@@ -140,3 +144,62 @@ def test_e2b_being_unavailable_never_raises_or_shows_the_key(error, kind) -> Non
     assert result.error_code is SandboxErrorCode.UNAVAILABLE
     assert "e2b_key" not in result.stderr
     assert (check.ok, check.error_kind) == (False, kind)
+
+
+def step_run(code: str, *, max_result_bytes: int = 1_000) -> StepRun:
+    limits = SandboxLimits(5, 128, 200)
+    items = '[{"n": 1}, {"n": 2}]'
+    return StepRun(program(code, each=True), items, '{"by": 3}', max_result_bytes, limits, {"api_key": "e2b_key"})
+
+
+class StepMicroVM:
+    """Runs the script for real, with the machine's files in memory."""
+
+    def __init__(self) -> None:
+        self.stored: dict[str, str] = {}
+        self.files = SimpleNamespace(write=self.stored.__setitem__, read=self.stored.__getitem__)
+        self.killed = 0
+
+    def run_code(self, code: str, *, on_stdout: Any, on_stderr: Any, timeout: float) -> Any:
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            exec(code, {"open": self._open})  # noqa: S102 - the provider's own script, with the test's own code
+        if printed.getvalue():
+            on_stdout(SimpleNamespace(line=printed.getvalue()))
+        return SimpleNamespace(text=None, error=None)
+
+    @contextlib.contextmanager
+    def _open(self, path: str, mode: str = "r", encoding: str = "") -> Generator[io.StringIO]:
+        assert encoding == "utf-8"
+        file = io.StringIO(self.stored[path] if mode == "r" else "")
+        yield file
+        if mode == "w":
+            self.stored[path] = file.getvalue()
+
+    def kill(self, **_options: Any) -> None:
+        self.killed += 1
+
+
+def test_e2b_runs_a_code_step_with_its_data_in_files() -> None:
+    vm = StepMicroVM()
+    sandbox, _ = e2b(vm)  # pyrefly: ignore[bad-argument-type]
+
+    result = sandbox.run_step(step_run("print('hi')\nreturn {'n': data['n'] * inputs['by']}"))
+    failed = sandbox.run_step(step_run("return 1 / 0"))
+    large = sandbox.run_step(step_run("return 'x' * 2_000"))
+
+    assert (answers(result.result), result.printed, result.error_code) == ([{"n": 3}, {"n": 6}], "hi\nhi\n", None)
+    assert failed.error_code is SandboxErrorCode.ERROR
+    assert "ZeroDivisionError" in failed.error
+    assert (large.result, large.error_code) == ("", SandboxErrorCode.RESULT_LIMIT)
+    assert vm.killed == 3
+
+
+def test_a_code_step_never_raises_for_an_unreachable_sandbox(tmp_path) -> None:
+    unset = MontySandbox(None, None, tmp_path / "none")
+    cloud, _ = e2b(AuthenticationException("bad key e2b_key"))
+
+    for sandbox in (unset, monty(tmp_path, 503)[0], cloud):
+        result = sandbox.run_step(step_run("return data"))
+        assert result.error_code is SandboxErrorCode.UNAVAILABLE
+        assert "e2b_key" not in result.error

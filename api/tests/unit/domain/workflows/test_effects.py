@@ -37,3 +37,7 @@ from enums.workflows import Effect, NodeType
 )
 def test_effect_follows_the_settings(kind: NodeType, settings: dict[str, Any], effect: Effect) -> None:
     assert REGISTRY[kind, 1].effect_of(settings) is effect
+
+
+def test_new_versions_of_code_still_only_read() -> None:
+    assert REGISTRY[NodeType.CODE, 2].effect_of({}) is Effect.READ

@@ -7,7 +7,7 @@ Tools let an agent do more than talk: search the web, call an API, run code, or 
 | Source | Examples |
 |---|---|
 | Built in | Time, math, web page, HTTP request, web search (Tavily, Brave, SearXNG), Wikipedia, email, knowledge search, asking the user |
-| Code | `run_code`: the model writes Python and runs it in a sandbox |
+| Code | `run_code`: the model writes Python and runs it in a sandbox. The Code step of a [workflow](10-workflows.md) uses the same sandbox and limits |
 | MCP servers | Any server over Streamable HTTP; a short list of known ones (Atlassian, GitHub, Linear, Notion) |
 | OpenAPI import | Every operation of an OpenAPI 3.0, 3.1, or Swagger 2.0 document |
 | HTTP tool | One request described in a form |
@@ -60,6 +60,7 @@ For each agent, an admin sets every tool to **allow**, **approval**, or **blocke
 | Add a tool that sends or changes something | The `destructive` hint, and the call's idempotency key when the service accepts one |
 | Add a tool that finds its own earlier work | Mark it `repeatable`, so a lost worker does not leave an unknown result |
 | Change a tool's description or arguments | Agents show it as changed until an admin saves it again |
+| Add a code sandbox, or change how one runs | Both `run`, for a model's program, and `run_step`, for a workflow's Code step |
 | Update Monty | Its note for the model; a test compares the note with the real interpreter |
 
 ### Tests to run

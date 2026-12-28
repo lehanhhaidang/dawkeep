@@ -4,6 +4,7 @@ connections (spec P4-08, part B).
 They reuse the chat's model runner, the tool registry, and retrieval, so a step behaves as the same call in a chat.
 """
 
+import json
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
@@ -15,6 +16,7 @@ from domain.tools.arguments import ArgumentTypeError, typed_arguments
 from domain.tools.calls import arguments_hash
 from enums.audit import AuditAction, AuditActor
 from enums.knowledge import FusionMode, RetrievalMethod
+from enums.sandbox import SandboxErrorCode
 from enums.tools import ToolSource
 from libs.caller import AppId, WorkspaceId
 from services.audit.contracts import AuditLog, NewAuditEvent
@@ -40,9 +42,14 @@ from services.chat.contracts import (
 from services.knowledge.contracts import KnowledgeBaseId, KnowledgeBaseNotFoundError, RetrievalSettings
 from services.retrieval.contracts import MultiRetrievalRequest, Requester
 from services.retrieval.service import RetrievalService
+from services.sandbox.contracts import StepCode, StepResult, UnknownSandboxProviderError
+from services.sandbox.program import NotJsonError, answers
+from services.sandbox.service import CodeSandboxService
 from services.tools.contracts import ToolContext, ToolsError
 from services.tools.service import ToolService
 from services.workflows.run_contracts import (
+    CodeAnswer,
+    CodeRun,
     KnowledgeSearch,
     ModelAnswer,
     NodeFailedError,
@@ -137,6 +144,62 @@ class ServiceWorkflowTools:
         if outcome.error_code:
             raise NodeFailedError(outcome.error_code, outcome.text or "The tool failed.")
         return outcome.text
+
+
+CODE_FAILURES = {
+    SandboxErrorCode.TIMEOUT: "The code ran past the time limit of the code sandbox.",
+    SandboxErrorCode.MEMORY: "The code used more memory than the code sandbox allows.",
+    SandboxErrorCode.OUTPUT_LIMIT: "The code printed more than the code sandbox allows.",
+    SandboxErrorCode.RESULT_LIMIT: "The code gave back more data than a step may hold.",
+}
+
+
+class SandboxWorkflowCode:
+    """Runs Code steps in the workspace's sandbox (spec W13). The audit log gets the code and a hash of its data: the
+    data itself is already kept with the run."""
+
+    def __init__(self, sandbox: CodeSandboxService, audit: AuditLog, max_result_bytes: int) -> None:
+        self._sandbox = sandbox
+        self._audit = audit
+        self._max_result_bytes = max_result_bytes
+
+    def run(self, workspace_id: WorkspaceId, run_id: WorkflowRunId, work: CodeRun, key: str) -> CodeAnswer:
+        data = json.dumps(work.data, ensure_ascii=False)
+        inputs = json.dumps(work.inputs, ensure_ascii=False)
+        try:
+            result = self._sandbox.run_step(
+                workspace_id, StepCode(work.code, data, inputs, work.each, self._max_result_bytes)
+            )
+        except UnknownSandboxProviderError as error:
+            result = StepResult(error=error.message, error_code=SandboxErrorCode.UNAVAILABLE)
+        self._audit.record(
+            NewAuditEvent(
+                workspace_id=workspace_id,
+                actor=AuditActor.SYSTEM,
+                action=AuditAction.TOOL_CALL_FAILED if result.error_code else AuditAction.TOOL_CALL_SUCCEEDED,
+                run_id=run_id,
+                tool="run_code",
+                arguments={"code": work.code},
+                arguments_hash=arguments_hash({"code": work.code, "data": work.data, "inputs": work.inputs}),
+                error_code=result.error_code,
+                details={"workflow_step": key, "items": len(work.data) if isinstance(work.data, list) else 1},
+            )
+        )
+        if result.error_code is not None:
+            raise _code_failed(result)
+        try:
+            return CodeAnswer(answers(result.result), result.printed)
+        except NotJsonError as error:
+            where = f"Item {error.at + 1}: " if work.each else ""
+            raise NodeFailedError("output_type_mismatch", f"{where}{error}") from error
+
+
+def _code_failed(result: StepResult) -> NodeFailedError:
+    assert result.error_code is not None
+    code = "payload_limit_exceeded" if result.error_code is SandboxErrorCode.RESULT_LIMIT else result.error_code
+    reason = CODE_FAILURES.get(result.error_code) or result.error or "The code failed."
+    printed = f"\n\nPrinted:\n{result.printed.rstrip()}" if result.printed.strip() else ""
+    return NodeFailedError(code, reason + printed)
 
 
 class RetrievalWorkflowKnowledge:

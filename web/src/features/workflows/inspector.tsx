@@ -81,7 +81,7 @@ export function Inspector(props: Props) {
   const source = snapshot?.settings.source as
     | { node_key?: string; port?: string; path?: (string | number)[] }
     | undefined;
-  const failure = current?.error_message?.match(/^Item (\d+): (.*)$/);
+  const failure = current?.error_message?.match(/^Item (\d+): (.*)/);
   const rules = Array.isArray(snapshot?.settings.rules) ? snapshot.settings.rules : [];
   const field = rules.find(
     (rule) =>

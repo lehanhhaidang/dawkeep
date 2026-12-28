@@ -18,6 +18,7 @@ import {
 import { useFormat } from "@/shared/i18n";
 import { Button, CompactSelect, Disclosure } from "@/shared/ui";
 
+import { PrintedText } from "./code-settings";
 import type { Graph, GraphNode } from "./graph";
 import { Payload } from "./payload";
 import { useRunErrorText } from "./problem-text";
@@ -104,7 +105,9 @@ export function StepData({
                 <TriangleAlert size={16} aria-hidden="true" className="inline" />{" "}
                 {runErrorText({ code: current.error_code })}
                 {current.error_message ? (
-                  <span className="block text-xs text-muted">{current.error_message}</span>
+                  <span className="block whitespace-pre-wrap break-words text-xs text-muted">
+                    {current.error_message}
+                  </span>
                 ) : null}
               </p>
               {onLocate ? (
@@ -167,6 +170,7 @@ export function StepData({
               port={handle}
             />
           )}
+          {node.type === "code" ? <PrintedText text={output?.printed} /> : null}
         </>
       ) : (
         <>

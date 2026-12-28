@@ -10,7 +10,7 @@ The base that every other module stands on: the API, the background workers, the
 | `worker` | Chat runs, document indexing, workflows, evaluations |
 | `beat` | Periodic work, one instance only |
 | `channels` | Long-lived connections: Discord, Telegram polling, event streams |
-| `sandbox` | Runs model-written Python, with no database access and no keys |
+| `sandbox` | Runs Python that a model or an admin wrote, with no database access and no keys |
 | `web` | Admin UI and chat widget |
 | `postgres`, `redis` | Data and vectors; queue, streams, locks, and limits |
 

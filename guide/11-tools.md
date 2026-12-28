@@ -18,7 +18,7 @@ The **Tools** page has one tab per source.
   - **Add HTTP call** describes a single request by hand: its URL, and the values the model fills in.
 - **Agents as tools:** another agent of the workspace that can be asked a question. It answers with its own prompt, knowledge, and tools.
 - **Workflows as tools:** a workflow that an agent can start from a chat (see below).
-- **Code sandbox** (under **Settings**): where the `run_code` tool runs Python written by the model, and its limits.
+- **Code sandbox** (under **Settings**): where the `run_code` tool runs Python written by the model, and its limits. The **Code** step of a workflow runs there too (see below).
 
 Each entry shows how many agents use it. Deleting one names the agents that lose it.
 
@@ -35,6 +35,31 @@ Each entry shows how many agents use it. Deleting one names the agents that lose
 - The run's page names the agent and links to the conversation.
 - While a workflow is off or unpublished, agents are not offered it. One that an agent or another workflow uses cannot be deleted.
 - Evaluations never start workflows.
+
+## Writing code in a workflow
+
+The **Code** step runs Python that you write, between two other steps of a workflow. Use it for what the ready-made steps cannot do; sorting, filtering, and merging have steps of their own.
+
+1. Add **Code** after the step whose data you need. In **Input list**, choose the list to read, such as `start.body.rows`. One object also works; it counts as a list with one item.
+2. Choose the **Run mode**:
+   - **Once for all items:** `data` is the whole list. Return a list of objects, or one object.
+   - **Once for each item:** `data` is one item. Return one object, or nothing to drop the item.
+3. Write the code. It gives its result with `return`:
+
+   ```python
+   print("rows:", len(data))
+   return [{"name": row["name"].upper()} for row in data if row["score"] > 50]
+   ```
+
+4. To use a value of another step, add it under **Values from other steps** and read it by its name, such as `inputs["rate"]`. A value that is only a variable keeps its type; mixed with text it becomes text.
+5. Optional: **Check every item against a schema** stops the step when an item has the wrong fields.
+
+- The next step reads the result as `items`, for example `code.items`.
+- What the code prints appears under **Printed** in the step's output. It never mixes with the items.
+- When the code fails, the message names the line in your code. Turn on the error branch of the step to go on in another way.
+- The time, memory, and printing limits are under **Settings**, **Code sandbox**. The time limit covers all items together.
+- The built-in sandbox runs a part of Python: it has common modules such as `json`, `math`, `re`, and `datetime`, but no extra packages, no files, and no network. To call a web service, use the **HTTP request** step before it.
+- Code steps made before this version print one JSON object instead of returning items. They keep working. To switch, add a new **Code** step.
 
 ## Adding a well-known app
 

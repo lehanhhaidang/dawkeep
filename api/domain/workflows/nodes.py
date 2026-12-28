@@ -740,6 +740,8 @@ def _variable_problems(graph: Graph, node: Node) -> Iterable[Problem]:
     container = graph.by_key.get(node.parent) if node.parent else None
     given = CONTAINER_NAMES.get(container.type, frozenset()) if container else frozenset()
     for setting, value in node.settings.items():
+        if node.type is NodeType.CODE and setting == "code":
+            continue  # Python: double braces in an f-string are no variable.
         after = is_container(node) and setting in AFTER_INSIDE
         inner = given | (INNER_NAMES.get((node.type, setting), frozenset()) if after or _is_map(value) else frozenset())
         per_row = node.type in SERVICES or (

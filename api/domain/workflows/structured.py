@@ -145,6 +145,12 @@ def checked_json(raw: str, schema: Schema) -> dict[str, Any]:
         data = json.loads(raw, parse_constant=_finite, parse_float=_finite)
     except (ValueError, RecursionError) as error:
         raise CollectionError("invalid_json", "Expected a complete JSON document.") from error
+    checked_value(data, schema)
+    return data
+
+
+def checked_value(data: Any, schema: Schema, prefix: str = "") -> None:
+    """Raises `CollectionError` naming the first field that does not fit; `prefix` goes before it."""
     error = next(Draft202012Validator(schema).iter_errors(data), None)
     if error:
         path = list(error.path)
@@ -153,8 +159,7 @@ def checked_json(raw: str, schema: Schema) -> dict[str, Any]:
             path.append(next(k for k in error.validator_value if k not in error.instance))
             actual = "missing"
         expected = error.validator_value if error.validator == "type" else error.validator
-        raise CollectionError("schema_mismatch", f"{pointer(path)}: expected {expected}, received {actual}")
-    return data
+        raise CollectionError("schema_mismatch", f"{prefix}{pointer(path)}: expected {expected}, received {actual}")
 
 
 def index_keys(rows: Any, key: str) -> dict[tuple[str, Any], int]:

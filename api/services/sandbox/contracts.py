@@ -10,6 +10,7 @@ from typing import Protocol
 from enums.sandbox import SandboxErrorCode
 from libs.caller import WorkspaceId
 from services.providers.contracts import ConnectionCheck, CredentialValues, FormField
+from services.sandbox.program import Program
 from services.tools.contracts import ToolsError
 
 
@@ -53,6 +54,42 @@ class SandboxRun:
 
 
 @dataclass(frozen=True, slots=True)
+class StepCode:
+    """What a workflow's Code step runs (spec W13): the person's code, and its data as JSON."""
+
+    code: str
+    items: str
+    """A list of items, or one object."""
+    inputs: str
+    each: bool
+    """Call the code once per item instead of once with all of them."""
+    max_result_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class StepRun:
+    """A `StepCode` ready for a provider. It runs `program`, with `items` and `inputs` as values beside it."""
+
+    program: Program
+    items: str
+    inputs: str
+    max_result_bytes: int
+    limits: SandboxLimits
+    credentials: CredentialValues
+    internet_access: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class StepResult:
+    result: str = ""
+    """What the program left in `program.RESULT`; read it with `program.answers`."""
+    printed: str = ""
+    error: str = ""
+    error_code: SandboxErrorCode | None = None
+    duration_ms: int = 0
+
+
+@dataclass(frozen=True, slots=True)
 class SandboxSettings:
     """A workspace's choice."""
 
@@ -77,6 +114,10 @@ class CodeSandbox(Protocol):
 
     def run(self, run: SandboxRun) -> RunResult:
         """Never raises for what the code does or for an unreachable provider: see `RunResult.error_code`."""
+        ...
+
+    def run_step(self, run: StepRun) -> StepResult:
+        """As `run`, for a workflow's Code step. The time limit covers every item together."""
         ...
 
     def check_connection(self, credentials: CredentialValues) -> ConnectionCheck:

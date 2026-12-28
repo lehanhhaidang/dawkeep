@@ -17,6 +17,7 @@ from services.workflows.run_contracts import (
     WorkflowAgents,
     WorkflowChannels,
     WorkflowChats,
+    WorkflowCode,
     WorkflowKnowledge,
     WorkflowModels,
     WorkflowRequests,
@@ -91,3 +92,4 @@ class StepTools:
     answer_link: Callable[[UUID], str | None] | None = None
     """The public page of a question by its id; None without a public address."""
     resources: "WorkflowResources | None" = None
+    code: WorkflowCode | None = None

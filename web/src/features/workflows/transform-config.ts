@@ -23,18 +23,21 @@ const initialSettings = {
   summarize: { source, groups: [], metrics: [initialMetric] },
   merge: { ...pair, join: "append", duplicates: "error" },
   compare_datasets: { ...pair, fields: [] },
-  code: {
-    source,
-    mode: "item",
-    code: "import json\nprint(json.dumps(data))",
-    output_schema: { type: "object" },
-  },
+  code: { source, mode: "batch", code: "return data", inputs: {} },
   html: { ...project, selector: "", attribute: "", many: false },
   markdown: { ...project, reverse: false },
   xml: { ...project, reverse: false },
 } satisfies Record<string, Config>;
 export const TRANSFORM_DEFAULTS: Record<keyof typeof initialSettings, Record<string, unknown>> &
   Record<string, Config> = initialSettings;
+
+/** Version 1 of the Code step, whose code prints one JSON object. Only saved workflows have it. */
+export const PRINTING_CODE: Config = {
+  source,
+  mode: "item",
+  code: "import json\nprint(json.dumps(data))",
+  output_schema: { type: "object" },
+};
 
 export function record(value: unknown): Config {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Config) : {};
@@ -229,8 +232,31 @@ export function transformProblems(kind: string, s: Config): Array<string | [stri
     if (byMark(s) && list(s.keys).length > 1) found.push(["keys", "one_key"]);
     if ("mode" in s && !["seen", "higher", "later"].includes(String(s.mode))) found.push("mode");
   }
-  if (kind === "code" && schemaProblem(s.output_schema)) found.push("output_schema");
+  if (kind === "code") {
+    if ("mode" in s && s.mode !== "item" && s.mode !== "batch") found.push("mode");
+    if (schemaProblem(s.output_schema)) found.push("output_schema");
+  }
   for (const field of ["a_path", "b_path", "a_key", "b_key"])
     if (field in defaults && field in s && !hasPath(s[field])) found.push(field);
+  return found;
+}
+
+const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+
+/** Problems of the Code step from version 2 on, whose code returns its items. */
+export function codeProblems(s: Config): string[] {
+  const found: string[] = [];
+  if (!sourceValid(s.source)) found.push("source");
+  if (!validName(s.code)) found.push("code");
+  if ("mode" in s && s.mode !== "item" && s.mode !== "batch") found.push("mode");
+  const inputs = s.inputs ?? {};
+  if (
+    ("inputs" in s && record(s.inputs) !== s.inputs) ||
+    Object.entries(inputs).some(
+      ([name, value]) => !INPUT_NAME.test(name) || typeof value !== "string",
+    )
+  )
+    found.push("inputs");
+  if (s.output_schema != null && schemaProblem(s.output_schema)) found.push("output_schema");
   return found;
 }

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, case, delete, exists, func, or_, select, tuple_, update
+from sqlalchemy import CursorResult, Select, case, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus, ToolCallStatus
@@ -21,7 +21,9 @@ from models import (
     MessageAttachment,
     PromptVersion,
     RunState,
+    UploadedFile,
 )
+from repositories.chat.image_repository import claim_images
 from repositories.workspace_access import workspace_open
 from services.chat.citations import without_citations
 from services.chat.contracts import (
@@ -38,6 +40,7 @@ from services.chat.contracts import (
     RunNotFoundError,
     RunOutcome,
     RunRecord,
+    SentImage,
     StoredMessage,
     ToolCallRecord,
     Turn,
@@ -193,6 +196,20 @@ def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) ->
     return tuple(FileId(fid) for fid in session.scalars(statement))
 
 
+def _sent_images(session: Session, messages: Select[Any]) -> dict[UUID, tuple[SentImage, ...]]:
+    """The images of every message `messages` selects, in the order they were sent."""
+    statement = (
+        select(MessageAttachment.message_id, UploadedFile.id, UploadedFile.name)
+        .join(UploadedFile, UploadedFile.id == MessageAttachment.file_id)
+        .where(MessageAttachment.message_id.in_(messages))
+        .order_by(MessageAttachment.message_id, MessageAttachment.position)
+    )
+    found: dict[UUID, tuple[SentImage, ...]] = {}
+    for message_id, file_id, name in session.execute(statement):
+        found[message_id] = (*found.get(message_id, ()), SentImage(FileId(file_id), name))
+    return found
+
+
 def _shown_parts(session: Session, owner: Owner) -> tuple[bool, bool]:
     """Whether the app shows end users the sources and the tool calls of an answer."""
     mine = (AppRetrievalSettings.workspace_id == owner.workspace_id, AppRetrievalSettings.app_id == owner.app_id)
@@ -285,6 +302,7 @@ class SqlChatStore:
             session.add(row)
             session.flush()
             if run.attachment_file_ids:
+                claim_images(session, owner, run.attachment_file_ids)
                 session.add_all(
                     [
                         MessageAttachment(
@@ -391,6 +409,7 @@ class SqlChatStore:
             if conv is None:
                 raise ConversationNotFoundError
             sources_shown, tools_shown = _shown_parts(session, owner)
+            images = _sent_images(session, select(Message.id).where(Message.conversation_id == conversation_id))
             messages = tuple(
                 StoredMessage(
                     run_id=RunId(row.id),
@@ -401,6 +420,7 @@ class SqlChatStore:
                     sources=tuple(source_record(item) for item in row.sources) if sources_shown else (),
                     created_at=row.created_at,
                     tool_calls=tuple(_tool_call(item) for item in row.tool_calls) if tools_shown else (),
+                    images=images.get(row.id, ()),
                 )
                 for row in session.scalars(msg_stmt)
             )
@@ -480,6 +500,7 @@ class SqlChatStore:
             statement = statement.where(or_(unfinished.is_(None), Message.created_at < unfinished))
         with self._sessions() as session:
             rows = session.execute(statement).all()
+            images = _sent_images(session, select(Message.id).where(*mine))
         return _with_posts(
             [
                 Turn(
@@ -487,6 +508,7 @@ class SqlChatStore:
                     answer=without_citations(answer, [source_record(item) for item in sources or ()]),
                     tool_calls=tuple(_tool_call(item) for item in calls or ()),
                     run_id=RunId(message_id),
+                    image_ids=tuple(image.id for image in images.get(message_id, ())),
                 )
                 for message_id, query, answer, calls, sources in reversed(rows)
             ]
@@ -549,6 +571,7 @@ class SqlChatConfigSource:
             model=model,
             memory_tokens=app.memory_tokens,
             summarize_history=app.summarize_history,
+            remembered_images=app.remembered_images if app.image_input else 0,
         )
 
 

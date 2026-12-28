@@ -22,7 +22,8 @@ def test_create_list_and_update(client: TestClient) -> None:
     csrf = signed_in(client)
     app = create_app(client, csrf)
 
-    assert set(app) == {"id", "name", "model", "show_tool_activity", "memory_tokens", "summarize_history", "created_at"}
+    settings = {"name", "model", "show_tool_activity", "memory_tokens", "summarize_history", "images"}
+    assert set(app) == {"id", "created_at", *settings}
     assert [a["id"] for a in client.get("/console/api/apps").json()] == [app["id"]]
 
     duplicate = client.post("/console/api/apps", json={"name": "Support"}, headers=csrf)
@@ -40,6 +41,11 @@ def test_conversation_memory_is_a_setting_with_limits(client: TestClient) -> Non
     path = f"/console/api/apps/{app['id']}"
 
     assert (app["memory_tokens"], app["summarize_history"]) == (32_000, True)
+    assert app["images"] == {"enabled": False, "max_images": 3, "max_mb": 10, "remembered": 4}
+    images = {"enabled": True, "max_images": 5, "max_mb": 2, "remembered": 0}
+    assert client.put(path, json={"name": "Support", "images": images}, headers=csrf).json()["images"] == images
+    too_many = client.put(path, json={"name": "Support", "images": images | {"max_images": 11}}, headers=csrf)
+    assert too_many.status_code == 422
     off = client.put(path, json={"name": "Support", "summarize_history": False}, headers=csrf)
     assert off.json()["summarize_history"] is False
     saved = client.put(path, json={"name": "Support", "memory_tokens": 8_000}, headers=csrf)

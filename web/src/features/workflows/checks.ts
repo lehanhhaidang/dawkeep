@@ -410,7 +410,7 @@ function startProblems(settings: Settings): Found[] {
 }
 
 function agentProblems(settings: Settings): Found[] {
-  const found = missing(settings, "message");
+  const found = [...missing(settings, "message"), ...imagesProblems(settings)];
   if (settings.mode === "use") return [...found, ...missing(settings, "agent_id")];
   if (settings.mode !== "define") return [...found, ["mode", "setting_required"]];
   found.push(
@@ -420,6 +420,10 @@ function agentProblems(settings: Settings): Found[] {
   );
   if (!Array.isArray(or(settings.knowledge_base_ids, []))) found.push("knowledge_base_ids");
   return found;
+}
+
+function imagesProblems(settings: Settings): Found[] {
+  return typeof or(settings.images, "") === "string" ? [] : ["images"];
 }
 
 function toolsProblems(tools: unknown): Found[] {
@@ -437,7 +441,11 @@ function toolsProblems(tools: unknown): Found[] {
 }
 
 function llmProblems(settings: Settings): Found[] {
-  const found = [...modelProblems(settings), ...missing(settings, "message")];
+  const found = [
+    ...modelProblems(settings),
+    ...missing(settings, "message"),
+    ...imagesProblems(settings),
+  ];
   if (typeof or(settings.json, false) !== "boolean") found.push("json");
   return found;
 }

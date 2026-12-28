@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from contextlib import AbstractContextManager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, NewType, Protocol
 from uuid import UUID
@@ -12,7 +12,7 @@ from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.providers import ProviderErrorKind
 from enums.tool_policy import ToolApprover
 from enums.tools import AdminToolGroup
-from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
+from libs.caller import AppId, ChatCaller, DeploymentId, EndUserId, WorkspaceId
 from services.chat.events import InputRequest, RunEvent, Usage
 from services.files.contracts import FileId
 from services.retrieval.contracts import AppRetrievalPolicy, AppRetrievalResult, Requester
@@ -36,6 +36,15 @@ class Owner:
     end_user_id: EndUserId
 
 
+def owner_of(caller: ChatCaller) -> Owner:
+    return Owner(
+        workspace_id=caller.workspace_id,
+        app_id=caller.app_id,
+        deployment_id=caller.deployment_id,
+        end_user_id=caller.end_user_id,
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class RunRecord:
     run_id: RunId
@@ -51,7 +60,7 @@ class RunRecord:
     tool_calls: tuple["ToolCallRecord", ...] = ()
     """Tools the model called for this answer, in call order."""
     attachment_file_ids: tuple[FileId, ...] = ()
-    """Uploaded files attached to the message, ordered by position (models read them in a later phase)."""
+    """Images sent with the message, ordered by position (spec VI-01)."""
     parent_run_id: RunId | None = None
     """The run that called this app as a tool; None for a run an end user started."""
     usage: Usage = Usage()
@@ -95,11 +104,30 @@ class MessageSource:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelImage:
+    """An image as the model gets it. `id` finds it again when a paused run goes on."""
+
+    id: str
+    media_type: str
+    data: bytes = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
 class Turn:
     query: str
     answer: str
     tool_calls: "tuple[ToolCallRecord, ...]" = ()
     run_id: "RunId | None" = None
+    image_ids: tuple[FileId, ...] = ()
+    """The images sent with the question."""
+    images: tuple[ModelImage, ...] = ()
+    """Those of them the model sees again; it is only told about the others."""
+
+
+@dataclass(frozen=True, slots=True)
+class SentImage:
+    id: FileId
+    name: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +149,7 @@ class StoredMessage:
     created_at: datetime
     tool_calls: tuple["ToolCallRecord", ...] = ()
     questions: tuple["AnsweredQuestion", ...] = ()
+    images: tuple[SentImage, ...] = ()
     """Answered questions, in the order they were asked."""
 
 
@@ -156,6 +185,8 @@ class ChatConfig:
     """The most tokens of earlier conversation the prompt carries."""
     summarize_history: bool = True
     """Whether older turns are summarized instead of only left out."""
+    remembered_images: int = 4
+    """How many of the newest images of earlier turns the model sees again."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -360,6 +391,10 @@ class ModelRequest:
     system_prompt: str
     history: list[Turn]
     question: str
+    images: tuple[ModelImage, ...] = ()
+    """Sent with `question`."""
+    load_image: Callable[[str], ModelImage | None] | None = None
+    """Finds an image by id when a paused run goes on: its state holds only ids."""
     history_summary: str = ""
     """What came before `history`, in short."""
     history_budget: int = 0
@@ -488,6 +523,34 @@ class InvalidQuestionError(ChatError):
     message = "The question is empty or too long."
 
 
+class ImagesNotAllowedError(ChatError):
+    message = "This chat does not take images."
+
+
+class ImageTypeNotAllowedError(ChatError):
+    message = "This is not an image the assistant can read. Use JPEG, PNG, GIF, or WebP."
+
+
+class ImageTooLargeError(ChatError):
+    def __init__(self, max_mb: int) -> None:
+        self.message = f"The image is larger than {max_mb} MB."
+        super().__init__(self.message)
+
+
+class TooManyImagesError(ChatError):
+    def __init__(self, limit: int) -> None:
+        self.message = f"Send at most {limit} images."
+        super().__init__(self.message)
+
+
+class ImageNotFoundError(ChatError):
+    message = "This image does not exist, or was already sent."
+
+
+class ImageStorageFullError(ChatError):
+    message = "Images cannot be stored right now."
+
+
 class HistoryDisabledError(ChatError):
     message = "Conversation history is turned off for this chat."
 
@@ -546,6 +609,20 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
 # ---------- ports ----------
 
 
+class MessageImages(Protocol):
+    """The images of messages, for the run that answers (spec VI-01)."""
+
+    def load(self, workspace_id: WorkspaceId, file_id: FileId) -> ModelImage | None:
+        """None when the image is gone."""
+        ...
+
+
+class ImageCheck(Protocol):
+    def check(self, caller: ChatCaller, file_ids: Sequence[FileId]) -> None:
+        """Whether the caller may send these images with one message. Raises a `ChatError`."""
+        ...
+
+
 class ConversationStore(Protocol):
     """Every call is scoped by the full owner chain; another owner's or deployment's ids behave as missing."""
 
@@ -559,7 +636,9 @@ class ConversationStore(Protocol):
         """The owner's most recently updated conversation in `scope`, if any."""
         ...
 
-    def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId: ...
+    def create_run(self, owner: Owner, conversation_id: ConversationId, run: NewRun) -> RunId:
+        """Raises `ImageNotFoundError`, and creates nothing, unless the run's images are the owner's and unused."""
+        ...
 
     def get_run(self, owner: Owner, run_id: RunId) -> RunRecord:
         """Raises `RunNotFoundError`. Sources and tool calls are left out when the app hides them from end users."""

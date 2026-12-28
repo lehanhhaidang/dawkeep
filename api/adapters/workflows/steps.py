@@ -4,7 +4,7 @@ connections (spec P4-08, part B).
 They reuse the chat's model runner, the tool registry, and retrieval, so a step behaves as the same call in a chat.
 """
 
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import replace
 from itertools import starmap
@@ -32,6 +32,7 @@ from services.chat.contracts import (
     ChatModelRunner,
     ChatNotConfiguredError,
     ModelCredentials,
+    ModelImage,
     ModelRequest,
     TextChunk,
     ToolCall,
@@ -48,6 +49,7 @@ from services.workflows.run_contracts import (
     Passage,
     SendDraft,
     SendLaterError,
+    StepImage,
     WorkflowRunId,
 )
 
@@ -62,7 +64,12 @@ class ChatWorkflowModels:
         self._credentials = credentials
 
     def complete(
-        self, workspace_id: WorkspaceId, model: Mapping[str, str], instructions: str, message: str
+        self,
+        workspace_id: WorkspaceId,
+        model: Mapping[str, str],
+        instructions: str,
+        message: str,
+        images: Sequence[StepImage] = (),
     ) -> ModelAnswer:
         try:
             credentials = self._credentials.get(workspace_id, model["provider"])
@@ -82,6 +89,7 @@ class ChatWorkflowModels:
             system_prompt=instructions,
             history=[],
             question=message,
+            images=tuple(ModelImage(image.name, image.media_type, image.data) for image in images),
         )
         try:
             result = self._runner.run(request, sink)

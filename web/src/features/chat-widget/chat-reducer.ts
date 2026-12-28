@@ -4,6 +4,7 @@ import type {
   InputRequest,
   RetrievedSource,
   RunStateResponse,
+  SentImageResponse,
   StoredMessageResponse,
   StreamedEvent,
   ToolCallSummaryResponse,
@@ -46,6 +47,8 @@ export type ChatMessage = {
   role: "user" | "assistant";
   text: string;
   status: MessageStatus;
+  /** Images sent with a question. */
+  images?: SentImageResponse[];
   /** The run that answers; known once it started. */
   runId?: string;
   /** Stable code of a failed answer (`error` events, or a client-side code such as `network`). */
@@ -67,6 +70,7 @@ export type ChatRefusal = {
   code: string;
   retryAfterSeconds: number;
   query: string;
+  images: SentImageResponse[];
 };
 
 export type ChatState = {
@@ -79,7 +83,7 @@ export type ChatState = {
 };
 
 export type ChatAction =
-  | { type: "asked"; id: string; query: string }
+  | { type: "asked"; id: string; query: string; images?: SentImageResponse[] }
   | { type: "event"; event: StreamedEvent; eventId?: string }
   | { type: "failed"; code: string }
   | { type: "refused"; code: string; retryAfterSeconds: number }
@@ -117,6 +121,7 @@ function applyRefused(state: ChatState, code: string, retryAfterSeconds: number)
       code,
       retryAfterSeconds,
       query: question?.role === "user" ? question.text : "",
+      images: question?.images ?? [],
     },
   };
 }
@@ -294,7 +299,13 @@ function applyLoaded(conversationId: string, stored: StoredMessageResponse[]): C
   for (const turn of stored) {
     // What a background job posted answers no question.
     if (turn.query)
-      messages.push({ id: `${turn.run_id}-q`, role: "user", text: turn.query, status: "done" });
+      messages.push({
+        id: `${turn.run_id}-q`,
+        role: "user",
+        text: turn.query,
+        images: turn.images,
+        status: "done",
+      });
     messages.push(storedAnswerBubble(turn));
   }
   const newest = stored.at(-1);
@@ -367,7 +378,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         refusal: null,
         messages: [
           ...state.messages,
-          { id: `${action.id}-q`, role: "user", text: action.query, status: "done" },
+          {
+            id: `${action.id}-q`,
+            role: "user",
+            text: action.query,
+            images: action.images,
+            status: "done",
+          },
           { id: `${action.id}-a`, role: "assistant", text: "", status: "pending" },
         ],
       };

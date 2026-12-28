@@ -8,7 +8,9 @@ import { type ApprovalDecision, ERROR_CODES, type InputAction } from "@/shared/a
 import { cx } from "@/shared/ui";
 
 import { AUTO_SCROLL_THRESHOLD_PX, THINKING_DOT_DELAYS } from "./chat-constants";
+import { SentImage } from "./chat-image";
 import type { ChatMessage, ToolLine } from "./chat-reducer";
+import type { ChatAuth } from "./use-chat-stream";
 import { ChatMarkdown } from "./chat-markdown";
 import { MessageSources } from "./message-sources";
 import { ToolActivity } from "./tool-activity";
@@ -31,6 +33,7 @@ export type AnswerRequest = (
 /** The conversation, newest at the bottom; new text is announced politely. */
 export function MessageList({
   messages,
+  auth,
   adminFixHref,
   title,
   welcomeMessage,
@@ -40,6 +43,8 @@ export function MessageList({
   onAnswer,
 }: {
   messages: ChatMessage[];
+  /** Reads the images of the messages. */
+  auth?: ChatAuth;
   adminFixHref?: string;
   title?: string;
   welcomeMessage?: string | null;
@@ -111,6 +116,7 @@ export function MessageList({
             <MessageBubble
               key={message.id}
               message={message}
+              auth={auth}
               adminFixHref={adminFixHref}
               onDecide={onDecide}
               onAnswer={onAnswer}
@@ -203,11 +209,13 @@ const BUBBLE = "max-w-[88%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed wr
 
 function MessageBubble({
   message,
+  auth,
   adminFixHref,
   onDecide,
   onAnswer,
 }: {
   message: ChatMessage;
+  auth?: ChatAuth;
   adminFixHref?: string;
   onDecide: DecideRequest;
   onAnswer: AnswerRequest;
@@ -220,6 +228,13 @@ function MessageBubble({
     return (
       <li className="flex flex-col items-end gap-1">
         <span className="sr-only">{t("widget.you")}</span>
+        {auth && message.images?.length ? (
+          <div className="flex max-w-[88%] flex-wrap justify-end gap-1.5">
+            {message.images.map((image) => (
+              <SentImage key={image.id} image={image} auth={auth} />
+            ))}
+          </div>
+        ) : null}
         <div
           className={cx(
             BUBBLE,

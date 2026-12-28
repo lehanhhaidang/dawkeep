@@ -1,46 +1,71 @@
 "use client";
 
-import { ArrowUp, Loader2, Square } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
+import { ArrowUp, ImagePlus, Loader2, Square } from "lucide-react";
+import {
+  type ClipboardEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 
+import type { SentImageResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
 
 import { MAX_QUESTION_LENGTH } from "./chat-constants";
 import type { ChatRefusal } from "./chat-reducer";
+import { ImageDrafts } from "./image-drafts";
+import type { ChatAuth } from "./use-chat-stream";
+import { IMAGE_TYPES, type ImageLimits, useImageDrafts } from "./use-image-drafts";
 
 type ComposerProps = {
   busy: boolean;
   /** A run is streaming and can be stopped. */
   canStop: boolean;
-  onAsk: (query: string) => void;
+  onAsk: (query: string, images: SentImageResponse[]) => void;
   onStop: () => void;
   /** The last question the API refused (429): shown as a notice, and put back in the box. */
   refusal?: ChatRefusal | null;
+  /** Set when the agent takes images. */
+  images?: { auth: ChatAuth; limits: ImageLimits };
 };
 
 /** Unified rounded composer: Enter sends, Shift+Enter adds a line; Stop while an answer streams. */
-export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: ComposerProps) {
+export function ChatComposer({ busy, canStop, onAsk, onStop, refusal, images }: ComposerProps) {
   const { t } = useTranslation();
   const id = useId();
   const [draft, setDraft] = useState("");
   const [restoredId, setRestoredId] = useState<string | null>(null);
+  const chooser = useRef<HTMLInputElement>(null);
+  const pictures = useImageDrafts(images?.auth, images?.limits);
   const query = draft.trim();
+  const ready = Boolean(query) && !pictures.uploading;
 
   if (refusal && refusal.id !== restoredId) {
     setRestoredId(refusal.id);
     if (!draft) setDraft(refusal.query);
+    if (!pictures.drafts.length) pictures.restore(refusal.images);
   }
 
   function send(event?: FormEvent) {
     event?.preventDefault();
-    if (!query || busy) return;
-    onAsk(query);
+    if (!ready || busy) return;
+    onAsk(query, pictures.take());
     setDraft("");
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) send(event);
+  }
+
+  /** A pasted picture is added; pasted text goes into the box as usual. */
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const files = Array.from(event.clipboardData.files);
+    if (!images || !files.length) return;
+    event.preventDefault();
+    pictures.add(files);
   }
 
   return (
@@ -51,6 +76,14 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
             ? t("widget.refused.busy")
             : t("widget.refused.rateLimited", { count: refusal.retryAfterSeconds })}
         </p>
+      ) : null}
+      {images ? (
+        <ImageDrafts
+          drafts={pictures.drafts}
+          problem={pictures.problem}
+          limits={images.limits}
+          onRemove={pictures.remove}
+        />
       ) : null}
       <form
         onSubmit={send}
@@ -63,11 +96,41 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
         <label htmlFor={id} className="sr-only">
           {t("widget.question")}
         </label>
+        {images ? (
+          <>
+            <button
+              type="button"
+              aria-label={t("widget.images.add")}
+              title={t("widget.images.add")}
+              disabled={pictures.drafts.length >= images.limits.max_images}
+              onClick={() => chooser.current?.click()}
+              className={cx(
+                "-ml-1.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted hover-fill",
+                "enabled:hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40",
+              )}
+            >
+              <ImagePlus size={17} aria-hidden="true" />
+            </button>
+            <input
+              ref={chooser}
+              type="file"
+              hidden
+              multiple
+              accept={IMAGE_TYPES.join(",")}
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                event.target.value = "";
+                pictures.add(files);
+              }}
+            />
+          </>
+        ) : null}
         <textarea
           id={id}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           rows={1}
           maxLength={MAX_QUESTION_LENGTH}
           placeholder={t("widget.placeholder")}
@@ -93,7 +156,7 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal }: Composer
             type="submit"
             aria-label={t("widget.send")}
             title={t("widget.send")}
-            disabled={!query}
+            disabled={!ready}
             className={cx(
               "flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-primary text-primary-foreground",
               "shadow-[inset_0_1px_0_rgb(255_255_255/0.22),0_1px_2px_rgb(0_0_0/0.2)]",

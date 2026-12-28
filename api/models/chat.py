@@ -105,6 +105,26 @@ class MessageAttachment(IdMixin, TimestampMixin, TypeBase):
     position: Mapped[int] = mapped_column(Integer)
 
 
+class ChatFile(IdMixin, TimestampMixin, TypeBase):
+    """Who uploaded a file for a chat message (spec VI-01).
+
+    The row stays after the file is sent. The owner has no foreign keys on purpose: when an agent, a deployment, or an
+    end user is deleted the row remains, so the clean-up still finds the file and deletes its bytes.
+    """
+
+    __tablename__ = "chat_files"
+    __table_args__ = (
+        Index("ix_chat_files_owner", "workspace_id", "deployment_id", "end_user_id"),
+        Index("ix_chat_files_created_at", "created_at"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("workspaces.id", ondelete="CASCADE"))
+    file_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("files.id", ondelete="CASCADE"), unique=True)
+    app_id: Mapped[UUID] = mapped_column(StringUUID)
+    deployment_id: Mapped[UUID] = mapped_column(StringUUID)
+    end_user_id: Mapped[UUID] = mapped_column(StringUUID)
+
+
 class ConversationSummary(IdMixin, TimestampMixin, TypeBase):
     """What the messages of a conversation up to `covered_until` said, for prompts only; the messages stay."""
 

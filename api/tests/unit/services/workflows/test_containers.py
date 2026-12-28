@@ -23,7 +23,9 @@ class FakeModels:
         self.asked: list[str] = []
         self.refuse, self.die_at = refuse, die_at
 
-    def complete(self, workspace_id: Any, model: Mapping[str, str], instructions: str, message: str) -> ModelAnswer:
+    def complete(
+        self, workspace_id: Any, model: Mapping[str, str], instructions: str, message: str, images: Any = ()
+    ) -> ModelAnswer:
         del workspace_id, model, instructions
         self.asked.append(message)
         if message == self.die_at:

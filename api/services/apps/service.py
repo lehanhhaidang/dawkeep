@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from domain.images import ImageSettings
 from domain.prompts.template import PromptTooLongError, check_prompt
 from libs.caller import AdminCaller, WorkspaceId
 from services.apps.contracts import (
@@ -33,6 +34,7 @@ class AppSettingsInput:
     show_tool_activity: bool = True
     memory_tokens: int = SUGGESTED_MEMORY_TOKENS
     summarize_history: bool = True
+    images: ImageSettings = field(default_factory=ImageSettings)
 
 
 class WorkspaceProviders(Protocol):
@@ -84,6 +86,8 @@ class AppService:
             raise InvalidAppSettingsError(
                 f"Conversation memory must be between {MIN_MEMORY_TOKENS} and {MAX_MEMORY_TOKENS} tokens."
             )
+        if not data.images.is_valid():
+            raise InvalidAppSettingsError("The image settings are out of range.")
         model = check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id))
         self.providers.require_model(caller.workspace_id, model.provider, model.model)
         return AppSettings(
@@ -92,6 +96,7 @@ class AppService:
             show_tool_activity=data.show_tool_activity,
             memory_tokens=data.memory_tokens,
             summarize_history=data.summarize_history,
+            images=data.images,
         )
 
 

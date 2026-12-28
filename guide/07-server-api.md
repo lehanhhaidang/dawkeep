@@ -34,6 +34,14 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 - `sources`: the documents the answer cites. A source with `position` 1 belongs to the `[1]` in the answer. To get answers without these marks, turn off **Show the sources under answers in the widget** in the agent's **Knowledge** page.
 - With **Verified user token**, also send the user's token in the `X-Dawkeep-User-Token` header.
 
+**Images:** when the agent takes them, upload each one first with `POST /v1/chat/images` (a form with the field `file`; name the user with `?external_user_id=…`). It returns an `id`. Send the ids with the message, for the same user:
+
+```json
+{ "query": "What is in this picture?", "external_user_id": "tg-123", "image_ids": ["…"] }
+```
+
+An image can be sent once, and is deleted after a day when no message uses it. `GET /v1/chat/image-settings` says whether the agent takes images, how many, and how large.
+
 `GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.
 
 ## Running a workflow

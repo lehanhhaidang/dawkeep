@@ -1,5 +1,6 @@
 """Apps and their versioned prompt."""
 
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
@@ -8,6 +9,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
+from domain.images import MAX_IMAGE_MB, MAX_IMAGES_PER_MESSAGE, MAX_REMEMBERED_IMAGES, MIN_IMAGE_MB, ImageSettings
 from domain.prompts.template import MAX_PROMPT_LENGTH
 from enums.apps import AppUseKind
 from enums.deployments import DeploymentKind
@@ -34,6 +36,20 @@ class ModelChoiceBody(BaseModel):
     model: str | None = Field(default=None, max_length=200)
 
 
+class ImageSettingsBody(BaseModel):
+    """Images end users may send with a message. The agent's model must be able to read them."""
+
+    enabled: bool = False
+    max_images: int = Field(default=3, ge=1, le=MAX_IMAGES_PER_MESSAGE, description="Per message.")
+    max_mb: int = Field(default=10, ge=MIN_IMAGE_MB, le=MAX_IMAGE_MB, description="Per image.")
+    remembered: int = Field(
+        default=4,
+        ge=0,
+        le=MAX_REMEMBERED_IMAGES,
+        description="How many of the newest images of earlier messages the model sees again.",
+    )
+
+
 class AppSettingsBody(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     model: ModelChoiceBody = Field(default_factory=ModelChoiceBody)
@@ -47,6 +63,7 @@ class AppSettingsBody(BaseModel):
     summarize_history: bool = Field(
         default=True, description="Summarize the older part of a long conversation instead of only leaving it out."
     )
+    images: ImageSettingsBody = Field(default_factory=ImageSettingsBody)
 
 
 class CreateAppBody(AppSettingsBody):
@@ -65,6 +82,7 @@ class AppResponse(BaseModel):
     show_tool_activity: bool
     memory_tokens: int
     summarize_history: bool
+    images: ImageSettingsBody
     created_at: datetime
 
 
@@ -125,6 +143,7 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         show_tool_activity=body.show_tool_activity,
         memory_tokens=body.memory_tokens,
         summarize_history=body.summarize_history,
+        images=ImageSettings(**body.images.model_dump()),
     )
 
 
@@ -137,6 +156,7 @@ def _app(record: AppRecord) -> AppResponse:
         show_tool_activity=settings.show_tool_activity,
         memory_tokens=settings.memory_tokens,
         summarize_history=settings.summarize_history,
+        images=ImageSettingsBody(**asdict(settings.images)),
         created_at=record.created_at,
     )
 

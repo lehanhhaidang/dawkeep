@@ -735,6 +735,9 @@
             "title": "Id",
             "type": "string"
           },
+          "images": {
+            "$ref": "#/components/schemas/ImageSettingsBody"
+          },
           "memory_tokens": {
             "title": "Memory Tokens",
             "type": "integer"
@@ -762,6 +765,7 @@
           "show_tool_activity",
           "memory_tokens",
           "summarize_history",
+          "images",
           "created_at"
         ],
         "title": "AppResponse",
@@ -849,6 +853,9 @@
       },
       "AppSettingsBody": {
         "properties": {
+          "images": {
+            "$ref": "#/components/schemas/ImageSettingsBody"
+          },
           "memory_tokens": {
             "default": 32000,
             "description": "The most tokens of earlier conversation one prompt carries.",
@@ -2112,6 +2119,20 @@
         "title": "BoardResponse",
         "type": "object"
       },
+      "Body_upload_chat_image": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_chat_image",
+        "type": "object"
+      },
       "Body_upload_document": {
         "properties": {
           "file": {
@@ -2173,6 +2194,20 @@
           "file"
         ],
         "title": "Body_upload_workflow_file",
+        "type": "object"
+      },
+      "Body_v1_upload_image": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_v1_upload_image",
         "type": "object"
       },
       "CallerResponse": {
@@ -2427,6 +2462,7 @@
           "not_configured",
           "tool_limit_reached",
           "context_too_long",
+          "images_refused",
           "workflow_failed",
           "internal_error"
         ],
@@ -2464,6 +2500,16 @@
             ],
             "description": "Server keys only: who is asking (for example a Telegram chat id).",
             "title": "External User Id"
+          },
+          "image_ids": {
+            "description": "Images uploaded before, in order. Each is sent once.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Image Ids",
+            "type": "array"
           },
           "query": {
             "maxLength": 8000,
@@ -2589,6 +2635,16 @@
             ],
             "description": "Omit to start a new conversation.",
             "title": "Conversation Id"
+          },
+          "image_ids": {
+            "description": "Images uploaded before, in order. Each is sent once.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Image Ids",
+            "type": "array"
           },
           "query": {
             "maxLength": 8000,
@@ -3531,6 +3587,9 @@
       },
       "CreateAppBody": {
         "properties": {
+          "images": {
+            "$ref": "#/components/schemas/ImageSettingsBody"
+          },
           "memory_tokens": {
             "default": 32000,
             "description": "The most tokens of earlier conversation one prompt carries.",
@@ -6701,6 +6760,65 @@
         ],
         "title": "IdentityMode",
         "type": "string"
+      },
+      "ImageSettingsBody": {
+        "description": "Images end users may send with a message. The agent's model must be able to read them.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_images": {
+            "default": 3,
+            "description": "Per message.",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Images",
+            "type": "integer"
+          },
+          "max_mb": {
+            "default": 10,
+            "description": "Per image.",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Mb",
+            "type": "integer"
+          },
+          "remembered": {
+            "default": 4,
+            "description": "How many of the newest images of earlier messages the model sees again.",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Remembered",
+            "type": "integer"
+          }
+        },
+        "title": "ImageSettingsBody",
+        "type": "object"
+      },
+      "ImageSettingsResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_images": {
+            "title": "Max Images",
+            "type": "integer"
+          },
+          "max_mb": {
+            "title": "Max Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "max_images",
+          "max_mb"
+        ],
+        "title": "ImageSettingsResponse",
+        "type": "object"
       },
       "ImportConfirmation": {
         "properties": {
@@ -11872,6 +11990,25 @@
         "title": "SegmentResponse",
         "type": "object"
       },
+      "SentImageResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SentImageResponse",
+        "type": "object"
+      },
       "ServiceChoiceResponse": {
         "properties": {
           "label": {
@@ -12913,6 +13050,14 @@
               }
             ],
             "title": "Error Code"
+          },
+          "images": {
+            "description": "Sent with the question.",
+            "items": {
+              "$ref": "#/components/schemas/SentImageResponse"
+            },
+            "title": "Images",
+            "type": "array"
           },
           "query": {
             "title": "Query",
@@ -14384,6 +14529,20 @@
           "supported_extensions"
         ],
         "title": "UploadLimitsResponse",
+        "type": "object"
+      },
+      "UploadedImageResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "UploadedImageResponse",
         "type": "object"
       },
       "UploadedQuestionSetResponse": {
@@ -29347,6 +29506,338 @@
         ]
       }
     },
+    "/v1/chat/image-settings": {
+      "get": {
+        "description": "Whether the agent takes images, and how many.",
+        "operationId": "v1_get_image_settings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Get Image Settings",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/chat/images": {
+      "post": {
+        "description": "Upload one image for the end user who will send it; then name its id in `image_ids` of a message.",
+        "operationId": "v1_upload_image",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_v1_upload_image"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedImageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Upload Image",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/chat/images/{image_id}": {
+      "delete": {
+        "description": "Remove an image that was not sent yet.",
+        "operationId": "v1_discard_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Discard Image",
+        "tags": [
+          "v1"
+        ]
+      },
+      "get": {
+        "description": "An image the end user uploaded.",
+        "operationId": "v1_get_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Get Image",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/v1/chat/messages": {
       "post": {
         "description": "Ask a question as the key's caller; `blocking` returns JSON, `streaming` the run's event stream.",
@@ -30759,6 +31250,188 @@
           }
         ],
         "summary": "Get Widget Conversation Messages",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/image-settings": {
+      "get": {
+        "description": "Whether this chat takes images, and how many.",
+        "operationId": "get_image_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImageSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Image Settings",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/images": {
+      "post": {
+        "description": "Upload one image (JPEG, PNG, GIF, or WebP). It is deleted after a day when no message uses it.",
+        "operationId": "upload_chat_image",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_chat_image"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedImageResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Chat Image",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/images/{image_id}": {
+      "delete": {
+        "description": "Remove an image that was not sent yet.",
+        "operationId": "discard_chat_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Discard Chat Image",
+        "tags": [
+          "chat"
+        ]
+      },
+      "get": {
+        "description": "An image the caller uploaded.",
+        "operationId": "get_chat_image",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "image_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Image Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/gif": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The image."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Chat Image",
         "tags": [
           "chat"
         ]

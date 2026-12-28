@@ -580,9 +580,23 @@ class RunLock(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True)
+class StepImage:
+    """An image a step shows a model (spec VI-01)."""
+
+    name: str
+    media_type: str
+    data: bytes = field(repr=False)
+
+
 class WorkflowModels(Protocol):
     def complete(
-        self, workspace_id: WorkspaceId, model: Mapping[str, str], instructions: str, message: str
+        self,
+        workspace_id: WorkspaceId,
+        model: Mapping[str, str],
+        instructions: str,
+        message: str,
+        images: Sequence[StepImage] = (),
     ) -> ModelAnswer:
         """One model answer. Raises `NodeFailedError` (`model_not_configured`, `model_unavailable`, ...)."""
         ...
@@ -785,12 +799,15 @@ class WorkflowAgents(Protocol):
         """The hidden agent for `agent`, created or brought up to date. Raises `NodeFailedError`."""
         ...
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID) -> UUID:
-        """A run of the agent on its hidden `workflow` channel, not queued yet; returns its id.
+    def create(
+        self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID, images: Sequence[StepImage] = ()
+    ) -> UUID:
+        """A run of the agent on its hidden `workflow` channel, not queued yet; returns its id. `images` are copied:
+        the files of a workflow expire, a conversation keeps its own.
 
         `run_id` is that id. When a run with it exists, nothing is created.
 
-        Raises `NodeFailedError` (`agent_not_found`)."""
+        Raises `NodeFailedError` (`agent_not_found`, `agent_images_off`)."""
         ...
 
     def launch(self, chat_run_id: UUID) -> None:

@@ -224,6 +224,7 @@ def _is_zone(name: Any) -> bool:
 def _check_agent(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from structured_problems(settings)
     yield from _missing(settings, "message")
+    yield from _check_images(settings)
     mode = settings.get("mode")
     if mode == "use":
         yield from _missing(settings, "agent_id")
@@ -235,6 +236,11 @@ def _check_agent(settings: Settings) -> Iterable[str | tuple[str, str]]:
             yield "knowledge_base_ids"
     else:
         yield ("mode", "setting_required")
+
+
+def _check_images(settings: Settings) -> Iterable[str]:
+    if not isinstance(settings.get("images", ""), str):
+        yield "images"
 
 
 def _check_tools(tools: Any) -> Iterable[str]:
@@ -250,6 +256,7 @@ def _check_tools(tools: Any) -> Iterable[str]:
 def _check_llm(settings: Settings) -> Iterable[str | tuple[str, str]]:
     yield from _check_model(settings)
     yield from _missing(settings, "message")
+    yield from _check_images(settings)
     yield from structured_problems(settings)
     if not isinstance(settings.get("json", False), bool):
         yield "json"

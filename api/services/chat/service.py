@@ -20,7 +20,7 @@ from enums.chat import ChatErrorCode, MessageStatus
 from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
-from libs.caller import AppId, ChatCaller, EndUserCaller
+from libs.caller import AppId, ChatCaller, EndUserCaller, WorkspaceId
 from services.chat.citations import CitedAnswer, ref_of, relation_facts
 from services.chat.compaction import ConversationMemory
 from services.chat.contracts import (
@@ -38,11 +38,15 @@ from services.chat.contracts import (
     ConversationSummary,
     DecidedCall,
     HistoryDisabledError,
+    ImageCheck,
+    ImagesNotAllowedError,
     InvalidQuestionError,
     KnowledgeRetriever,
     MessageGate,
+    MessageImages,
     MessageSource,
     ModelCredentials,
+    ModelImage,
     ModelRequest,
     ModelResult,
     ModelWindows,
@@ -81,6 +85,7 @@ from services.chat.contracts import (
     ToolNotice,
     ToolOutcome,
     Turn,
+    owner_of,
 )
 from services.chat.events import (
     InputRequired,
@@ -95,8 +100,17 @@ from services.chat.events import (
     ToolCallStarted,
     Usage,
 )
-from services.chat.memory import MAX_TURNS, TokenCounter, memory_budget, reduced, remembered, shortened_summary
+from services.chat.memory import (
+    MAX_TURNS,
+    TokenCounter,
+    memory_budget,
+    reduced,
+    remembered,
+    shortened_summary,
+    with_newest_images,
+)
 from services.chat.query_rewriter import rewrite_query
+from services.files.contracts import FileId
 from services.providers.windows import ASSUMED_CONTEXT_WINDOW
 from services.retrieval.contracts import Requester
 
@@ -105,6 +119,7 @@ logger = logging.getLogger(__name__)
 MAX_QUESTION_LENGTH = 8000
 MAX_CONVERSATION_LIST_LIMIT = 100
 TOOL_LIMIT_MESSAGE = "The assistant needed too many steps for this question. Try asking something simpler."
+IMAGES_REFUSED_MESSAGE = "The assistant could not answer a message with images. Try again without them."
 UNEXPECTED_MESSAGE = "Something went wrong. Try again."
 LATEST_CONVERSATION = "latest"
 MAX_TITLE_LENGTH = 120
@@ -120,15 +135,6 @@ RESULT_LOST = ToolOutcome.error(
     ToolErrorCode.TOOL_UNAVAILABLE,
     "This job was started, but the tool was turned off meanwhile, so its result cannot be read. Tell the user so.",
 )
-
-
-def owner_of(caller: ChatCaller) -> Owner:
-    return Owner(
-        workspace_id=caller.workspace_id,
-        app_id=caller.app_id,
-        deployment_id=caller.deployment_id,
-        end_user_id=caller.end_user_id,
-    )
 
 
 def prompt_variables(caller: ChatCaller) -> dict[str, str]:
@@ -158,6 +164,8 @@ class ChatService:
     """Needed only to stop runs that wait for approval (spec P3-07)."""
     workflows: Callable[[RunId], None] | None = None
     """Stops the workflow that answers a message (spec W10-12). Does nothing for a message to an agent."""
+    images: ImageCheck | None = None
+    """None takes no images."""
 
     def start(  # noqa: PLR0913 - where a message was written and how
         self,
@@ -168,12 +176,15 @@ class ChatService:
         api_key_id: UUID | None = None,
         scope: str | None = None,
         variables: Mapping[str, str] | None = None,
+        image_ids: Sequence[FileId] = (),
     ) -> StartedRun:
         """Create the run and queue it. `"latest"` continues the caller's most recently updated conversation,
         or starts one when there is none. `scope` keeps the conversations of one user apart by the place they
-        write from. `variables` are stored with the run, next to the caller's own.
+        write from. `variables` are stored with the run, next to the caller's own. `image_ids` are images the caller
+        uploaded and has not sent yet.
 
-        Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, or `TooManyActiveRunsError`.
+        Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, `TooManyActiveRunsError`,
+        `ImagesNotAllowedError`, `TooManyImagesError`, or `ImageNotFoundError`.
         """
         text = question.strip()
         if not text or len(text) > MAX_QUESTION_LENGTH:
@@ -183,10 +194,18 @@ class ChatService:
             conversation_id = self.conversations.latest_conversation(owner, scope)
         elif conversation_id is not None and not self.conversations.conversation_exists(owner, conversation_id):
             raise ConversationNotFoundError
+        if image_ids:
+            if self.images is None:
+                raise ImagesNotAllowedError
+            self.images.check(caller, image_ids)
         self.gate.check_message(owner, api_key_id=api_key_id)
         if conversation_id is None:
             conversation_id = self.conversations.start_conversation(owner, title=conversation_title(text), scope=scope)
-        run = NewRun(query=text, variables={**(variables or {}), **prompt_variables(caller)})
+        run = NewRun(
+            query=text,
+            variables={**(variables or {}), **prompt_variables(caller)},
+            attachment_file_ids=tuple(image_ids),
+        )
         run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)
         self.queue.enqueue(run_id)
@@ -281,6 +300,8 @@ class ChatRunService:
     count_tokens: TokenCounter = _rough_tokens
     memory: ConversationMemory | None = None
     """Summaries of long conversations; None only leaves old turns out."""
+    images: MessageImages | None = None
+    """The images of messages (spec VI-01); None shows the model none."""
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -401,13 +422,22 @@ class ChatRunService:
             model=config.model,
             credentials=credentials,
             system_prompt=render_prompt(template, {**run.variables, **extra}),
-            history=history,
+            history=with_newest_images(history, config.remembered_images, self._image_loader(run)),
             question=run.query,
+            images=self._sent_images(run),
             history_summary=summary,
             history_budget=budget - (self.count_tokens(summary) if summary else 0),
             context_window=window,
         )
         self._converse(replace(run, sources=sources), request, config.prompt_version, show_sources, started)
+
+    def _image_loader(self, run: RunRecord) -> Callable[[FileId], ModelImage | None]:
+        workspace_id: WorkspaceId = run.owner.workspace_id
+        return lambda file_id: self.images.load(workspace_id, file_id) if self.images is not None else None
+
+    def _sent_images(self, run: RunRecord) -> tuple[ModelImage, ...]:
+        loaded = map(self._image_loader(run), run.attachment_file_ids)
+        return tuple(image for image in loaded if image is not None)
 
     def _window(self, run: RunRecord, provider: str, model: str) -> int:
         if self.windows is None:
@@ -424,6 +454,7 @@ class ChatRunService:
             history=[],
             question="",
             resume=AgentResume(paused.agent_state, paused.decisions),
+            load_image=lambda image_id: self._image_loader(run)(FileId(UUID(image_id))),
             context_window=self._window(run, paused.provider, paused.model),
         )
         self._converse(run, request, paused.prompt_version, paused.show_sources, started)
@@ -458,7 +489,7 @@ class ChatRunService:
             self._fail(
                 replace(run, usage=error.usage if error.usage != Usage() else run.usage),
                 started,
-                *_failure(run.run_id, error),
+                *_failure(run.run_id, error, with_images=bool(request.images)),
                 sources=written.sources,
                 answer=written.text,
                 tool_calls=_placed(error.tool_calls, labels, listener.positions),
@@ -503,8 +534,8 @@ class ChatRunService:
         self._compact_later(run, status)
 
     def _ask_model(self, run: RunRecord, request: ModelRequest, on_event: Callable[[RunnerEvent], bool]) -> ModelResult:
-        """Once more with a shorter history when the model refuses the prompt as too long, unless something already
-        happened that a second try would repeat."""
+        """Once more when the model refuses the prompt: with a shorter history when it is too long, and without the
+        images of earlier turns when those may be why. Not when something already happened that would be repeated."""
         started = False
 
         def listen(event: RunnerEvent) -> bool:
@@ -515,12 +546,20 @@ class ChatRunService:
         try:
             return self.model.run(request, listen)
         except ChatModelError as error:
-            earlier = request.history or request.history_summary
-            if error.kind is not ProviderErrorKind.CONTEXT_TOO_LONG or started or not earlier:
+            again = None if started else self._easier(error.kind, request)
+            if again is None:
                 raise
-            logger.warning("chat run %s: the prompt was too long, trying a shorter history", run.run_id)
-        summary, history = reduced(request.history_summary, request.history, self.count_tokens)
-        return self.model.run(replace(request, history_summary=summary, history=history), on_event)
+            logger.warning("chat run %s: the model refused the prompt (%s), trying a smaller one", run.run_id, error)
+        return self.model.run(again, on_event)
+
+    def _easier(self, refused: ProviderErrorKind, request: ModelRequest) -> ModelRequest | None:
+        """What to ask instead of a refused `request`; None when nothing can be left out."""
+        if refused is ProviderErrorKind.CONTEXT_TOO_LONG and (request.history or request.history_summary):
+            summary, history = reduced(request.history_summary, request.history, self.count_tokens)
+            return replace(request, history_summary=summary, history=history)
+        if refused is ProviderErrorKind.INVALID_REQUEST and any(turn.images for turn in request.history):
+            return replace(request, history=[replace(turn, images=()) for turn in request.history])
+        return None
 
     def _compact_later(self, run: RunRecord, status: MessageStatus) -> None:
         """The answer is out: whatever goes wrong here must not turn it into a failure."""
@@ -704,9 +743,14 @@ def _elapsed_ms(started: float) -> int:
     return int((time.monotonic() - started) * 1000)
 
 
-def _failure(run_id: RunId, error: ToolLimitReachedError | ChatModelError) -> tuple[ChatErrorCode, int, str]:
+def _failure(
+    run_id: RunId, error: ToolLimitReachedError | ChatModelError, *, with_images: bool = False
+) -> tuple[ChatErrorCode, int, str]:
     """The code, status, and message the user sees. Why the model failed is only logged, for the admin."""
     if isinstance(error, ToolLimitReachedError):
         return ChatErrorCode.TOOL_LIMIT_REACHED, 422, TOOL_LIMIT_MESSAGE
     logger.warning("chat run %s failed at the model (%s): %.500s", run_id, error.kind, error.__cause__)
+    if with_images and error.kind is ProviderErrorKind.INVALID_REQUEST:
+        # Providers do not say it in one way, but a model that cannot see refuses the request like this.
+        return ChatErrorCode.IMAGES_REFUSED, 422, IMAGES_REFUSED_MESSAGE
     return ERROR_MAP[error.kind]

@@ -11,6 +11,7 @@ const APP: AppResponse = {
   show_tool_activity: false,
   memory_tokens: 32000,
   summarize_history: true,
+  images: { enabled: false, max_images: 3, max_mb: 10, remembered: 4 },
   created_at: "2026-12-08T00:00:00Z",
 };
 
@@ -25,6 +26,21 @@ describe("readSettings", () => {
       show_tool_activity: false,
       memory_tokens: 32000,
       summarize_history: true,
+      images: APP.images,
+    });
+  });
+
+  it("reads the image numbers shown on the page and keeps the switch", () => {
+    const form = new FormData();
+    form.set("max_images", "5");
+    form.set("remembered", "0");
+
+    const app = { ...APP, images: { ...APP.images, enabled: true } };
+    expect(readSettings(form, app).images).toEqual({
+      enabled: true,
+      max_images: 5,
+      max_mb: 10,
+      remembered: 0,
     });
   });
 

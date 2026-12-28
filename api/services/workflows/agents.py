@@ -17,10 +17,21 @@ from enums.tool_policy import ToolApprover, ToolMode
 from libs.caller import AppId, WorkspaceId
 from services.apps.contracts import PromptStore
 from services.chat.citations import without_citations
-from services.chat.contracts import NestedRunStore, NewRun, Owner, RunId, RunPauses, RunQueue, RunStore, StopFlags
+from services.chat.contracts import (
+    ChatError,
+    NestedRunStore,
+    NewRun,
+    Owner,
+    RunId,
+    RunPauses,
+    RunQueue,
+    RunStore,
+    StopFlags,
+)
+from services.files.contracts import FileId, Upload
 from services.tool_policy.contracts import AttachedTool, AttachmentId, ToolPolicyStore
 from services.tools.contracts import ToolDefinition
-from services.workflows.run_contracts import AgentState, DefinedAgent, NodeFailedError
+from services.workflows.run_contracts import AgentState, DefinedAgent, NodeFailedError, StepImage
 
 MANAGED_WORKFLOW_AGENT = "workflow_agent"
 MAX_TOOLS = 50
@@ -32,6 +43,7 @@ ENDED = TERMINAL_STATUSES
 class AgentChannel:
     owner: Owner
     """The agent's hidden `workflow` deployment and its technical end user."""
+    takes_images: bool = False
 
 
 class AgentStore(Protocol):
@@ -42,6 +54,12 @@ class AgentStore(Protocol):
     def ensure_defined(
         self, workspace_id: WorkspaceId, workflow_id: UUID, node_key: str, model: tuple[str, str]
     ) -> AppId: ...
+
+
+class RunImages(Protocol):
+    def add(self, owner: Owner, upload: Upload) -> FileId:
+        """Store an image for a run of `owner`. Raises a `ChatError`."""
+        ...
 
 
 class ToolDefinitions(Protocol):
@@ -63,6 +81,8 @@ class WorkflowAgentService:
     stop_flags: StopFlags
     pauses: RunPauses | None = None
     """Needed only to stop a run that waits for a person."""
+    images: RunImages | None = None
+    """None shows agents no images."""
 
     def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> UUID:
         model = (str(agent.model.get("provider", "")), str(agent.model.get("model", "")))
@@ -101,14 +121,30 @@ class WorkflowAgentService:
             else:
                 self.attachments.create(fresh, MAX_TOOLS)
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID) -> UUID:
+    def create(
+        self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID, images: Sequence[StepImage] = ()
+    ) -> UUID:
         if self.runs.load(RunId(run_id)) is not None:
             return run_id
         channel = self.store.channel(workspace_id, agent_id)
+        attached = self._copied(channel, images)
         conversation = self.nested.start_conversation(channel.owner, message[:TITLE_LENGTH] or None)
         return self.nested.create_run(
-            channel.owner, conversation, NewRun(query=message, variables={}, id=RunId(run_id))
+            channel.owner,
+            conversation,
+            NewRun(query=message, variables={}, attachment_file_ids=attached, id=RunId(run_id)),
         )
+
+    def _copied(self, channel: AgentChannel, images: Sequence[StepImage]) -> tuple[FileId, ...]:
+        """Copies no run came to use, because the worker died, go with the other unused chat images."""
+        if not images:
+            return ()
+        if self.images is None or not channel.takes_images:
+            raise NodeFailedError("agent_images_off", "This agent does not take images. Turn them on in its settings.")
+        try:
+            return tuple(self.images.add(channel.owner, Upload(image.name, image.data)) for image in images)
+        except ChatError as error:
+            raise NodeFailedError("image_not_stored", error.message) from error
 
     def launch(self, chat_run_id: UUID) -> None:
         self.queue.enqueue(RunId(chat_run_id))

@@ -89,7 +89,7 @@ A widget or API deployment can belong to a workflow instead of an agent. The eve
 
 ### Error codes
 
-`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `not_configured` (503), `tool_limit_reached` (422: the model called tools past `CHAT_MAX_TOOL_CALLS_PER_RUN`; the message keeps the text and tool calls so far), `context_too_long` (422: the model refused the prompt as too long, also with a shorter history), `workflow_failed` (500: the chat belongs to a workflow and its run failed; `message` is the admin's sentence, and the stored `answer` ends with it), `internal_error` (500).
+`error.code` is stable and machine-readable; `message` is safe to show to the end user and never contains provider details or secrets. Codes: `invalid_request` (400), `forbidden` (403), `rate_limited` (429), `model_unavailable` (503), `model_quota_exceeded` (503), `not_configured` (503), `tool_limit_reached` (422: the model called tools past `CHAT_MAX_TOOL_CALLS_PER_RUN`; the message keeps the text and tool calls so far), `context_too_long` (422: the model refused the prompt as too long, also with a shorter history), `images_refused` (422: the model refused a message with images, most likely because it cannot read them), `workflow_failed` (500: the chat belongs to a workflow and its run failed; `message` is the admin's sentence, and the stored `answer` ends with it), `internal_error` (500).
 
 ## Guarantees
 

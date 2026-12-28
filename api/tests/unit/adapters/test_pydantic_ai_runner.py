@@ -10,10 +10,11 @@ from uuid import uuid4
 
 import pytest
 from pydantic_ai.exceptions import ModelHTTPError
-from pydantic_ai.messages import ModelMessage, ToolReturnPart
+from pydantic_ai.messages import ModelMessage, ToolReturnPart, UserPromptPart
 from pydantic_ai.messages import ModelRequest as AgentRequest
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
+from adapters.agent_runtime.history import IMAGE_GONE
 from adapters.agent_runtime.pydantic_ai_runner import PydanticAIChatRunner, ToolLimits
 from domain.tools.calls import arguments_hash
 from enums.approvals import InputAction, InputKind
@@ -28,6 +29,7 @@ from services.chat.contracts import (
     InputAsk,
     InputOption,
     MessageSource,
+    ModelImage,
     ModelRequest,
     ModelResult,
     RunnerEvent,
@@ -41,6 +43,7 @@ from services.chat.contracts import (
     Turn,
     WorkflowWait,
 )
+from services.files.contracts import FileId
 from tests.fakes.chat import scripted_model
 
 OUTBOUND = GuardedOutboundHttp(OutboundPolicy())
@@ -567,3 +570,61 @@ def test_waiting_calls_past_the_limit_are_not_made() -> None:
 
     assert (result.pending, world.made) == ((), [])
     assert [c.error_code for c in result.tool_calls] == ["too_many_approvals"]
+
+
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(range(256)) * 40
+
+
+def _shown(messages: list[ModelMessage]) -> list[Any]:
+    """What the model was given as user content, texts and images."""
+    contents = [
+        p.content for m in messages if isinstance(m, AgentRequest) for p in m.parts if isinstance(p, UserPromptPart)
+    ]
+    return [item for content in contents for item in ([content] if isinstance(content, str) else content)]
+
+
+def test_images_reach_the_model_and_hidden_ones_are_mentioned() -> None:
+    seen: list[Any] = []
+
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str]:
+        seen.extend(_shown(messages))
+        yield "A cat."
+
+    earlier, sent = ModelImage("1", "image/png", PNG), ModelImage("2", "image/png", PNG[:50])
+    ids = (FileId(uuid4()), FileId(uuid4()))
+    request = replace(
+        REQUEST, history=[Turn("Look", "Yes", image_ids=ids, images=(earlier,))], question="And?", images=(sent,)
+    )
+    run(PydanticAIChatRunner(lambda *_: FunctionModel(stream_function=stream), OUTBOUND), request)
+
+    assert [item if isinstance(item, str) else item.data for item in seen] == [
+        "Look\n\n[1 image(s) sent with this message are not shown again]",
+        PNG,
+        "And?",
+        PNG[:50],
+    ]
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_a_paused_run_stores_no_image_and_shows_it_again(kept: bool) -> None:
+    seen: list[list[Any]] = []
+
+    async def stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
+        seen.append(_shown(messages))
+        if len(seen) == 1:
+            yield {0: DeltaToolCall(name="lookup_order", json_args='{"order_id": "A1"}', tool_call_id="c0")}
+        else:
+            yield "Done."
+
+    world = Approved()
+    runner = PydanticAIChatRunner(lambda *_: FunctionModel(stream_function=stream), OUTBOUND)
+    image = ModelImage("7", "image/png", PNG)
+    paused, _ = run(runner, replace(world.request, images=(image,)))
+    assert len(json.dumps(paused.state)) < len(PNG)
+
+    resumed = replace(world.resumed(paused), load_image=lambda found: image if kept and found == "7" else None)
+    done, _ = run(runner, resumed)
+
+    assert done.completed
+    last = seen[-1][-1]
+    assert last == IMAGE_GONE if not kept else last.data == PNG

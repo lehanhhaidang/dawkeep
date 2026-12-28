@@ -12,6 +12,7 @@ from adapters.queue.names import (
     CELERY_APP_NAME,
     DEFAULT_QUEUE,
     TASK_APPROVALS_EXPIRE,
+    TASK_CHAT_PURGE_IMAGES,
     TASK_WORKFLOW_TICK,
 )
 from configs import DawkeepSettings
@@ -30,6 +31,7 @@ TASK_MODULES = [
 ]
 EXPIRE_APPROVALS_SECONDS = 60
 WORKFLOW_TICK_SECONDS = 60
+PURGE_IMAGES_SECONDS = 3600
 RESULT_EXPIRES_SECONDS = 3600
 BEAT_SCHEDULE = {
     "expire-approvals": {
@@ -42,6 +44,11 @@ BEAT_SCHEDULE = {
         "task": TASK_WORKFLOW_TICK,
         "schedule": WORKFLOW_TICK_SECONDS,
         "options": {"queue": DEFAULT_QUEUE, "expires": WORKFLOW_TICK_SECONDS},
+    },
+    "purge-chat-images": {
+        "task": TASK_CHAT_PURGE_IMAGES,
+        "schedule": PURGE_IMAGES_SECONDS,
+        "options": {"queue": DEFAULT_QUEUE, "expires": PURGE_IMAGES_SECONDS},
     },
 }
 

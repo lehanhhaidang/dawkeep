@@ -15,6 +15,7 @@ UPLOADS = {
     "/console/api/knowledge-files",
     "/console/api/workflow-resources/files",
 }
+IMAGES = {"/v1/chat/images", "/widget/api/images"}
 ID = "00000000-0000-7000-8000-000000000001"
 
 
@@ -26,7 +27,7 @@ def client() -> TestClient:
 
 def status_for(client: TestClient, path: str, size: int, method: str = "POST") -> int:
     """Only states the size: a refused body is never sent."""
-    kind = "multipart/form-data; boundary=b" if path in UPLOADS else "application/json"
+    kind = "multipart/form-data; boundary=b" if path in UPLOADS | IMAGES else "application/json"
     url = path.format_map(dict.fromkeys(("kb_id",), ID))
     headers = {"Content-Type": kind, "Content-Length": str(size)}
     # Not JSON and not a form, so a body within the limit is refused before anything else is asked.
@@ -46,6 +47,7 @@ def status_for(client: TestClient, path: str, size: int, method: str = "POST") -
         ("/console/api/workflow-resources/import", 17 * MB),
         ("/console/api/tool-imports", 3 * MB),
         *((path, 105 * MB) for path in sorted(UPLOADS)),
+        *((path, 21 * MB) for path in sorted(IMAGES)),
     ],
 )
 def test_a_body_past_the_limit_of_its_route_is_refused(client: TestClient, path: str, limit: int) -> None:
@@ -80,4 +82,4 @@ def test_every_route_that_takes_a_file_is_known_here(client: TestClient) -> None
         if "multipart/form-data" in operation.get("requestBody", {}).get("content", {})
     }
 
-    assert takes_a_file == UPLOADS
+    assert takes_a_file == UPLOADS | IMAGES

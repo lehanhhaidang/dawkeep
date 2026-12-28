@@ -262,6 +262,13 @@ export const zAuditEventResponse = z.object({
 });
 
 /**
+ * Body_upload_chat_image
+ */
+export const zBodyUploadChatImage = z.object({
+    file: z.string()
+});
+
+/**
  * Body_upload_document
  */
 export const zBodyUploadDocument = z.object({
@@ -287,6 +294,13 @@ export const zBodyUploadQuestionSet = z.object({
  * Body_upload_workflow_file
  */
 export const zBodyUploadWorkflowFile = z.object({
+    file: z.string()
+});
+
+/**
+ * Body_v1_upload_image
+ */
+export const zBodyV1UploadImage = z.object({
     file: z.string()
 });
 
@@ -354,6 +368,7 @@ export const zChatErrorCode = z.enum([
     'not_configured',
     'tool_limit_reached',
     'context_too_long',
+    'images_refused',
     'workflow_failed',
     'internal_error'
 ]);
@@ -367,6 +382,7 @@ export const zChatMessageRequest = z.object({
         z.literal('latest')
     ]).nullish(),
     external_user_id: z.string().max(128).nullish(),
+    image_ids: z.array(z.uuid()).max(10).optional(),
     query: z.string().min(1).max(8000),
     response_mode: z.enum(['blocking', 'streaming']).optional().default('blocking')
 });
@@ -385,6 +401,7 @@ export const zChatPageResponse = z.object({
  */
 export const zChatRequest = z.object({
     conversation_id: z.uuid().nullish(),
+    image_ids: z.array(z.uuid()).max(10).optional(),
     query: z.string().min(1).max(8000)
 });
 
@@ -1273,6 +1290,27 @@ export const zExternalApiResponse = z.object({
 });
 
 /**
+ * ImageSettingsBody
+ *
+ * Images end users may send with a message. The agent's model must be able to read them.
+ */
+export const zImageSettingsBody = z.object({
+    enabled: z.boolean().optional().default(false),
+    max_images: z.int().gte(1).lte(10).optional().default(3),
+    max_mb: z.int().gte(1).lte(20).optional().default(10),
+    remembered: z.int().gte(0).lte(20).optional().default(4)
+});
+
+/**
+ * ImageSettingsResponse
+ */
+export const zImageSettingsResponse = z.object({
+    enabled: z.boolean(),
+    max_images: z.int(),
+    max_mb: z.int()
+});
+
+/**
  * ImportConfirmation
  */
 export const zImportConfirmation = z.object({
@@ -1778,6 +1816,7 @@ export const zModelChoiceBody = z.object({
 export const zAppResponse = z.object({
     created_at: z.iso.datetime(),
     id: z.uuid(),
+    images: zImageSettingsBody,
     memory_tokens: z.int(),
     model: zModelChoiceBody,
     name: z.string(),
@@ -1789,6 +1828,7 @@ export const zAppResponse = z.object({
  * AppSettingsBody
  */
 export const zAppSettingsBody = z.object({
+    images: zImageSettingsBody.optional(),
     memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
@@ -1800,6 +1840,7 @@ export const zAppSettingsBody = z.object({
  * CreateAppBody
  */
 export const zCreateAppBody = z.object({
+    images: zImageSettingsBody.optional(),
     memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
     name: z.string().min(1).max(255),
@@ -3145,6 +3186,14 @@ export const zSegmentPageResponse = z.object({
 });
 
 /**
+ * SentImageResponse
+ */
+export const zSentImageResponse = z.object({
+    id: z.uuid(),
+    name: z.string()
+});
+
+/**
  * ServiceChoiceResponse
  */
 export const zServiceChoiceResponse = z.object({
@@ -3848,6 +3897,7 @@ export const zStoredMessageResponse = z.object({
     answer: z.string(),
     created_at: z.iso.datetime(),
     error_code: z.string().nullable(),
+    images: z.array(zSentImageResponse).optional(),
     query: z.string(),
     questions: z.array(zAnsweredQuestionResponse).optional(),
     run_id: z.uuid(),
@@ -4174,6 +4224,13 @@ export const zUploadLimitsResponse = z.object({
     ceiling_mb: z.int(),
     max_file_mb: z.int(),
     supported_extensions: z.array(z.string())
+});
+
+/**
+ * UploadedImageResponse
+ */
+export const zUploadedImageResponse = z.object({
+    id: z.uuid()
 });
 
 /**
@@ -7599,6 +7656,68 @@ export const zStartWorkflowFromHookResponse = z.union([
     zHookStartedResponse
 ]);
 
+export const zV1GetImageSettingsHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetImageSettingsQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1GetImageSettingsResponse = zImageSettingsResponse;
+
+export const zV1UploadImageBody = zBodyV1UploadImage;
+
+export const zV1UploadImageHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1UploadImageQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1UploadImageResponse = zUploadedImageResponse;
+
+export const zV1DiscardImageHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1DiscardImagePath = z.object({
+    image_id: z.uuid()
+});
+
+export const zV1DiscardImageQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1DiscardImageResponse = z.void();
+
+export const zV1GetImageHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetImagePath = z.object({
+    image_id: z.uuid()
+});
+
+export const zV1GetImageQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * The image.
+ */
+export const zV1GetImageResponse = z.string();
+
 export const zSendChatMessageBody = zChatMessageRequest;
 
 export const zSendChatMessageHeaders = z.object({
@@ -7849,6 +7968,36 @@ export const zGetWidgetConversationMessagesPath = z.object({
  * Successful Response
  */
 export const zGetWidgetConversationMessagesResponse = zConversationMessagesResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetImageSettingsResponse = zImageSettingsResponse;
+
+export const zUploadChatImageBody = zBodyUploadChatImage;
+
+/**
+ * Successful Response
+ */
+export const zUploadChatImageResponse = zUploadedImageResponse;
+
+export const zDiscardChatImagePath = z.object({
+    image_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDiscardChatImageResponse = z.void();
+
+export const zGetChatImagePath = z.object({
+    image_id: z.uuid()
+});
+
+/**
+ * The image.
+ */
+export const zGetChatImageResponse = z.string();
 
 /**
  * Successful Response

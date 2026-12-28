@@ -7,6 +7,7 @@ When a chat does not work, open the agent's **Overview** first: its readiness ch
 | Message | Cause and fix |
 |---|---|
 | This chat is not set up yet. | The agent has no published prompt, or no model, or the model's provider is not connected. Publish the prompt (**Prompt**) and check the model and **Model providers**. |
+| The assistant could not answer a message with images. | The agent's model cannot read images, or the image is larger than the provider accepts. Choose a model that reads images on the agent's **Model** page, or lower **Largest image (MB)**. |
 | The assistant is unavailable right now. Try again later. | The AI provider failed: a bad key, no credit left, or an outage. Use **Test connection** on **Model providers**. |
 | This chat does not exist. | The `appCode` in the website code is wrong. Copy the code again from the widget's **Connect** tab. |
 | This chat cannot be used on this site. | The website's origin is not in the widget's **Allowed origins** (**Setup** tab). Check `http` or `https`, `www`, and the port. |

@@ -9,12 +9,13 @@ from dataclasses import dataclass
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, File, Header, Query, Response, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
+from controllers.body_limits import IMAGE_BODY_BYTES
 from controllers.chat_stream import (
     LAST_EVENT_ID_HEADER,
     LAST_EVENT_ID_MAX_LENGTH,
@@ -36,7 +37,17 @@ from controllers.widget.chat import (
     confirm,
     question_summaries,
     run_state,
+    sent_images,
     tool_call_summaries,
+)
+from controllers.widget.images import (
+    IMAGE_RESPONSE,
+    ImageIds,
+    ImageSettingsResponse,
+    UploadedImageResponse,
+    image_bytes,
+    image_settings,
+    store_image,
 )
 from enums.chat import MessageStatus
 from extensions.application_services import ApplicationServices
@@ -46,6 +57,7 @@ from services.chat.citations import shown_sources
 from services.chat.contracts import ConversationId, RunId
 from services.chat.events import InputRequest, InputRequired, MessageEnd, RetrievedSource, RunError, Usage
 from services.chat.service import LATEST_CONVERSATION, MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
+from services.files.contracts import FileId
 
 router = APIRouter(prefix="/v1", tags=["v1"])
 bearer = HTTPBearer(auto_error=False, description="An API key of an `api` deployment (`dawkeep_sk_…`).")
@@ -85,6 +97,7 @@ ApiCallerDep = Annotated[ApiCaller, Depends(admit_api_caller)]
 
 class ChatMessageRequest(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
+    image_ids: ImageIds = Field(default_factory=list)
     conversation_id: UUID | Literal["latest"] | None = Field(
         default=None,
         description='Continue this conversation; `"latest"` continues the most recent one; omit to start one.',
@@ -182,11 +195,47 @@ async def send_chat_message(
         else None
     )
     started = await run_in_threadpool(
-        services.chat.start, api.caller, conversation, body.query, api_key_id=api.api_key_id
+        services.chat.start,
+        api.caller,
+        conversation,
+        body.query,
+        api_key_id=api.api_key_id,
+        image_ids=[FileId(image_id) for image_id in body.image_ids],
     )
     if body.response_mode == "streaming":
         return stream(services, started.run_id, started.read_from)
     return await _blocking_answer(services, api, started.run_id, started.conversation_id, started.read_from)
+
+
+@router.get("/chat/image-settings", response_model=ImageSettingsResponse)
+def v1_get_image_settings(api: ApiCallerDep, services: ServicesDep) -> ImageSettingsResponse:
+    """Whether the agent takes images, and how many."""
+    return image_settings(services, api.caller)
+
+
+@router.post(
+    "/chat/images",
+    response_model=UploadedImageResponse,
+    status_code=status.HTTP_201_CREATED,
+    max_body_size=IMAGE_BODY_BYTES,
+)
+def v1_upload_image(
+    file: Annotated[UploadFile, File()], api: ApiCallerDep, services: ServicesDep
+) -> UploadedImageResponse:
+    """Upload one image for the end user who will send it; then name its id in `image_ids` of a message."""
+    return store_image(services, api.caller, file)
+
+
+@router.get("/chat/images/{image_id}", response_class=Response, responses=IMAGE_RESPONSE)
+def v1_get_image(image_id: UUID, api: ApiCallerDep, services: ServicesDep) -> Response:
+    """An image the end user uploaded."""
+    return image_bytes(services, api.caller, image_id)
+
+
+@router.delete("/chat/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
+def v1_discard_image(image_id: UUID, api: ApiCallerDep, services: ServicesDep) -> None:
+    """Remove an image that was not sent yet."""
+    services.chat_images.discard(api.caller, FileId(image_id))
 
 
 @router.get("/runs/{run_id}", response_model=RunStateResponse)
@@ -283,6 +332,7 @@ def v1_get_conversation_messages(
                 sources=shown_sources(msg.sources),
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
+                images=sent_images(msg.images),
                 created_at=msg.created_at,
             )
             for msg in history.messages

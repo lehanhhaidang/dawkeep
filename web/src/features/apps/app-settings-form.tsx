@@ -19,10 +19,16 @@ import {
 
 import { useUpdateApp } from "./app-queries";
 
-type Section = "general" | "memory";
+type Section = "general" | "memory" | "images";
 
 const MIN_MEMORY_TOKENS = 1_000;
 const MAX_MEMORY_TOKENS = 500_000;
+/** The number fields of the image settings, with the range the API accepts. */
+const IMAGE_NUMBERS = [
+  { name: "max_images", min: 1, max: 10 },
+  { name: "max_mb", min: 1, max: 20 },
+  { name: "remembered", min: 0, max: 20 },
+] as const;
 
 /** Which parts of the app's settings a page shows. Saving keeps the parts it does not show. */
 export type AppSettingsPart = "name" | "model";
@@ -34,6 +40,7 @@ function currentSettings(app: AppResponse): AppSettingsBody {
     show_tool_activity: app.show_tool_activity,
     memory_tokens: app.memory_tokens,
     summarize_history: app.summarize_history,
+    images: app.images,
   };
 }
 
@@ -50,6 +57,15 @@ export function readSettings(form: FormData, app: AppResponse): AppSettingsBody 
     memory_tokens: form.has("memory_tokens")
       ? Number(formText(form, "memory_tokens"))
       : base.memory_tokens,
+    images: {
+      ...app.images,
+      ...Object.fromEntries(
+        IMAGE_NUMBERS.filter(({ name }) => form.has(name)).map(({ name }) => [
+          name,
+          Number(formText(form, name)),
+        ]),
+      ),
+    },
   };
 }
 
@@ -61,7 +77,9 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     (model.model ?? null) === (app.model.model ?? null) &&
     (body.show_tool_activity ?? true) === app.show_tool_activity &&
     body.memory_tokens === app.memory_tokens &&
-    body.summarize_history === app.summarize_history
+    body.summarize_history === app.summarize_history &&
+    body.images?.enabled === app.images.enabled &&
+    IMAGE_NUMBERS.every(({ name }) => body.images?.[name] === app.images[name])
   );
 }
 
@@ -192,6 +210,46 @@ export function AppSettingsForm({
             />
             <p className="text-xs text-muted">{t("apps.summarizeHistoryHint")}</p>
           </div>
+        </Panel>
+      ) : null}
+      {shows("model") ? (
+        <Panel
+          title={t("apps.images.title")}
+          saveState={stateFor("images")}
+          savingLabel={savingLabel}
+          savedLabel={savedLabel}
+        >
+          <div className="flex flex-col gap-1">
+            <CheckboxField
+              label={t("apps.images.enabled")}
+              checked={app.images.enabled}
+              onCheckedChange={(checked) =>
+                saveSection("images", { images: { ...app.images, enabled: checked === true } })
+              }
+            />
+            <p className="text-xs text-muted">{t("apps.images.enabledHint")}</p>
+          </div>
+          {app.images.enabled
+            ? IMAGE_NUMBERS.map(({ name, min, max }) => (
+                <Field
+                  key={name}
+                  label={t(`apps.images.${name}`)}
+                  description={t(`apps.images.${name}Hint`)}
+                  className="max-w-sm"
+                >
+                  <FieldControl
+                    name={name}
+                    type="number"
+                    inputMode="numeric"
+                    required
+                    min={min}
+                    max={max}
+                    defaultValue={app.images[name]}
+                    onBlur={() => saveSection("images")}
+                  />
+                </Field>
+              ))
+            : null}
         </Panel>
       ) : null}
       <FormError>{update.isError ? errorText(update.error) : null}</FormError>

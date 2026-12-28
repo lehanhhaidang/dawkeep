@@ -11,6 +11,7 @@ from jwt.algorithms import ECAlgorithm
 
 from extensions.application_services import ApplicationServices
 from tests.fakes.host_identity import KEY_ID, HostIdentity, running_host
+from tests.integration.controllers.test_chat_images import PNG, Eyes, allow_images
 from tests.integration.controllers.test_widget_chat import OWNER, ready_app, sse, use_scripted_model
 
 
@@ -254,3 +255,24 @@ def test_key_settings_are_validated(client: TestClient, server_key: tuple[dict, 
 
     assert (blank.status_code, blank.json()["code"]) == (422, "invalid_api_key_settings")
     assert (on_widget.status_code, on_widget.json()["code"]) == (422, "invalid_deployment_kind")
+
+
+def test_a_server_sends_images_for_each_of_its_users(client: TestClient, server_key: tuple[dict, dict, dict]) -> None:
+    app, _, key = server_key
+    allow_images(client, app)
+    (eyes := Eyes()).use(client)
+    auth, an, binh = bearer(key), {"external_user_id": "an"}, {"external_user_id": "binh"}
+    assert client.get("/v1/chat/image-settings", params=an, headers=auth).json()["enabled"] is True
+    uploaded = client.post("/v1/chat/images", params=an, files={"file": ("cat.png", PNG)}, headers=auth)
+    assert uploaded.status_code == 201, uploaded.text
+    image = uploaded.json()["id"]
+    body = {"query": "What is this?", "image_ids": [image]}
+
+    stolen = client.post("/v1/chat/messages", json=body | binh, headers=auth)
+    answered = client.post("/v1/chat/messages", json=body | an, headers=auth)
+
+    assert (stolen.status_code, stolen.json()["code"]) == (404, "image_not_found")
+    assert answered.json()["answer"] == "I see it."
+    assert eyes.seen == [[PNG]]
+    assert client.get(f"/v1/chat/images/{image}", params=an, headers=auth).content == PNG
+    assert client.get(f"/v1/chat/images/{image}", params=binh, headers=auth).status_code == 404

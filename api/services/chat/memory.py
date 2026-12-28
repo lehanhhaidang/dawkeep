@@ -6,7 +6,8 @@ from dataclasses import replace
 
 from domain.prompts.tool_results import cut
 from enums.chat import ToolCallStatus
-from services.chat.contracts import ToolCallRecord, Turn
+from services.chat.contracts import ModelImage, ToolCallRecord, Turn
+from services.files.contracts import FileId
 
 MAX_TURNS = 200
 """Earlier turns read from the database for one run."""
@@ -24,6 +25,9 @@ SUMMARY_SHARE = 0.25
 answer would start another summary."""
 
 OVERFLOW_DIVISOR = 4
+
+IMAGE_TOKENS = 1500
+"""What one image is assumed to cost. Our own estimate: providers count by size, each in its own way."""
 
 TokenCounter = Callable[[str], int]
 
@@ -46,9 +50,9 @@ def remembered(turns: Sequence[Turn], tools: Collection[str] | None, budget: int
     for original in reversed(turns):
         turn = replace(original, tool_calls=_usable(original.tool_calls, tools) if with_tools else ())
         cost = _cost(turn, count)
-        if cost > left and turn.tool_calls:
+        if cost > left and (turn.tool_calls or turn.images):
             with_tools = False
-            turn = replace(turn, tool_calls=())
+            turn = replace(turn, tool_calls=(), images=())
             cost = _cost(turn, count)
         if cost > left:
             if not kept:
@@ -96,6 +100,19 @@ def reduced(summary: str, turns: Sequence[Turn], count: TokenCounter) -> tuple[s
     return summary, remembered(turns, None, budget - (count(summary) if summary else 0), count)
 
 
+def with_newest_images(turns: Sequence[Turn], most: int, load: Callable[[FileId], ModelImage | None]) -> list[Turn]:
+    """`turns` (given oldest first) with the newest `most` of their images loaded, for the model to see again."""
+    left = most
+    shown: list[Turn] = []
+    for turn in reversed(turns):
+        wanted = turn.image_ids[-left:] if left > 0 else ()
+        left -= len(wanted)
+        found = tuple(image for image in map(load, wanted) if image is not None)
+        shown.append(replace(turn, images=found) if found else turn)
+    shown.reverse()
+    return shown
+
+
 def _usable(calls: Sequence[ToolCallRecord], tools: Collection[str] | None) -> tuple[ToolCallRecord, ...]:
     return tuple(
         replace(call, result=cut(call.result, TOOL_RESULT_CHARS))
@@ -111,7 +128,7 @@ def _cost(turn: Turn, count: TokenCounter) -> int:
         count(call.tool) + count(json.dumps(dict(call.arguments), ensure_ascii=False, default=str)) + count(call.result)
         for call in turn.tool_calls
     )
-    return count(turn.query) + count(turn.answer) + calls
+    return count(turn.query) + count(turn.answer) + calls + len(turn.images) * IMAGE_TOKENS
 
 
 def _shortened(turn: Turn, budget: int, count: TokenCounter) -> Turn:

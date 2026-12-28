@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from enums.sandbox import SandboxErrorCode
 from libs.caller import AdminCaller, WorkspaceId
@@ -24,8 +24,12 @@ from services.sandbox.contracts import (
     SandboxRun,
     SandboxSettings,
     SandboxSettingsStore,
+    StepCode,
+    StepResult,
+    StepRun,
     UnknownSandboxProviderError,
 )
+from services.sandbox.program import own_error, program
 
 MAX_CODE_CHARS = 100_000
 
@@ -109,6 +113,29 @@ class CodeSandboxService:
         if sandbox.manifest.credential_schema and credentials is None:
             return RunResult(error_code=SandboxErrorCode.UNAVAILABLE)
         return sandbox.run(SandboxRun(code, settings.limits, credentials or {}, settings.internet_access))
+
+    def run_step(self, workspace_id: WorkspaceId, step: StepCode) -> StepResult:
+        """Run a workflow's Code step under the workspace's limits. Never raises for expected failures; errors name the
+        lines of the person's own code."""
+        settings = self._settings(workspace_id)
+        if len(step.code) > MAX_CODE_CHARS:
+            return StepResult(error="The program is too long.", error_code=SandboxErrorCode.ERROR)
+        sandbox = self.catalog.get(settings.provider)
+        credentials = self._load(workspace_id, settings.provider)
+        if sandbox.manifest.credential_schema and credentials is None:
+            return StepResult(error="The code sandbox has no API key.", error_code=SandboxErrorCode.UNAVAILABLE)
+        result = sandbox.run_step(
+            StepRun(
+                program=program(step.code, each=step.each),
+                items=step.items,
+                inputs=step.inputs,
+                max_result_bytes=step.max_result_bytes,
+                limits=settings.limits,
+                credentials=credentials or {},
+                internet_access=settings.internet_access,
+            )
+        )
+        return replace(result, error=own_error(result.error, step.code))
 
     def model_note(self, workspace_id: WorkspaceId) -> str:
         """What a model must know to write code for the workspace's sandbox; empty when it is not installed."""

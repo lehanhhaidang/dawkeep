@@ -61,6 +61,7 @@
     "code": [
       "count",
       "items",
+      "printed",
       "received"
     ],
     "html": [
@@ -5827,6 +5828,916 @@
           "code": "setting_invalid",
           "node": "start",
           "setting": "sse"
+        }
+      ]
+    },
+    {
+      "name": "code that returns its items",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "batch",
+              "code": "return [{'t': f\"{{x}} {inputs['rate']}\"}]",
+              "inputs": {
+                "rate": "{{rate.text}}"
+              },
+              "output_schema": {
+                "type": "object",
+                "properties": {
+                  "n": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "n"
+                ]
+              },
+              "retry": 1,
+              "on_error": "stop"
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "code for each item, without optional settings",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "code": "return data"
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "code without a source or text",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "code": ""
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "source"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "code"
+        }
+      ]
+    },
+    {
+      "name": "code with a wrong mode, inputs, and schema",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "all",
+              "code": "return data",
+              "inputs": {
+                "my rate": "1"
+              },
+              "output_schema": {
+                "type": "array"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "mode"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "inputs"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "output_schema"
+        }
+      ]
+    },
+    {
+      "name": "code whose input is not a text",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "batch",
+              "code": "return data",
+              "inputs": {
+                "rate": 2
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "inputs"
+        }
+      ]
+    },
+    {
+      "name": "code whose inputs are a list",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "batch",
+              "code": "return data",
+              "inputs": [
+                "a"
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "inputs"
+        }
+      ]
+    },
+    {
+      "name": "code that reads a step after it",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 2,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "batch",
+              "code": "return data",
+              "inputs": {
+                "later": "{{end.x}}"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "variable_not_upstream",
+          "node": "code",
+          "setting": "inputs"
+        }
+      ]
+    },
+    {
+      "name": "the first version of code",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 1,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "batch",
+              "code": "return data",
+              "output_schema": {
+                "type": "object"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": []
+    },
+    {
+      "name": "the first version of code, set wrong",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 1,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "all",
+              "code": "return data",
+              "output_schema": {
+                "type": "array"
+              }
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "mode"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "output_schema"
+        }
+      ]
+    },
+    {
+      "name": "the first version of code, without a schema",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "rate",
+            "type": "template",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "text": "2"
+            }
+          },
+          {
+            "version": 1,
+            "key": "code",
+            "type": "code",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "source": {
+                "node_key": "start",
+                "port": "out",
+                "path": [
+                  "body"
+                ]
+              },
+              "mode": "batch",
+              "code": "return data"
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "rate"
+          },
+          {
+            "source": "rate",
+            "handle": "out",
+            "target": "code"
+          },
+          {
+            "source": "code",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "code",
+          "setting": "output_schema"
         }
       ]
     }

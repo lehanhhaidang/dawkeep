@@ -84,6 +84,7 @@ from adapters.workflows.steps import (
     ChatWorkflowModels,
     ConnectionWorkflowChannels,
     RetrievalWorkflowKnowledge,
+    SandboxWorkflowCode,
     ServiceWorkflowTools,
 )
 from configs import DawkeepSettings
@@ -676,6 +677,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             tools=tools,
             retrieval=retrieval,
             knowledge_store=knowledge_store,
+            code_sandbox=code_sandbox,
             audit=audit_log,
             connections=connections,
             http_credential_key=derive_key(master_key, "http-credentials"),
@@ -1180,6 +1182,7 @@ class WorkflowParts:
     tools: ToolService
     retrieval: RetrievalService
     knowledge_store: SqlKnowledgeStore
+    code_sandbox: CodeSandboxService
     audit: SqlAuditLog
     connections: ConnectionService
     http_credential_key: bytes
@@ -1289,6 +1292,7 @@ def _workflow_slice(
         answer_link=public_answers.link,
         models=ChatWorkflowModels(parts.chat_runs.model, parts.chat_runs.credentials),
         tools=ServiceWorkflowTools(parts.tools, parts.audit),
+        code=SandboxWorkflowCode(parts.code_sandbox, parts.audit, settings.WORKFLOW_MAX_PAYLOAD_MB * 1024 * 1024),
         knowledge=RetrievalWorkflowKnowledge(parts.retrieval),
         limits=_run_limits(settings, parts.limits),
         agents=agents,

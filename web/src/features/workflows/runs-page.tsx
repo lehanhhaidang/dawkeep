@@ -285,7 +285,9 @@ function RunProblem({ run }: { run: WorkflowRunResponse }) {
         <p role="alert" className="text-danger">
           {errorText({ code: run.error_code })}
           {run.error_message ? (
-            <span className="block text-xs text-muted">{run.error_message}</span>
+            <span className="block whitespace-pre-wrap break-words text-xs text-muted">
+              {run.error_message}
+            </span>
           ) : null}
         </p>
       ) : null}

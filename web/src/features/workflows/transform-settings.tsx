@@ -1,5 +1,6 @@
 "use client";
 import type { SettingsProps } from "./node-settings";
+import { CodeSettings, codeDefaults } from "./code-settings";
 import { useTranslation } from "react-i18next";
 import { ModelChoiceFields } from "@/features/providers";
 import {
@@ -14,7 +15,6 @@ import {
 import { type Config, Field, fields, Repeat, SchemaEditor, useLabel } from "./transform-fields";
 import { ChoiceSetting, Group, Hint, IssueText, Nested } from "./node-fields";
 import { SourceSetting } from "./path-fields";
-import { TextareaField } from "@/shared/ui";
 
 function rows(props: SettingsProps, name: string) {
   return {
@@ -147,24 +147,7 @@ function OtherFields(props: SettingsProps) {
       </>
     );
   }
-  if (node.type === "code")
-    return (
-      <>
-        {field("mode", ["item", "batch"])}
-        <TextareaField
-          label={label("code")}
-          description={label("codeHint")}
-          rows={10}
-          spellCheck={false}
-          value={String(settings.code ?? "")}
-          onChange={(event) => onChange({ ...settings, code: event.target.value })}
-        />
-        <SchemaEditor
-          value={settings.output_schema}
-          set={(value) => onChange({ ...settings, output_schema: value })}
-        />
-      </>
-    );
+  if (node.type === "code") return <CodeSettings {...props} />;
   if (!("path" in (TRANSFORM_DEFAULTS[node.type] ?? {}))) return null;
   return (
     <>
@@ -196,8 +179,13 @@ function OtherFields(props: SettingsProps) {
   );
 }
 
+/** Settings whose own field shows their problem. */
+const SHOWN_AT_FIELD = new Set(["source", "code", "inputs"]);
+
 export function TransformSettings(props: SettingsProps) {
-  const defaults = TRANSFORM_DEFAULTS[props.node.type] ?? {};
+  const { node } = props;
+  const defaults =
+    node.type === "code" ? codeDefaults(node) : (TRANSFORM_DEFAULTS[node.type] ?? {});
   const draft = { ...props, settings: { ...defaults, ...props.settings } };
   return (
     <>
@@ -205,7 +193,7 @@ export function TransformSettings(props: SettingsProps) {
       <GroupFields {...draft} />
       <OtherFields {...draft} />
       {Object.keys(defaults)
-        .filter((key) => key !== "source")
+        .filter((key) => !SHOWN_AT_FIELD.has(key))
         .map((key) => (
           <IssueText key={key} issue={props.issueOf(key)} />
         ))}

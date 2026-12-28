@@ -63,7 +63,9 @@ export function NodeRunDetails({ run, nodeKey }: { run: WorkflowRunResponse; nod
         <p role="alert" className="text-danger">
           {errorText({ code: node.error_code })}
           {node.error_message ? (
-            <span className="block text-xs text-muted">{node.error_message}</span>
+            <span className="block whitespace-pre-wrap break-words text-xs text-muted">
+              {node.error_message}
+            </span>
           ) : null}
         </p>
       ) : null}

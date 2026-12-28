@@ -36,6 +36,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Items seen before | Claimed during a run, released when nothing was sent | A failed run does not lose new items |
 | Schedules | `croniter`, with time zones | Standard cron expressions |
 | Results with a fixed shape | A closed subset of JSON Schema, always checked | A model's answer is never trusted as it is |
+| Python code | The workspace's sandbox; the code is a function that returns its items, and the data goes in beside it | Printing, long data, and results do not get in each other's way |
 | Large data | At most 16 MB per step | Limited by size, not by number of rows |
 | Images for a model | LLM and Agent steps take files of earlier steps; an Agent step copies them into its conversation | Files of a workflow expire, a conversation keeps its own |
 | Webhook replies | Fixed content types, no HTML | A workflow cannot run a script on the Admin UI's address |
@@ -50,6 +51,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Engine and steps | `api/services/workflows/` |
 | HTTP, schedules, and event streams | `api/adapters/workflows/` |
 | Agents and API keys calling workflows | `api/services/tools/workflow_tools.py`, `api/services/tools/workflow_api.py` |
+| Python code | `api/services/sandbox/program.py`, `api/services/workflows/transform_steps.py`, `SandboxWorkflowCode` in `api/adapters/workflows/steps.py` |
 | Editor | `web/src/features/workflows/` |
 
 ## Before you change it
@@ -67,6 +69,8 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | A waiting step frees its worker instead of sleeping in it | `NodeWaitingError` |
 | The API and the editor find the same problems in a graph | `api/tests/fixtures/workflow_checks.json`, tested on both sides |
 | Test runs and runs of evaluations leave no trace outside, except for writing steps an admin confirmed | `TRIALS` in `enums/workflows.py` |
+| The code of a Code step runs only in the sandbox, and its data is never written into the code | `program.py`; the first version of the step, kept for saved workflows, still writes it there |
+| The audit log gets the code of a Code step and a hash of its data, not the data. The first version logs both | `SandboxWorkflowCode` |
 | Who is chatting comes from the stored run, never from a model's arguments | `start.caller` |
 
 ### What changes together
@@ -108,6 +112,7 @@ pnpm typecheck
 | Stopping and ending | `test_stopping.py`, `test_child_runs.py` |
 | Items seen before | `test_claims.py`, `test_marks.py` |
 | Loops with several steps | `test_containers.py` |
+| Python code | `test_code_step.py`, `test_step_program.py`, and `test_workflow_code.py` in the integration tests |
 | Testing one step | `test_partial_runs.py` |
 | A new route | `test_workspace_isolation.py` |
 
@@ -120,6 +125,8 @@ pnpm typecheck
 | A record of every single outgoing action | Put off. Unknown results are handled per step |
 | Running branches or items in parallel | Put off. One step at a time keeps recovery simple |
 | Loops inside loops | Not in the first version |
+| JavaScript in a Code step | Left out. The built-in sandbox only runs Python |
+| Files or extra packages in a Code step | Left out |
 | Letting a webhook answer with HTML | Refused. The address is shared with the Admin UI |
 | Importing n8n files | Not planned |
 
@@ -127,8 +134,8 @@ pnpm typecheck
 
 | Source | What we took |
 |---|---|
-| [n8n](https://docs.n8n.io/) (behavior only, no code) | Data steps, partial runs, pinned data, webhook replies, chat triggers, keyboard shortcuts |
-| An established open-source LLM app platform (read in its source) | The three states of a connection, containers for loops, editor layout |
+| [n8n](https://docs.n8n.io/) (behavior only, no code) | Data steps, code that returns its items, partial runs, pinned data, webhook replies, chat triggers, keyboard shortcuts |
+| An established open-source LLM app platform (read in its source) | The three states of a connection, containers for loops, editor layout, values of other steps for code |
 | [React Flow](https://github.com/xyflow/xyflow), [elkjs](https://github.com/kieler/elkjs) | The canvas and its layout |
 | [Model Context Protocol](https://modelcontextprotocol.io) | Offering workflows as tools |
 | AWS Step Functions, Temporal, Airflow | What happens to open steps when a run is stopped |

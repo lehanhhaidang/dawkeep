@@ -5,7 +5,7 @@ from functools import partial
 from typing import Annotated, Any, Self
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import Field, ValidationError, model_validator
+from pydantic import Field, ValidationError, field_validator, model_validator
 
 from domain.workflows.collections import Binding, Path, StrictRecord
 from domain.workflows.definition import Definition, Settings
@@ -14,6 +14,7 @@ from enums.workflows import Effect, Keep, NodeType
 
 type RequiredPath = Annotated[Path, Field(min_length=1)]
 type Name = Annotated[str, Field(min_length=1)]
+type InputName = Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")]
 COMPARE_PORTS = ("only_a", "same", "different", "only_b")
 
 
@@ -156,14 +157,35 @@ class Compare(Pair):
 
 
 class Code(Single):
+    """Version 1: the code prints one JSON object. Saved workflows only."""
+
     code: Name
     mode: str = Field(default="item", pattern="^(item|batch)$")
     output_schema: dict[str, Any]
 
-    @model_validator(mode="after")
-    def validate_output(self) -> Self:
-        check_schema(self.output_schema)
-        return self
+    @field_validator("output_schema")
+    @classmethod
+    def validate_output(cls, schema: dict[str, Any]) -> dict[str, Any]:
+        check_schema(schema)
+        return schema
+
+
+class CodeProgram(Single):
+    """Version 2: the code returns its items (spec W13)."""
+
+    code: Name
+    mode: str = Field(default="batch", pattern="^(item|batch)$")
+    inputs: dict[InputName, str] = {}
+    """Values of other steps by the name the code reads them under; each may hold variables."""
+    output_schema: dict[str, Any] | None = None
+    """Checked against every item when set."""
+
+    @field_validator("output_schema")
+    @classmethod
+    def validate_output(cls, schema: dict[str, Any] | None) -> dict[str, Any] | None:
+        if schema is not None:
+            check_schema(schema)
+        return schema
 
 
 class Html(Project):
@@ -196,9 +218,12 @@ def _dedupe_effect(settings: Settings) -> Effect:
     return Effect.WRITE if settings.get("persistent") else Effect.NONE
 
 
-def _node(kind: NodeType, model: type[Transform], *aliases: str, summary: tuple[str, ...]) -> Definition:
+def _node(
+    kind: NodeType, model: type[Transform], *aliases: str, summary: tuple[str, ...], version: int = 1
+) -> Definition:
     effects: dict[type[Transform], Effect | Callable[[Settings], Effect]] = {
         Code: Effect.READ,
+        CodeProgram: Effect.READ,
         Dedupe: _dedupe_effect,
     }
     fields = {"items", "received", "count"}
@@ -210,6 +235,8 @@ def _node(kind: NodeType, model: type[Transform], *aliases: str, summary: tuple[
         ports = COMPARE_PORTS
         fields.update(ports)
         collections += ports
+    if model is CodeProgram:
+        fields.add("printed")
     if model is Dedupe:
         fields.add("discarded")
         collections += ("discarded",)
@@ -221,7 +248,8 @@ def _node(kind: NodeType, model: type[Transform], *aliases: str, summary: tuple[
         aliases=aliases,
         settings_model=model,
         effect=effects.get(model, Effect.NONE),
-        can_fail=model is Code,
+        version=version,
+        can_fail=model in {Code, CodeProgram},
         summary=summary,
         mode="item" if issubclass(model, (Project, Edit)) else "collection",
         require_all_inputs=model is Compare,
@@ -243,6 +271,7 @@ TRANSFORM_NODES = (
     _node(NodeType.MERGE, Merge, "Join", "Append", summary=("join",)),
     _node(NodeType.COMPARE_DATASETS, Compare, "Diff", summary=("a_key", "b_key")),
     _node(NodeType.CODE, Code, "Python", summary=("mode",)),
+    _node(NodeType.CODE, CodeProgram, "Python", summary=("mode",), version=2),
     _node(NodeType.HTML, Html, "CSS selector", summary=("selector",)),
     _node(NodeType.MARKDOWN, Convert, summary=("path",)),
     _node(NodeType.XML, Convert, summary=("path",)),

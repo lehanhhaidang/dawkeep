@@ -53,6 +53,7 @@ The rules that keep one user, workspace, or outside service from harming another
 | An error does not tell whether something exists at a refused address | `TokenFailureReason` |
 | Every route has a body limit; a route that takes a file states its own | `tests/unit/test_request_size.py` |
 | No library opens an Office file before `check_unpacked_size` | `services/files/checks.py` |
+| Python that a model or an admin wrote runs only in the sandbox. A Code step hands its data over as values, never as code | `services/sandbox/`, `services/sandbox/program.py` |
 | Every query on owned data filters by workspace | `docs/BACKEND_DATABASE_SCHEMA.md` |
 | Only the system admin or the operator can loosen a guard for the whole installation | `controllers/console/system.py`, `docker/.env.example` |
 

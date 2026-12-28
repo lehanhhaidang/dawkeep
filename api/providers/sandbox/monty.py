@@ -4,7 +4,9 @@ The service's URL and key come from the operator, not from anyone who could aim 
 a private network, so it is reached without the guarded outbound client (see `libs/outbound_http.py`).
 """
 
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 import httpx
 from pydantic import BaseModel, ValidationError
@@ -12,7 +14,8 @@ from pydantic import BaseModel, ValidationError
 from enums.providers import ProviderErrorKind
 from enums.sandbox import SandboxErrorCode
 from services.providers.contracts import ConnectionCheck, CredentialValues
-from services.sandbox.contracts import RunResult, SandboxLimits, SandboxManifest, SandboxRun
+from services.sandbox.contracts import RunResult, SandboxLimits, SandboxManifest, SandboxRun, StepResult, StepRun
+from services.sandbox.program import INPUTS, ITEMS, RESULT
 
 MODULES = (
     "asyncio, base64, binascii, bisect, collections, colorsys, copy, csv, dataclasses, datetime, decimal, fnmatch, "
@@ -54,27 +57,45 @@ class MontySandbox:
         return MANIFEST
 
     def run(self, run: SandboxRun) -> RunResult:
+        answer = self._post("/run", {"code": run.code}, run.limits)
+        if isinstance(answer, str):
+            return RunResult(stderr=answer, error_code=SandboxErrorCode.UNAVAILABLE)
+        return RunResult(**answer.model_dump())
+
+    def run_step(self, run: StepRun) -> StepResult:
         body = {
-            "code": run.code,
-            "timeout_seconds": run.limits.timeout_seconds,
-            "memory_mb": run.limits.memory_mb,
-            "output_chars": run.limits.output_chars,
+            "definition": run.program.definition,
+            "call": run.program.call,
+            "values": {ITEMS: run.items, INPUTS: run.inputs},
+            "result_name": RESULT,
+            "max_result_bytes": run.max_result_bytes,
         }
+        answer = self._post("/run-step", body, run.limits)
+        if isinstance(answer, str):
+            return StepResult(error=answer, error_code=SandboxErrorCode.UNAVAILABLE)
+        return StepResult(answer.result, answer.stdout, answer.stderr, answer.error_code, answer.duration_ms)
+
+    def _post(self, path: str, body: Mapping[str, Any], limits: SandboxLimits) -> _Answer | str:
+        """The service's answer, or why there is none."""
         if not self._url:
             return _unavailable("The operator has not set up the sandbox service.")
+        bounds = {
+            "timeout_seconds": limits.timeout_seconds,
+            "memory_mb": limits.memory_mb,
+            "output_chars": limits.output_chars,
+        }
         try:
             headers = {"Authorization": f"Bearer {self._read_key()}"}
-            timeout = httpx.Timeout(run.limits.timeout_seconds + ANSWER_GRACE_SECONDS, connect=3.0)
+            timeout = httpx.Timeout(limits.timeout_seconds + ANSWER_GRACE_SECONDS, connect=3.0)
             with httpx.Client(transport=self._transport, timeout=timeout, trust_env=False) as client:
-                response = client.post(f"{self._url.rstrip('/')}/run", json=body, headers=headers)
+                response = client.post(f"{self._url.rstrip('/')}{path}", json={**body, **bounds}, headers=headers)
             response.raise_for_status()
-            answer = _Answer.model_validate_json(response.content)
+            return _Answer.model_validate_json(response.content)
         except httpx.HTTPStatusError as error:
             busy = error.response.status_code == httpx.codes.SERVICE_UNAVAILABLE
             return _unavailable("It is busy; try again." if busy else "It refused the request.")
         except (httpx.HTTPError, ValidationError, OSError):
             return _unavailable("It could not be reached.")
-        return RunResult(**answer.model_dump())
 
     def check_connection(self, credentials: CredentialValues) -> ConnectionCheck:
         return checked(self.run(SandboxRun("print(1 + 1)", SandboxLimits(), credentials)))
@@ -91,5 +112,5 @@ def checked(result: RunResult) -> ConnectionCheck:
     return ConnectionCheck(ok=False, error_kind=ProviderErrorKind.UNAVAILABLE, message=result.stderr or None)
 
 
-def _unavailable(message: str) -> RunResult:
-    return RunResult(stderr=f"The code sandbox is unavailable. {message}", error_code=SandboxErrorCode.UNAVAILABLE)
+def _unavailable(message: str) -> str:
+    return f"The code sandbox is unavailable. {message}"

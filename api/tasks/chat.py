@@ -5,7 +5,7 @@ from uuid import UUID
 
 from celery import Task, shared_task
 
-from adapters.queue.names import TASK_CHAT_COMPACT, TASK_CHAT_RESUME, TASK_CHAT_RUN
+from adapters.queue.names import TASK_CHAT_COMPACT, TASK_CHAT_PURGE_IMAGES, TASK_CHAT_RESUME, TASK_CHAT_RUN
 from extensions.application_services import ApplicationServices
 from extensions.celery_setup import task_services
 from services.chat.contracts import RunId
@@ -68,3 +68,12 @@ def _reply_in_channel(services: ApplicationServices, run: RunId) -> None:
         services.channel_chat.deliver(run)
     except Exception:
         logger.exception("chat run %s ended but its channel reply failed", run)
+
+
+@shared_task(base=DawkeepTask, name=TASK_CHAT_PURGE_IMAGES)
+def purge_chat_images() -> int:
+    """Sent by `beat` every hour: images no message uses are deleted a day after their upload (spec VI-01)."""
+    purged = task_services().chat_images.purge()
+    if purged:
+        logger.info("chat: %d unused images deleted", purged)
+    return purged

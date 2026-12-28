@@ -21,7 +21,9 @@ MODEL = {"provider": "p", "model": "m"}
 
 
 class EchoModels:
-    def complete(self, workspace_id: Any, model: Mapping[str, str], instructions: str, message: str) -> ModelAnswer:
+    def complete(
+        self, workspace_id: Any, model: Mapping[str, str], instructions: str, message: str, images: Any = ()
+    ) -> ModelAnswer:
         del workspace_id, model, instructions
         return ModelAnswer(message.upper(), 3, 2)
 

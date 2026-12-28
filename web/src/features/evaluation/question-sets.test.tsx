@@ -74,6 +74,7 @@ const AGENT = {
   memory_tokens: 1,
   show_tool_activity: true,
   summarize_history: true,
+  images: { enabled: false, max_images: 3, max_mb: 10, remembered: 4 },
 };
 /** What the generate dialog reads besides question sets. */
 const OTHER: Record<string, object> = {

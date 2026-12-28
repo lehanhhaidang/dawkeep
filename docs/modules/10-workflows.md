@@ -37,6 +37,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Schedules | `croniter`, with time zones | Standard cron expressions |
 | Results with a fixed shape | A closed subset of JSON Schema, always checked | A model's answer is never trusted as it is |
 | Large data | At most 16 MB per step | Limited by size, not by number of rows |
+| Images for a model | LLM and Agent steps take files of earlier steps; an Agent step copies them into its conversation | Files of a workflow expire, a conversation keeps its own |
 | Webhook replies | Fixed content types, no HTML | A workflow cannot run a script on the Admin UI's address |
 | Offered to other programs | A Streamable HTTP MCP server and `/v1/workflows` | An API key reaches only the workflows an admin listed |
 | Sharing | Export and import as JSON | Connections and credentials are left out and chosen again |

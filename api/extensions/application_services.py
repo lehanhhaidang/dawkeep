@@ -125,6 +125,7 @@ from repositories.channels.connection_repository import (
 )
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.chat.conversation_log_repository import SqlConversationLogStore
+from repositories.chat.image_repository import SqlChatImageStore
 from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.default_embedding_repository import SqlDefaultEmbeddingStore
@@ -185,6 +186,7 @@ from services.channels.chat import ChannelChatService, ChannelDeploymentLifecycl
 from services.channels.contracts import ConnectionId
 from services.channels.service import ConnectionService
 from services.chat.compaction import ConversationMemory
+from services.chat.images import ChatImageService
 from services.chat.logs import ConversationLogService
 from services.chat.posts import ConversationPosts
 from services.chat.service import ChatRunService, ChatService
@@ -344,6 +346,7 @@ class ApplicationServices:
     prompts: PromptService
     widget: WidgetAdmissionService
     chat: ChatService
+    chat_images: ChatImageService
     chat_runs: ChatRunService
     chat_memory: ConversationMemory
     approvals: ApprovalService
@@ -609,6 +612,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             count_tokens=estimate_tokens,
         ),
     )
+    chat_images = ChatImageService(SqlChatImageStore(session_factory), files.store, utcnow, new_id)
     chat_runs = ChatRunService(
         runs=WorkflowNotifyingRunStore(chat_store, run_ended := LateRunEnd()),
         configs=chat_memory.configs,
@@ -641,6 +645,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         windows=context_windows,
         count_tokens=estimate_tokens,
         memory=chat_memory,
+        images=chat_images,
     )
     nested_chat.use(chat_runs)
     chat_service = ChatService(
@@ -651,6 +656,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         gate=rate_limits,
         waiter=AsyncRedisRunEventWaiter(async_redis),
         pauses=approvals,
+        images=chat_images,
     )
     connections, channel_lifecycle, channel_chat = _channel_slice(
         settings, limits, session_factory, redis, outbound, master_key, chat_service, approvals, run_events
@@ -665,6 +671,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             outbound=outbound,
             chat_runs=chat_runs,
             chat_store=chat_store,
+            chat_images=chat_images,
             chat_queue=run_queue,
             tools=tools,
             retrieval=retrieval,
@@ -823,6 +830,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             gate=rate_limits,
         ),
         chat=replace(chat_service, workflows=workflow.chats.stop),
+        chat_images=chat_images,
         chat_runs=chat_runs,
         chat_memory=chat_memory,
         approvals=approvals,
@@ -1166,6 +1174,7 @@ class WorkflowParts:
     outbound: GuardedOutboundHttp
 
     chat_runs: ChatRunService
+    chat_images: ChatImageService
     chat_store: SqlChatStore
     chat_queue: CeleryRunQueue
     tools: ToolService
@@ -1226,6 +1235,7 @@ def _workflow_slice(
         new_id=new_id,
         stop_flags=parts.chat_runs.stop_flags,
         pauses=parts.chat_runs.pauses,
+        images=parts.chat_images,
     )
     http_cipher = AesGcmCredentialCipher(parts.http_credential_key)
     http_credentials = HttpCredentialService(

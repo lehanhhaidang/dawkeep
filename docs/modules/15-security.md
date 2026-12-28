@@ -14,6 +14,7 @@ The rules that keep one user, workspace, or outside service from harming another
 | Time of an outgoing request | One limit for the whole request | A limit per read never ends when the other side sends a byte at a time |
 | Many slow requests at once | A fixed number of threads per kind of work | One slow address cannot take every thread |
 | Size of an incoming request | FastAPI's `max_body_size`, 1 MB unless a route states more | A body is read before signing in is checked |
+| Chat images | The format is read from the bytes and sent back with `nosniff`; SVG is refused; the server never decodes them | A file called `.png` may hold a page with scripts, and decoding can fill the memory |
 | Office files | The unpacked size is checked before a library opens them | A small file can unpack to gigabytes |
 | Work that stops a worker | Counted, and given up after two tries | A task that comes back forever stops the queue |
 | Memory of a container | `mem_limit` in compose | One process cannot take it from the database |

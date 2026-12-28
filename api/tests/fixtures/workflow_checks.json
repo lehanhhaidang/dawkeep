@@ -814,6 +814,75 @@
       ]
     },
     {
+      "name": "LLM step whose images are not a text",
+      "graph": {
+        "version": 1,
+        "nodes": [
+          {
+            "version": 1,
+            "key": "start",
+            "type": "start",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          },
+          {
+            "version": 1,
+            "key": "llm",
+            "type": "llm",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {
+              "message": "Look",
+              "model": {
+                "provider": "openai",
+                "model": "gpt-test"
+              },
+              "images": [
+                "{{start.inputs}}"
+              ]
+            }
+          },
+          {
+            "version": 1,
+            "key": "end",
+            "type": "end",
+            "title": "",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "settings": {}
+          }
+        ],
+        "edges": [
+          {
+            "source": "start",
+            "handle": "out",
+            "target": "llm"
+          },
+          {
+            "source": "llm",
+            "handle": "out",
+            "target": "end"
+          }
+        ]
+      },
+      "problems": [
+        {
+          "code": "setting_invalid",
+          "node": "llm",
+          "setting": "images"
+        }
+      ]
+    },
+    {
       "name": "new agent step, use",
       "graph": {
         "version": 1,

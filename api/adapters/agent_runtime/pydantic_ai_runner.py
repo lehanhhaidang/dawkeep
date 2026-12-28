@@ -56,6 +56,7 @@ from pydantic_ai.messages import (
     PartStartEvent,
     TextPart,
     TextPartDelta,
+    UserContent,
 )
 from pydantic_ai.models import Model
 from pydantic_ai.run import AgentRunResult
@@ -63,7 +64,7 @@ from pydantic_ai.tools import ToolApproved, ToolDefinition, ToolDenied
 from pydantic_ai.usage import RunUsage, UsageLimits
 from pydantic_ai_harness.compaction import ClearToolResults
 
-from adapters.agent_runtime.history import history_messages
+from adapters.agent_runtime.history import history_messages, prompt_of, with_image_data, without_image_data
 from domain.prompts.tool_results import cut, tool_result_block
 from domain.tools.calls import arguments_hash
 from enums.chat import ToolCallStatus
@@ -76,6 +77,7 @@ from services.chat.contracts import (
     DecidedCall,
     InputAnswer,
     InputAsk,
+    ModelImage,
     ModelRequest,
     ModelResult,
     PendingCall,
@@ -331,7 +333,7 @@ def _paused(
         for c in output.approvals
     )
     state = {
-        "messages": ModelMessagesTypeAdapter.dump_python(result.all_messages(), mode="json"),
+        "messages": ModelMessagesTypeAdapter.dump_python(without_image_data(result.all_messages()), mode="json"),
         "usage": {name: getattr(result.usage, name) for name in USAGE_FIELDS},
         "max_tool_calls": max_calls,
     }
@@ -342,7 +344,7 @@ def _paused(
 class _Start:
     """What one part of a run begins with: a question, or the state of a pause and the decisions."""
 
-    prompt: str | None
+    prompt: str | list[UserContent] | None
     history: list[ModelMessage]
     max_calls: int
     usage: RunUsage | None = None
@@ -354,16 +356,16 @@ def _start(request: ModelRequest, limits: ToolLimits) -> _Start:
         wanted = limits.max_tool_calls if request.max_tool_calls is None else request.max_tool_calls
         max_calls = min(wanted, limits.max_tool_calls)
         history = history_messages(request.history, with_tools=bool(max_calls), summary=request.history_summary)
-        return _Start(request.question, history, max_calls)
-    return _resumed(request.resume)
+        return _Start(prompt_of(request.question, request.images), history, max_calls)
+    return _resumed(request.resume, request.load_image)
 
 
-def _resumed(resume: AgentResume) -> _Start:
+def _resumed(resume: AgentResume, load_image: Callable[[str], ModelImage | None] | None) -> _Start:
     """Usage goes on from the pause, so the limit on tool calls covers the whole run."""
     answers = {d.call_id: ToolApproved() if d.refusal is None else ToolDenied(d.refusal.text) for d in resume.decisions}
     return _Start(
         prompt=None,
-        history=ModelMessagesTypeAdapter.validate_python(resume.state["messages"]),
+        history=with_image_data(ModelMessagesTypeAdapter.validate_python(resume.state["messages"]), load_image),
         max_calls=resume.state["max_tool_calls"],
         usage=RunUsage(**resume.state["usage"]),
         results=DeferredToolResults(approvals=dict(answers)),

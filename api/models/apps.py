@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, column, true
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, column, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.deployments import ApiKeyIdentityMode, DeploymentKind
@@ -39,6 +39,13 @@ class App(IdMixin, TimestampMixin, TypeBase):
     """The most tokens of earlier conversation one prompt carries."""
     summarize_history: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     """Whether the older part of a long conversation is summarized instead of only left out."""
+    image_input: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """Whether end users may send images, which needs a model that reads them."""
+    max_images: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    """Images one message may carry."""
+    max_image_mb: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
+    remembered_images: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
+    """How many of the newest images of earlier messages the model sees again."""
     show_tool_activity: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     """Whether the chat shows end users which tools an answer used."""
     draft_prompt: Mapped[str] = mapped_column(LongText, default="")

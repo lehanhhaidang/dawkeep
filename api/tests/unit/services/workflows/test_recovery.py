@@ -83,7 +83,7 @@ class DyingAgents:
     def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> UUID:
         raise NotImplementedError
 
-    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID) -> UUID:
+    def create(self, workspace_id: WorkspaceId, agent_id: UUID, message: str, run_id: UUID, images: Any = ()) -> UUID:
         del workspace_id, agent_id, message
         self.created.append(run_id)
         if len(self.created) == 1:

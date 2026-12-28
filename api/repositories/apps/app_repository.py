@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from models import App, PromptVersion
+from repositories.apps.image_settings import image_settings
 from repositories.quotas.quota_repository import require_room
 from services.apps.contracts import (
     AppId,
@@ -29,6 +30,7 @@ def _app_record(app: App) -> AppRecord:
             show_tool_activity=app.show_tool_activity,
             memory_tokens=app.memory_tokens,
             summarize_history=app.summarize_history,
+            images=image_settings(app),
         ),
     )
 
@@ -54,6 +56,10 @@ class SqlAppStore:
                     show_tool_activity=settings.show_tool_activity,
                     memory_tokens=settings.memory_tokens,
                     summarize_history=settings.summarize_history,
+                    image_input=settings.images.enabled,
+                    max_images=settings.images.max_images,
+                    max_image_mb=settings.images.max_mb,
+                    remembered_images=settings.images.remembered,
                 )
                 session.add(app)
                 session.flush()
@@ -82,6 +88,10 @@ class SqlAppStore:
                 app.show_tool_activity = settings.show_tool_activity
                 app.memory_tokens = settings.memory_tokens
                 app.summarize_history = settings.summarize_history
+                app.image_input = settings.images.enabled
+                app.max_images = settings.images.max_images
+                app.max_image_mb = settings.images.max_mb
+                app.remembered_images = settings.images.remembered
                 app.model_provider = settings.model.provider
                 app.model_name = settings.model.model
                 app.updated_at = utcnow()

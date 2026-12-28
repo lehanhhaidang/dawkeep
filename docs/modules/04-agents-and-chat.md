@@ -11,11 +11,12 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 - Prompt with draft, publish, and history, and a playground to try the draft.
 - Streaming answers with stop and reconnect.
 - Conversation memory with a token budget and automatic summaries.
+- Images in a message, when the admin turns them on for the agent: from the widget, chat pages, the playground, and `/v1`.
 - A readiness checklist that names what still blocks a working chat, with a link to fix it.
 - A read-only view of real conversations for admins, and token usage per day. Conversations shares the Usage page width. Wide screens show the thread beside the list, while smaller screens show one at a time.
 - Deleting an agent is refused while something uses it, and the places are listed.
 
-**Not supported yet:** showing files or images to the model, memory across conversations, and permissions per end user.
+**Not supported yet:** showing PDFs and other files to the model, images from Telegram and Discord, a message with only an image, detecting which models can see, memory across conversations, and permissions per end user.
 
 ## Technology and techniques
 
@@ -31,6 +32,10 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 | Earlier tool results | Kept, each cut to 4,000 characters | Follow-up questions work without calling again |
 | Earlier search results | Not kept; knowledge is searched again | Current settings always apply |
 | Prompt too long | One retry with a quarter of the budget | Recovers when the estimate was wrong |
+| Images | Uploaded first, then sent by id; the format is read from the bytes (JPEG, PNG, GIF, WebP) | The name and type a browser sends prove nothing |
+| Earlier images | The newest 4 are shown again, each counted as 1,500 tokens; the model is told about the others | Follow-up questions about an image work, and cost stays bounded |
+| A model that cannot see | Asked once more without the images of earlier turns; new images end with `images_refused` | No reliable list says which models can see, and an old image must not block a conversation |
+| Images nobody uses | Deleted a day after the upload by an hourly task | One rule covers unsent images and deleted conversations, agents, and workflows |
 | Runaway tool use | At most 10 tool calls per run, then the model must answer | Prevents endless searching |
 | Untrusted text | Documents and tool results are wrapped in marked blocks | They are data, not instructions |
 
@@ -53,6 +58,9 @@ The agent index searches names and model identifiers and offers grid and list vi
 | Results of knowledge tools are never carried into later turns | `KNOWLEDGE_TOOLS` in `services/chat/memory.py` |
 | Stored messages never change when a conversation is summarized | `services/chat/compaction.py` |
 | Untrusted text cannot open or close its marking tags | `domain/prompts/` |
+| An image is read, sent, and removed only by the end user who uploaded it, and sent once | `services/chat/images.py`, `claim_images` in `repositories/chat/image_repository.py` |
+| The stored state of a waiting run holds image ids, never their bytes | `without_image_data` in `adapters/agent_runtime/history.py` |
+| `chat_files` has no foreign key to the agent, deployment, or end user, so the clean-up still finds the file when they are gone | `models/chat.py` |
 | Conversations of hidden deployments never show in the admin's list | `HIDDEN_DEPLOYMENT_KINDS` |
 
 ### What changes together
@@ -64,6 +72,7 @@ The agent index searches names and model identifiers and offers grid and list vi
 | Add a readiness check | `services/readiness/`, `GROUP_OF` in `app-readiness.tsx`, and the texts |
 | Add a hidden deployment kind | `HIDDEN_DEPLOYMENT_KINDS`, or admins will see it |
 | Change how history is sent | Test it in the format of every provider: `test_history_formats.py` |
+| Accept another image format | `domain/images.py`, `IMAGE_TYPES` in `use-image-drafts.ts`, and check that every provider reads it |
 | Change the summary | Keep the shares in `memory.py` in balance, or every answer starts a new summary |
 
 ### Tests to run
@@ -71,7 +80,7 @@ The agent index searches names and model identifiers and offers grid and list vi
 ```bash
 # in api/
 uv run pytest tests/unit/services/chat tests/unit/services/apps tests/unit/domain/prompts tests/unit/adapters/test_pydantic_ai_runner.py tests/unit/adapters/test_history_formats.py
-uv run pytest tests/integration/controllers/test_widget_chat.py   # needs Docker
+uv run pytest tests/integration/controllers/test_widget_chat.py tests/integration/controllers/test_chat_images.py   # needs Docker
 
 # in web/
 pnpm vitest run src/features/chat-widget src/features/apps src/features/conversations src/features/prompt
@@ -94,7 +103,7 @@ pnpm vitest run src/features/chat-widget src/features/apps src/features/conversa
 | [Pydantic AI](https://pydantic.dev/docs/ai/models/overview/) and `pydantic-ai-harness` | The agent loop, and summarizing older turns |
 | [Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html) | Streaming and `Last-Event-ID` |
 | [LangBot](https://github.com/langbot-app/LangBot) | A token budget, a stored summary per conversation, one retry when a prompt is too long |
-| An established open-source LLM app platform (read in its source) | Draft and publish for prompts, clearing tool results, the conversation log |
+| An established open-source LLM app platform (read in its source) | Draft and publish for prompts, clearing tool results, the conversation log, uploading an image before sending it, 3 images of 10 MB, showing earlier images again |
 | [Spotlighting](https://arxiv.org/abs/2403.14720) | Marking untrusted text as data |
 
-**Our own choices:** a budget in tokens instead of a share of the window, and summarizing after the answer instead of before it.
+**Our own choices:** a budget in tokens instead of a share of the window, summarizing after the answer instead of before it, 1,500 tokens for an image, and the number of earlier images.

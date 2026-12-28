@@ -9,6 +9,7 @@ from functools import partial
 from typing import Any, NoReturn
 from uuid import UUID, uuid4
 
+from domain.images import media_type_of
 from domain.workflows.collections import CollectionContext, CollectionError, FilterSettings, filter_rows
 from domain.workflows.graph import APPROVED, FALSE, OUT, REJECTED, TRUE
 from domain.workflows.nodes import REGISTRY
@@ -40,6 +41,7 @@ from services.workflows.run_contracts import (
     RequestState,
     SendDraft,
     SendLaterError,
+    StepImage,
     WorkflowAgents,
 )
 from services.workflows.service_steps import SERVICE_RUNNERS
@@ -49,7 +51,7 @@ from services.workflows.structured_steps import structured
 from services.workflows.transform_steps import TRANSFORM_RUNNERS
 
 MAX_FILES = 10
-"""Files one Send step may attach; each is a message of its own."""
+"""Files one step may send, or show a model."""
 
 FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
@@ -109,6 +111,7 @@ def _llm(step: Step, deps: StepTools) -> NodeResult:
         step.settings["model"],
         fill(str(step.settings.get("instructions", "")), step.scope),
         _message(step),
+        _images(step, deps),
     )
     outputs: dict[str, Any] = {"text": answer.text}
     if step.settings.get("json"):
@@ -165,7 +168,7 @@ def _agent(step: Step, deps: StepTools) -> NodeResult:
         agent_id = _agent_of(step, deps.agents)
         message = _message(step)
         agents = deps.agents
-        started = agents.create(step.workspace_id, agent_id, message, step.reserved_id)
+        started = agents.create(step.workspace_id, agent_id, message, step.reserved_id, _images(step, deps))
         raise NodeWaitingError(started, {"chat_run_id": str(started)}, then=lambda: agents.launch(started))
     state = deps.agents.state(UUID(str(chat_run)))
     if not state.finished:
@@ -241,9 +244,20 @@ def _asked(step: Step, deps: StepTools, question: Question) -> RequestState:
     return state
 
 
-def _attached(step: Step, deps: StepTools) -> list[tuple[str, bytes]]:
-    """The files the `file` setting names: one file, or the items of a step that makes files."""
-    setting = str(step.settings.get("file") or "").strip()
+def _images(step: Step, deps: StepTools) -> list[StepImage]:
+    """The images the `images` setting names, for the model to look at (spec VI-01)."""
+    images = []
+    for name, data in _attached(step, deps, "images"):
+        media_type = media_type_of(data)
+        if media_type is None:
+            raise NodeFailedError("image_unsupported", f"{name} is not a JPEG, PNG, GIF, or WebP image.")
+        images.append(StepImage(name, media_type, data))
+    return images
+
+
+def _attached(step: Step, deps: StepTools, named: str = "file") -> list[tuple[str, bytes]]:
+    """The files the setting `named` names: one file, or the items of a step that makes files."""
+    setting = str(step.settings.get(named) or "").strip()
     if not setting:
         return []
     if deps.resources is None:
@@ -251,7 +265,7 @@ def _attached(step: Step, deps: StepTools) -> list[tuple[str, bytes]]:
     value = resolve(setting, step.scope)
     entries = value if isinstance(value, list) else [value]
     if len(entries) > MAX_FILES:
-        raise NodeFailedError("too_many_files", f"There are {len(entries)} files; at most {MAX_FILES} can be sent.")
+        raise NodeFailedError("too_many_files", f"There are {len(entries)} files; at most {MAX_FILES} are allowed.")
     if not entries or not all(isinstance(e, dict) for e in entries):
         raise NodeFailedError("file_required")
     return [read_file(step, deps.resources, e.get("json", e)) for e in entries]

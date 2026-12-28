@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from enums.deployments import DeploymentKind
 from libs.caller import AppId, DeploymentId, WorkspaceId
-from models import App, Conversation, Deployment, MessageAttachment, UploadedFile, Workspace
+from models import App, ChatFile, Conversation, Deployment, MessageAttachment, UploadedFile, Workspace
 from repositories.chat.chat_repository import SqlChatStore
 from repositories.widget.widget_repository import SqlEndUserStore, SqlPublicAppDirectory
 from services.chat.contracts import NewRun, Owner, RunNotFoundError
@@ -138,6 +138,10 @@ def test_message_attachments_persist_order_restrict_file_delete_and_cascade(
         session.add_all([f1, f2])
         session.flush()
         file_ids = (FileId(f1.id), FileId(f2.id))
+        session.add_all(
+            ChatFile(workspace_id=workspace_id, file_id=file, app_id=app_id, deployment_id=dep_id, end_user_id=user_id)
+            for file in file_ids
+        )
 
     chat = SqlChatStore(session_factory)
     owner = Owner(workspace_id=workspace_id, app_id=app_id, deployment_id=dep_id, end_user_id=user_id)

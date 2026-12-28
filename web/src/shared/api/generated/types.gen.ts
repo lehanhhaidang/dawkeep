@@ -454,6 +454,7 @@ export type AppResponse = {
      * Id
      */
     id: string;
+    images: ImageSettingsBody;
     /**
      * Memory Tokens
      */
@@ -518,6 +519,7 @@ export type AppRetrievalBody = {
  * AppSettingsBody
  */
 export type AppSettingsBody = {
+    images?: ImageSettingsBody;
     /**
      * Memory Tokens
      *
@@ -1235,6 +1237,16 @@ export type BoardResponse = {
 };
 
 /**
+ * Body_upload_chat_image
+ */
+export type BodyUploadChatImage = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_upload_document
  */
 export type BodyUploadDocument = {
@@ -1272,6 +1284,16 @@ export type BodyUploadQuestionSet = {
  * Body_upload_workflow_file
  */
 export type BodyUploadWorkflowFile = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_v1_upload_image
+ */
+export type BodyV1UploadImage = {
     /**
      * File
      */
@@ -1428,7 +1450,7 @@ export type ChannelResponse = {
  *
  * Stable error codes sent to the widget in `error` events (see docs/CHAT_STREAMING.md).
  */
-export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'context_too_long' | 'workflow_failed' | 'internal_error';
+export type ChatErrorCode = 'invalid_request' | 'forbidden' | 'rate_limited' | 'model_unavailable' | 'model_quota_exceeded' | 'not_configured' | 'tool_limit_reached' | 'context_too_long' | 'images_refused' | 'workflow_failed' | 'internal_error';
 
 /**
  * ChatMessageRequest
@@ -1446,6 +1468,12 @@ export type ChatMessageRequest = {
      * Server keys only: who is asking (for example a Telegram chat id).
      */
     external_user_id?: string | null;
+    /**
+     * Image Ids
+     *
+     * Images uploaded before, in order. Each is sent once.
+     */
+    image_ids?: Array<string>;
     /**
      * Query
      */
@@ -1518,6 +1546,12 @@ export type ChatRequest = {
      * Omit to start a new conversation.
      */
     conversation_id?: string | null;
+    /**
+     * Image Ids
+     *
+     * Images uploaded before, in order. Each is sent once.
+     */
+    image_ids?: Array<string>;
     /**
      * Query
      */
@@ -2090,6 +2124,7 @@ export type ConversationUserResponse = {
  * CreateAppBody
  */
 export type CreateAppBody = {
+    images?: ImageSettingsBody;
     /**
      * Memory Tokens
      *
@@ -3885,6 +3920,54 @@ export type HttpToolRequest = {
  * What an external knowledge service is told about who is asking. Chosen per connection by the admin.
  */
 export type IdentityMode = 'none' | 'id' | 'full';
+
+/**
+ * ImageSettingsBody
+ *
+ * Images end users may send with a message. The agent's model must be able to read them.
+ */
+export type ImageSettingsBody = {
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Max Images
+     *
+     * Per message.
+     */
+    max_images?: number;
+    /**
+     * Max Mb
+     *
+     * Per image.
+     */
+    max_mb?: number;
+    /**
+     * Remembered
+     *
+     * How many of the newest images of earlier messages the model sees again.
+     */
+    remembered?: number;
+};
+
+/**
+ * ImageSettingsResponse
+ */
+export type ImageSettingsResponse = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Max Images
+     */
+    max_images: number;
+    /**
+     * Max Mb
+     */
+    max_mb: number;
+};
 
 /**
  * ImportConfirmation
@@ -7002,6 +7085,20 @@ export type SegmentResponse = {
 };
 
 /**
+ * SentImageResponse
+ */
+export type SentImageResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * ServiceChoiceResponse
  */
 export type ServiceChoiceResponse = {
@@ -7665,6 +7762,12 @@ export type StoredMessageResponse = {
      * Error Code
      */
     error_code: string | null;
+    /**
+     * Images
+     *
+     * Sent with the question.
+     */
+    images?: Array<SentImageResponse>;
     /**
      * Query
      */
@@ -8590,6 +8693,16 @@ export type UploadLimitsResponse = {
      * Supported Extensions
      */
     supported_extensions: Array<string>;
+};
+
+/**
+ * UploadedImageResponse
+ */
+export type UploadedImageResponse = {
+    /**
+     * Id
+     */
+    id: string;
 };
 
 /**
@@ -17931,6 +18044,160 @@ export type StartWorkflowFromHookResponses = {
 
 export type StartWorkflowFromHookResponse = StartWorkflowFromHookResponses[keyof StartWorkflowFromHookResponses];
 
+export type V1GetImageSettingsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/image-settings';
+};
+
+export type V1GetImageSettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetImageSettingsError = V1GetImageSettingsErrors[keyof V1GetImageSettingsErrors];
+
+export type V1GetImageSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImageSettingsResponse;
+};
+
+export type V1GetImageSettingsResponse = V1GetImageSettingsResponses[keyof V1GetImageSettingsResponses];
+
+export type V1UploadImageData = {
+    body: BodyV1UploadImage;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/images';
+};
+
+export type V1UploadImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1UploadImageError = V1UploadImageErrors[keyof V1UploadImageErrors];
+
+export type V1UploadImageResponses = {
+    /**
+     * Successful Response
+     */
+    201: UploadedImageResponse;
+};
+
+export type V1UploadImageResponse = V1UploadImageResponses[keyof V1UploadImageResponses];
+
+export type V1DiscardImageData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/images/{image_id}';
+};
+
+export type V1DiscardImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1DiscardImageError = V1DiscardImageErrors[keyof V1DiscardImageErrors];
+
+export type V1DiscardImageResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type V1DiscardImageResponse = V1DiscardImageResponses[keyof V1DiscardImageResponses];
+
+export type V1GetImageData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/images/{image_id}';
+};
+
+export type V1GetImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetImageError = V1GetImageErrors[keyof V1GetImageErrors];
+
+export type V1GetImageResponses = {
+    /**
+     * The image.
+     */
+    200: Blob | File;
+};
+
+export type V1GetImageResponse = V1GetImageResponses[keyof V1GetImageResponses];
+
 export type SendChatMessageData = {
     body: ChatMessageRequest;
     headers?: {
@@ -18630,6 +18897,107 @@ export type GetWidgetConversationMessagesResponses = {
 };
 
 export type GetWidgetConversationMessagesResponse = GetWidgetConversationMessagesResponses[keyof GetWidgetConversationMessagesResponses];
+
+export type GetImageSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/widget/api/image-settings';
+};
+
+export type GetImageSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: ImageSettingsResponse;
+};
+
+export type GetImageSettingsResponse = GetImageSettingsResponses[keyof GetImageSettingsResponses];
+
+export type UploadChatImageData = {
+    body: BodyUploadChatImage;
+    path?: never;
+    query?: never;
+    url: '/widget/api/images';
+};
+
+export type UploadChatImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadChatImageError = UploadChatImageErrors[keyof UploadChatImageErrors];
+
+export type UploadChatImageResponses = {
+    /**
+     * Successful Response
+     */
+    201: UploadedImageResponse;
+};
+
+export type UploadChatImageResponse = UploadChatImageResponses[keyof UploadChatImageResponses];
+
+export type DiscardChatImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: string;
+    };
+    query?: never;
+    url: '/widget/api/images/{image_id}';
+};
+
+export type DiscardChatImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscardChatImageError = DiscardChatImageErrors[keyof DiscardChatImageErrors];
+
+export type DiscardChatImageResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DiscardChatImageResponse = DiscardChatImageResponses[keyof DiscardChatImageResponses];
+
+export type GetChatImageData = {
+    body?: never;
+    path: {
+        /**
+         * Image Id
+         */
+        image_id: string;
+    };
+    query?: never;
+    url: '/widget/api/images/{image_id}';
+};
+
+export type GetChatImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetChatImageError = GetChatImageErrors[keyof GetChatImageErrors];
+
+export type GetChatImageResponses = {
+    /**
+     * The image.
+     */
+    200: Blob | File;
+};
+
+export type GetChatImageResponse = GetChatImageResponses[keyof GetChatImageResponses];
 
 export type GetWidgetCallerData = {
     body?: never;

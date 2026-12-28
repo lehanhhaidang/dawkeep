@@ -8,8 +8,14 @@ from services.chat.contracts import (
     ChatError,
     ConversationNotFoundError,
     HistoryDisabledError,
+    ImageNotFoundError,
+    ImagesNotAllowedError,
+    ImageStorageFullError,
+    ImageTooLargeError,
+    ImageTypeNotAllowedError,
     InvalidQuestionError,
     RunNotFoundError,
+    TooManyImagesError,
 )
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
@@ -32,6 +38,12 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     RunNotFoundError: (status.HTTP_404_NOT_FOUND, "run_not_found"),
     InvalidQuestionError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "invalid_question"),
     HistoryDisabledError: (status.HTTP_403_FORBIDDEN, "history_disabled"),
+    ImagesNotAllowedError: (status.HTTP_403_FORBIDDEN, "images_not_allowed"),
+    ImageNotFoundError: (status.HTTP_404_NOT_FOUND, "image_not_found"),
+    ImageTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "image_too_large"),
+    ImageTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "image_type_not_allowed"),
+    TooManyImagesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_many_images"),
+    ImageStorageFullError: (status.HTTP_507_INSUFFICIENT_STORAGE, "image_storage_full"),
 }
 
 

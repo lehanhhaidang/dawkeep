@@ -50,6 +50,26 @@ With each message, the agent reads the earlier part of the same conversation aga
 - Knowledge base results are not remembered. The agent searches again, so answers follow the current documents and the user's current access.
 - A higher number costs more tokens per message in long conversations.
 
+## Images
+
+Users can send images with a message when you turn on **Let users send images** on the agent's **Model** page. It is off at first.
+
+1. Choose a model that can read images. Your provider's model page says which ones do.
+2. Turn the setting on, then send an image in **Try it** beside the prompt. When the model cannot read it, the chat says "The assistant could not answer a message with images."
+
+| Setting | Suggested | Allowed |
+|---|---|---|
+| **Images per message** | 3 | 1 to 10 |
+| **Largest image (MB)** | 10 | 1 to 20; your provider may accept less |
+| **Earlier images shown again** | 4 | 0 to 20 |
+
+- JPEG, PNG, GIF, and WebP work. Users choose a file or paste a picture into the box, and write something with it: an image alone cannot be sent.
+- With each new message the agent sees the newest earlier images again, so users can go on asking about them. Each one costs tokens again. With 0 it only sees the images of the current message.
+- An image that is not sent is deleted after a day. So are the images of a deleted conversation.
+- Images count toward the workspace's storage limit.
+- Images work in the website widget, chat pages, **Try it**, and the server API. Telegram and Discord bots do not take them yet.
+- In a workflow, an LLM or Agent step looks at images from earlier steps: put the file into its **Images** field, for example `{{download.file}}`. An agent chosen there must have images turned on.
+
 ## Writing and publishing the prompt
 
 Open **Prompt**.

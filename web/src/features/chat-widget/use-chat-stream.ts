@@ -10,10 +10,13 @@ import {
   getRun,
   HTTP_CONFLICT,
   HTTP_FORBIDDEN,
+  HTTP_NOT_FOUND,
   HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
+  HTTP_UNPROCESSABLE,
   type InputAction,
   resumeEvents,
+  type SentImageResponse,
   stopRun,
   type StoredMessageResponse,
   type StreamedEvent,
@@ -29,6 +32,10 @@ import type { DecisionResult } from "./waiting-requests";
 
 /** Client-side error codes, next to the server's `error` event codes. */
 export const NETWORK_ERROR = "network";
+/** The API did not take the images, for example because they were deleted meanwhile. */
+const IMAGES_NOT_SENT = "images_not_sent";
+
+const REFUSES_IMAGES = new Set<number>([HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_UNPROCESSABLE]);
 
 type Refusal = { code: string; retryAfterSeconds: number };
 
@@ -66,7 +73,7 @@ export type ChatAuth = {
 
 function answerSource(
   auth: string | undefined,
-  request: { query: string; conversationId: string | null },
+  request: { query: string; conversationId: string | null; images?: SentImageResponse[] },
   signal: AbortSignal,
   onRefused: (refusal: Refusal) => void = () => {},
 ): AnswerSource {
@@ -85,7 +92,11 @@ function answerSource(
         ...common,
         ...handlers,
         fetch: fetchNotingRefusal(onRefused),
-        body: { query: request.query, conversation_id: request.conversationId },
+        body: {
+          query: request.query,
+          conversation_id: request.conversationId,
+          image_ids: request.images?.map((image) => image.id) ?? [],
+        },
       }),
     resume: (runId, lastEventId) => (handlers: SseHandlers) =>
       resumeEvents({
@@ -231,6 +242,7 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
   async function runWithSource(
     buildSource: (token: string | undefined, signal: AbortSignal) => AnswerSource,
     refused: () => Refusal | undefined = () => undefined,
+    withImages = false,
   ) {
     const controller = new AbortController();
     abort.current = controller;
@@ -252,7 +264,10 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
       if (result.kind === "recovered") dispatch({ type: "recovered", run: result.run });
       else if (result.kind === "failed" && result.status === HTTP_TOO_MANY_REQUESTS && refusal) {
         dispatch({ type: "refused", ...refusal });
-      } else if (result.kind === "failed") dispatch({ type: "failed", code: NETWORK_ERROR });
+      } else if (result.kind === "failed") {
+        const notSent = withImages && REFUSES_IMAGES.has(result.status ?? 0);
+        dispatch({ type: "failed", code: notSent ? IMAGES_NOT_SENT : NETWORK_ERROR });
+      }
     } catch {
       if (!aborted()) dispatch({ type: "failed", code: NETWORK_ERROR });
     } finally {
@@ -260,9 +275,9 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
     }
   }
 
-  function ask(query: string) {
-    dispatch({ type: "asked", id: crypto.randomUUID(), query });
-    const request = { query, conversationId: state.conversationId };
+  function ask(query: string, images: SentImageResponse[] = []) {
+    dispatch({ type: "asked", id: crypto.randomUUID(), query, images });
+    const request = { query, conversationId: state.conversationId, images };
     let refusal: Refusal | undefined;
     void runWithSource(
       (token, signal) =>
@@ -270,6 +285,7 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
           refusal = noted;
         }),
       () => refusal,
+      images.length > 0,
     );
   }
 

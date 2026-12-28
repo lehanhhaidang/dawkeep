@@ -269,7 +269,30 @@ function AgentSettings(props: SettingsProps) {
         </>
       )}
       {text(props, "message", t("workflows.fields.message"), true)}
+      <ImagesSetting {...props} needsSwitch={mode === "use"} />
     </>
+  );
+}
+
+/** Images from earlier steps that the model looks at. A chosen agent must allow images (`needsSwitch`). */
+function ImagesSetting({
+  needsSwitch = false,
+  ...props
+}: SettingsProps & { needsSwitch?: boolean }) {
+  const { t } = useTranslation();
+  const set = setterOf(props);
+  return (
+    <TextSetting
+      inputKey={`${props.node.key}:${props.path ?? ""}:images`}
+      label={t("workflows.images.label")}
+      value={props.settings.images}
+      variables={props.variables}
+      onChange={(value) => set("images", value)}
+      hint={t(needsSwitch ? "workflows.images.agentHint" : "workflows.images.hint", {
+        example: "{{download.file}}",
+      })}
+      issue={props.issueOf("images")}
+    />
   );
 }
 
@@ -353,6 +376,7 @@ function LlmSettings(props: SettingsProps) {
       <ModelSetting {...props} />
       {text(props, "instructions", t("workflows.fields.instructions"), true)}
       {text(props, "message", t("workflows.fields.message"), true)}
+      <ImagesSetting {...props} />
       {props.settings.structured ? null : (
         <FlagSetting
           label={t("workflows.llm.json")}

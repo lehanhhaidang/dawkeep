@@ -1,6 +1,7 @@
 export { ChatMarkdown } from "./chat-markdown";
 export { withoutCitations } from "./citations";
 export { ChatComposer } from "./chat-composer";
+export { useImageSettings } from "./chat-image";
 export { ChatWidget } from "./chat-widget";
 export { ConversationList } from "./conversation-list";
 export { MessageList } from "./message-list";

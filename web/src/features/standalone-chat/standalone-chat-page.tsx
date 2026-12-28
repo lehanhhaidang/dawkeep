@@ -14,6 +14,7 @@ import {
   MessageList,
   useChatStream,
   useDeleteWidgetConversation,
+  useImageSettings,
   useWidgetConversations,
 } from "@/features/chat-widget";
 import { SignOutButton } from "@/features/session";
@@ -83,6 +84,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
   );
   const history = useWidgetConversations(auth, scopeKey, settings.history_enabled);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
+  const imageLimits = useImageSettings(auth, scopeKey);
 
   const appearance = settings.appearance;
   const brandTitle = appearance?.title || settings.app_name;
@@ -204,10 +206,11 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
         <div className="mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col">
           <MessageList
             messages={state.messages}
+            auth={auth}
             title={brandTitle}
             welcomeMessage={appearance?.welcome_message}
             starterPrompts={appearance?.starter_prompts}
-            onSelectPrompt={ask}
+            onSelectPrompt={(prompt) => ask(prompt)}
             onDecide={decide}
             onAnswer={answer}
           />
@@ -217,6 +220,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
             onAsk={ask}
             onStop={stop}
             refusal={state.refusal}
+            images={imageLimits && { auth, limits: imageLimits }}
           />
         </div>
       </main>

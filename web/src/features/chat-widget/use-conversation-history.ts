@@ -17,7 +17,7 @@ export function conversationListKey(scopeKey: string) {
   return ["widget", "conversations", scopeKey] as const;
 }
 
-async function withTokenRetry<T>(
+export async function withTokenRetry<T>(
   auth: ChatAuth,
   call: (token: string | undefined) => Promise<{ data?: T; response?: Response; error?: unknown }>,
 ): Promise<T> {

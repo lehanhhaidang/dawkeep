@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from domain.images import ImageSettings
 from libs.caller import AccountId, AppId, WorkspaceId
 
 # ---------- records ----------
@@ -34,6 +35,8 @@ class AppSettings:
     """The most tokens of earlier conversation one prompt carries."""
     summarize_history: bool = True
     """Whether the older part of a long conversation is summarized instead of only left out."""
+    images: ImageSettings = ImageSettings()
+    """Whether end users may send images, and how many."""
 
 
 @dataclass(frozen=True, slots=True)

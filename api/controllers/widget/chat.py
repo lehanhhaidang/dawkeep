@@ -21,6 +21,7 @@ from controllers.chat_stream import (
     EventStreamResponse,
     stream,
 )
+from controllers.widget.images import ImageIds
 from controllers.widget.session import WidgetCallerDep
 from enums.approvals import ApprovalDecision, ApprovalStatus, InputAction, InputKind
 from enums.chat import MessageStatus, ToolCallStatus
@@ -36,10 +37,12 @@ from services.chat.contracts import (
     ConversationId,
     ConversationSummary,
     RunId,
+    SentImage,
     ToolCallRecord,
 )
 from services.chat.events import InputOptionView, InputRequest, RetrievedSource
 from services.chat.service import MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
+from services.files.contracts import FileId
 
 router = APIRouter(prefix="/widget/api", tags=["chat"])
 
@@ -52,6 +55,7 @@ REFUSALS: dict[str, Literal["rejected", "expired"]] = {
 class ChatRequest(BaseModel):
     conversation_id: UUID | None = Field(default=None, description="Omit to start a new conversation.")
     query: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
+    image_ids: ImageIds = Field(default_factory=list)
 
 
 class ToolCallSummaryResponse(BaseModel):
@@ -181,6 +185,15 @@ class ConversationSummaryResponse(BaseModel):
     updated_at: datetime
 
 
+class SentImageResponse(BaseModel):
+    id: UUID
+    name: str
+
+
+def sent_images(images: Iterable[SentImage]) -> list[SentImageResponse]:
+    return [SentImageResponse(id=image.id, name=image.name) for image in images]
+
+
 class StoredMessageResponse(BaseModel):
     run_id: UUID
     query: str
@@ -190,6 +203,7 @@ class StoredMessageResponse(BaseModel):
     sources: list[RetrievedSource] = Field(default_factory=list)
     tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list)
     questions: list[AnsweredQuestionResponse] = Field(default_factory=list)
+    images: list[SentImageResponse] = Field(default_factory=list, description="Sent with the question.")
     created_at: datetime
 
 
@@ -211,7 +225,8 @@ def _conversation_summary(record: ConversationSummary) -> ConversationSummaryRes
 async def chat(body: ChatRequest, caller: WidgetCallerDep, services: ServicesDep) -> EventStreamResponse:
     """Ask a question; the response is the run's event stream."""
     conversation = ConversationId(body.conversation_id) if body.conversation_id else None
-    started = await run_in_threadpool(services.chat.start, caller, conversation, body.query)
+    images = [FileId(image_id) for image_id in body.image_ids]
+    started = await run_in_threadpool(services.chat.start, caller, conversation, body.query, image_ids=images)
     return stream(services, started.run_id, started.read_from)
 
 
@@ -287,6 +302,7 @@ def get_widget_conversation_messages(
                 sources=shown_sources(msg.sources),
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
+                images=sent_images(msg.images),
                 created_at=msg.created_at,
             )
             for msg in history.messages

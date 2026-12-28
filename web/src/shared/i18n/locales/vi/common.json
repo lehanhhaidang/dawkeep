@@ -415,6 +415,17 @@
     "memoryTokensHint": "Phần hội thoại trước đó mà agent đọc lại ở mỗi tin nhắn, gồm tin nhắn, câu trả lời và kết quả công cụ. Phần cũ nhất bị bỏ trước. Nhớ nhiều hơn thì tốn token hơn, và không bao giờ chiếm quá nửa sức chứa của model.",
     "summarizeHistory": "Tóm tắt tin nhắn cũ",
     "summarizeHistoryHint": "Khi hội thoại dài, model của agent viết một bản tóm tắt ngắn cho phần cũ, sau khi đã trả lời xong. Mỗi lần tốn thêm một lượt gọi model. Tắt thì các tin nhắn cũ nhất bị quên hẳn.",
+    "images": {
+      "title": "Ảnh",
+      "enabled": "Cho người dùng gửi ảnh",
+      "enabledHint": "Agent sẽ xem ảnh. Hãy chọn model đọc được ảnh và gửi thử một ảnh trong khung chạy thử trước. Ảnh tốn thêm token.",
+      "max_images": "Số ảnh mỗi tin nhắn",
+      "max_imagesHint": "Từ 1 đến 10.",
+      "max_mb": "Dung lượng ảnh tối đa (MB)",
+      "max_mbHint": "Từ 1 đến 20. Hãng model có thể nhận ít hơn.",
+      "remembered": "Số ảnh cũ được xem lại",
+      "rememberedHint": "Những ảnh mới nhất của các tin nhắn trước mà agent xem lại ở mỗi tin nhắn mới. Mỗi ảnh lại tốn token; 0 là không xem lại."
+    },
     "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán.",
     "deleteTitle": "Xoá agent",
     "deleteHint": "Prompt, deployment và hội thoại của nó bị xoá theo. Không thể hoàn tác.",
@@ -499,6 +510,22 @@
       "rateLimited_one": "Bạn gửi tin hơi nhanh. Hãy thử lại sau {{count}} giây.",
       "rateLimited_other": "Bạn gửi tin hơi nhanh. Hãy thử lại sau {{count}} giây."
     },
+    "images": {
+      "add": "Thêm ảnh",
+      "chosen": "Ảnh sẽ gửi",
+      "uploading": "Đang tải lên…",
+      "remove": "Bỏ {{name}}",
+      "gone": "Không còn xem được {{name}}",
+      "problems": {
+        "unknown": "Chưa tải được ảnh lên. Hãy thử lại.",
+        "too_many_images_one": "Mỗi tin nhắn gửi được {{count}} ảnh.",
+        "too_many_images_other": "Mỗi tin nhắn gửi được tối đa {{count}} ảnh.",
+        "image_too_large": "Mỗi ảnh tối đa {{size}} MB.",
+        "image_type_not_allowed": "Chỉ gửi được ảnh JPEG, PNG, GIF và WebP.",
+        "images_not_allowed": "Khung chat này không nhận ảnh.",
+        "image_storage_full": "Hiện chưa lưu được ảnh."
+      }
+    },
     "errors": {
       "unknown": "Đã có lỗi. Hãy thử lại.",
       "network": "Mất kết nối. Hãy thử lại.",
@@ -510,6 +537,8 @@
       "model_quota_exceeded": "Trợ lý tạm thời không khả dụng. Hãy thử lại sau.",
       "not_configured": "Khung chat này chưa được cài đặt.",
       "tool_limit_reached": "Trợ lý cần quá nhiều bước cho câu hỏi này. Hãy thử hỏi đơn giản hơn.",
+      "images_refused": "Trợ lý không trả lời được tin nhắn có ảnh. Hãy thử lại không kèm ảnh.",
+      "images_not_sent": "Chưa gửi được ảnh. Hãy thêm lại ảnh.",
       "context_too_long": "Cuộc trò chuyện đã quá dài so với sức chứa của trợ lý. Hãy mở cuộc trò chuyện mới, hoặc gửi tin nhắn ngắn hơn.",
       "internal_error": "Đã có lỗi. Hãy thử lại."
     },
@@ -1906,6 +1935,11 @@
     }
   },
   "workflows": {
+    "images": {
+      "label": "Ảnh (không bắt buộc)",
+      "hint": "Ảnh từ bước trước để model xem, ví dụ {{example}}. Một file hoặc một danh sách, tối đa 10. Model phải đọc được ảnh.",
+      "agentHint": "Ảnh từ bước trước để agent xem, ví dụ {{example}}. Một file hoặc một danh sách, tối đa 10. Agent phải được bật nhận ảnh trong phần cài đặt model."
+    },
     "title": "Workflow",
     "description": "Các bước chạy nền: bấm tay, theo lịch, từ webhook, hoặc từ form. Agent, model, tool và con người mỗi bên làm một phần.",
     "empty": "Chưa có workflow nào. Tạo một cái để vẽ quy trình đầu tiên.",

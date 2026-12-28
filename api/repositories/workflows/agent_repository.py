@@ -35,7 +35,8 @@ class SqlWorkflowAgentStore:
                 raise NodeFailedError("agent_not_found", "The chosen agent no longer exists.")
             deployment_id, end_user_id = _channel(session, workspace_id, app.id)
             owner = Owner(workspace_id, AppId(app.id), DeploymentId(deployment_id), EndUserId(end_user_id))
-            return AgentChannel(owner=owner)
+            # An agent a node defines has no settings page: naming images in the node turns them on.
+            return AgentChannel(owner=owner, takes_images=app.image_input or app.managed == MANAGED_WORKFLOW_AGENT)
 
     def ensure_defined(
         self, workspace_id: WorkspaceId, workflow_id: UUID, node_key: str, model: tuple[str, str]

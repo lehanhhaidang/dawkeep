@@ -33,6 +33,7 @@ def test_lists_native_tool_plugins_with_their_tools(client: TestClient) -> None:
         "math",
         "ask",
         "email",
+        "files",
     }  # the admin tools stay with the Setup Agent (spec AC-00, item 17a)
     assert plugins["time"]["configured"] is True
     assert plugins["tavily"]["configured"] is False

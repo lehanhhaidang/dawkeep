@@ -66,6 +66,7 @@ export const LIMITS = {
   text: 20_000,
   waitHours: 720,
   loopRounds: 100,
+  parallel: 10,
   loopWaitSeconds: 3600,
   options: [2, 10],
   optionId: 64,
@@ -525,7 +526,9 @@ function itemProblems(settings: Settings): Found[] {
   const listed = settings.list;
   if (typeof listed !== "string" || !WHOLE_REFERENCE.test(listed.trim()))
     found.push(["list", "variable_required"]);
-  if (!["stop", "skip"].includes(String(or(settings.on_failure, "stop")))) found.push("on_failure");
+  if (!["stop", "skip", "empty"].includes(String(or(settings.on_failure, "stop"))))
+    found.push("on_failure");
+  if (!isInt(or(settings.parallel, 1), 1, LIMITS.parallel)) found.push("parallel");
   if (typeof or(settings.output, "") !== "string") found.push("output");
   return found;
 }

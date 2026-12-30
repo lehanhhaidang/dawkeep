@@ -63,6 +63,8 @@ MAX_ARGUMENTS = 30
 MAX_TEXT = 20_000
 MAX_WAIT_HOURS = 720
 MAX_LOOP_ROUNDS = 100
+MAX_PARALLEL = 10
+"""Items a For-each may be set to work on at the same time."""
 RESPONSE_SECONDS = 30
 MAX_RESPONSE_SECONDS = 120
 """Below the web server's limit for one answer (`proxyTimeout`)."""
@@ -332,8 +334,10 @@ def _check_items(settings: Settings) -> Iterable[str | tuple[str, str]]:
     listed = settings.get("list")
     if not isinstance(listed, str) or not REFERENCE.fullmatch(listed.strip()):
         yield ("list", "variable_required")
-    if settings.get("on_failure", "stop") not in {"stop", "skip"}:
+    if settings.get("on_failure", "stop") not in {"stop", "skip", "empty"}:
         yield "on_failure"
+    if not _is_int(settings.get("parallel", 1), 1, MAX_PARALLEL):
+        yield "parallel"
     if not isinstance(settings.get("output", ""), str):
         yield "output"
 

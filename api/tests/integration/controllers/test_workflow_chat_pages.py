@@ -293,10 +293,10 @@ def test_an_answer_that_comes_before_the_run_sleeps_wakes_it(world: World) -> No
         def __getattr__(self, name: str) -> Any:
             return getattr(store, name)
 
-        def wait_node(self, *args: Any) -> None:
+        def wait_node(self, *args: Any, **options: Any) -> None:
             world.say(bot, "five")
             world.hear()
-            real(*args)
+            real(*args, **options)
 
     [run_id] = world.runs_queue.take()
     later: list[Any] = []

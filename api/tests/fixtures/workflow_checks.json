@@ -1392,6 +1392,7 @@
             "settings": {
               "list": "",
               "on_failure": "stop",
+              "parallel": 11,
               "step": {
                 "type": "llm",
                 "settings": {
@@ -1430,6 +1431,11 @@
           "code": "variable_required",
           "node": "each",
           "setting": "list"
+        },
+        {
+          "code": "setting_invalid",
+          "node": "each",
+          "setting": "parallel"
         },
         {
           "code": "setting_required",

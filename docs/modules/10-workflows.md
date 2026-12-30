@@ -19,7 +19,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 
 **In the editor:** rename the workflow by clicking its name, undo and redo, copy and paste, automatic layout, notes, test data pinned to a step, running one step with earlier results, and a list of unpublished changes.
 
-**Not supported yet:** running branches or items at the same time, and a standalone chat page for a workflow.
+**Not supported yet:** running branches at the same time, and a standalone chat page for a workflow.
 
 ## Technology and techniques
 
@@ -37,6 +37,7 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Schedules | `croniter`, with time zones | Standard cron expressions |
 | Results with a fixed shape | A closed subset of JSON Schema, always checked | A model's answer is never trusted as it is |
 | Python code | The workspace's sandbox; the code is a function that returns its items, and the data goes in beside it | Printing, long data, and results do not get in each other's way |
+| Items at the same time | A For-each works on up to 10 in threads of one worker (`WORKFLOW_MAX_PARALLEL_ITEMS`); results keep the order of the list | One worker still owns the run, so locks and recovery stay as they were |
 | Large data | At most 16 MB per step | Limited by size, not by number of rows |
 | Files made by a step | CSV, XLSX, and JSON from rows; DOCX, PDF, HTML, and Markdown from Markdown text, made by Pandoc and Typst with a time limit | A model writes Markdown well, and code makes a file that always opens |
 | Untrusted text in a document | Raw code, images, and links to files are taken out of the document tree before a file is made | Pandoc's sandbox alone lets raw Typst through, which could read files of the server |
@@ -74,6 +75,13 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | The code of a Code step runs only in the sandbox, and its data is never written into the code | `program.py`; the first version of the step, kept for saved workflows, still writes it there |
 | The audit log gets the code of a Code step and a hash of its data, not the data. The first version logs both | `SandboxWorkflowCode` |
 | Who is chatting comes from the stored run, never from a model's arguments | `start.caller` |
+
+**Items side by side** (`_items` in `services/workflows/runs.py`):
+
+- Only the thread that holds the run writes the state of the container. A thread of an item writes the steps of its own item.
+- An item that waits for an agent or a person keeps its place, so no more than the chosen number is ever open.
+- A step that waits inside a container does not make the run wait; the container does, once no item can go on.
+- Items share their working time, or the run's time limit would pass several times too fast.
 
 ### What changes together
 
@@ -127,7 +135,7 @@ pnpm typecheck
 | Copying code from n8n | Never. Its license does not allow it; only behavior is followed |
 | `pydantic-graph` as the engine | Not used. It builds graphs from Python code, not from what a user draws |
 | A record of every single outgoing action | Put off. Unknown results are handled per step |
-| Running branches or items in parallel | Put off. One step at a time keeps recovery simple |
+| Running branches in parallel | Put off. One step at a time keeps recovery simple; items of a For-each may run side by side |
 | Loops inside loops | Not in the first version |
 | JavaScript in a Code step | Left out. The built-in sandbox only runs Python |
 | Files or extra packages in a Code step | Left out |

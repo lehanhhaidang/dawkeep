@@ -33,6 +33,7 @@ from controllers.widget.chat import (
     InputAnswerRequest,
     RunStateResponse,
     StoredMessageResponse,
+    answer_files,
     answer_input,
     confirm,
     question_summaries,
@@ -40,6 +41,7 @@ from controllers.widget.chat import (
     sent_images,
     tool_call_summaries,
 )
+from controllers.widget.files import FILE_RESPONSE, file_bytes
 from controllers.widget.images import (
     IMAGE_RESPONSE,
     ImageIds,
@@ -55,7 +57,7 @@ from extensions.dependencies import ServicesDep
 from services.api_keys.service import MAX_EXTERNAL_USER_ID_LENGTH, ApiCaller
 from services.chat.citations import shown_sources
 from services.chat.contracts import ConversationId, RunId
-from services.chat.events import InputRequest, InputRequired, MessageEnd, RetrievedSource, RunError, Usage
+from services.chat.events import AnswerFile, InputRequest, InputRequired, MessageEnd, RetrievedSource, RunError, Usage
 from services.chat.service import LATEST_CONVERSATION, MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
 from services.files.contracts import FileId
 
@@ -116,6 +118,9 @@ class ChatMessageResponse(BaseModel):
     status: MessageStatus
     answer: str
     sources: list[RetrievedSource] = Field(default_factory=list)
+    files: list[AnswerFile] = Field(
+        default_factory=list, description="Made by the agent; read one with `GET /v1/chat/files/{id}`."
+    )
     usage: Usage | None = None
     latency_ms: int | None = None
     input_required: list[InputRequest] = Field(
@@ -162,6 +167,7 @@ async def _blocking_answer(
         status=run.status,
         answer=run.answer,
         sources=shown_sources(run.sources),
+        files=answer_files(services.made_files.of_run(run_id)),
         usage=end.usage if isinstance(end, MessageEnd) else None,
         latency_ms=end.latency_ms if isinstance(end, MessageEnd) else None,
         input_required=end.requests if isinstance(end, InputRequired) else [],
@@ -236,6 +242,12 @@ def v1_get_image(image_id: UUID, api: ApiCallerDep, services: ServicesDep) -> Re
 def v1_discard_image(image_id: UUID, api: ApiCallerDep, services: ServicesDep) -> None:
     """Remove an image that was not sent yet."""
     services.chat_images.discard(api.caller, FileId(image_id))
+
+
+@router.get("/chat/files/{file_id}", response_class=Response, responses=FILE_RESPONSE)
+def v1_get_file(file_id: UUID, api: ApiCallerDep, services: ServicesDep) -> Response:
+    """A file the agent made for the end user."""
+    return file_bytes(services, api.caller, file_id)
 
 
 @router.get("/runs/{run_id}", response_model=RunStateResponse)
@@ -333,6 +345,7 @@ def v1_get_conversation_messages(
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
                 images=sent_images(msg.images),
+                files=answer_files(msg.files),
                 created_at=msg.created_at,
             )
             for msg in history.messages

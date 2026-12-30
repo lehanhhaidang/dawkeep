@@ -62,6 +62,7 @@ from controllers.v1.mcp import router as v1_mcp_router
 from controllers.v1.workflows import router as v1_workflows_router
 from controllers.widget.chat import router as widget_chat_router
 from controllers.widget.errors import register_widget_error_handlers
+from controllers.widget.files import router as widget_files_router
 from controllers.widget.images import router as widget_images_router
 from controllers.widget.session import router as widget_session_router
 from controllers.workflow_answers import router as workflow_answers_router
@@ -176,6 +177,7 @@ def create_app(settings: DawkeepSettings | None = None) -> FastAPI:
         widget_session_router,
         widget_chat_router,
         widget_images_router,
+        widget_files_router,
         v1_chat_router,
         v1_workflows_router,
         v1_mcp_router,

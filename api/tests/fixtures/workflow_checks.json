@@ -132,6 +132,7 @@
     ],
     "agent": [
       "answer",
+      "files",
       "sources"
     ],
     "llm": [

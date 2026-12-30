@@ -19,6 +19,7 @@ from services.apps.contracts import PromptStore
 from services.chat.citations import without_citations
 from services.chat.contracts import (
     ChatError,
+    MadeFiles,
     NestedRunStore,
     NewRun,
     Owner,
@@ -83,6 +84,8 @@ class WorkflowAgentService:
     """Needed only to stop a run that waits for a person."""
     images: RunImages | None = None
     """None shows agents no images."""
+    made_files: MadeFiles | None = None
+    """None hands on no files."""
 
     def defined(self, workspace_id: WorkspaceId, agent: DefinedAgent) -> UUID:
         model = (str(agent.model.get("provider", "")), str(agent.model.get("model", "")))
@@ -172,4 +175,5 @@ class WorkflowAgentService:
             sources=tuple(dict.fromkeys(s.document_name for s in run.sources if s.cited is not None)),
             input_tokens=run.usage.input_tokens,
             output_tokens=run.usage.output_tokens,
+            files=tuple(self.made_files.contents(run.run_id)) if self.made_files is not None else (),
         )

@@ -6,7 +6,7 @@ Tools let an agent do more than talk: search the web, call an API, run code, or 
 
 | Source | Examples |
 |---|---|
-| Built in | Time, math, web page, HTTP request, web search (Tavily, Brave, SearXNG), Wikipedia, email, knowledge search, asking the user |
+| Built in | Time, math, web page, HTTP request, web search (Tavily, Brave, SearXNG), Wikipedia, email, knowledge search, asking the user, making a file |
 | Code | `run_code`: the model writes Python and runs it in a sandbox. The Code step of a [workflow](10-workflows.md) uses the same sandbox and limits |
 | MCP servers | Any server over Streamable HTTP; a short list of known ones (Atlassian, GitHub, Linear, Notion) |
 | OpenAPI import | Every operation of an OpenAPI 3.0, 3.1, or Swagger 2.0 document |

@@ -20,6 +20,7 @@ const NATIVE = {
   read_document_context: "read_document",
   calculate: "calculate",
   run_code: "run_code",
+  create_file: "create_file",
   send_email: "send_email",
   current_time: "time",
   convert_timezone: "time",

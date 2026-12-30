@@ -8,6 +8,7 @@ import { type ApprovalDecision, ERROR_CODES, type InputAction } from "@/shared/a
 import { cx } from "@/shared/ui";
 
 import { AUTO_SCROLL_THRESHOLD_PX, THINKING_DOT_DELAYS } from "./chat-constants";
+import { AnswerFiles } from "./chat-files";
 import { SentImage } from "./chat-image";
 import type { ChatMessage, ToolLine } from "./chat-reducer";
 import type { ChatAuth } from "./use-chat-stream";
@@ -59,7 +60,8 @@ export function MessageList({
   const stickToBottom = useRef(true);
   const last = messages.at(-1);
   const lastText = last?.text;
-  const lastSteps = (last?.tools?.length ?? 0) + (last?.waiting?.requests.length ?? 0);
+  const lastSteps =
+    (last?.tools?.length ?? 0) + (last?.waiting?.requests.length ?? 0) + (last?.files?.length ?? 0);
   const active = last?.status === "pending" || last?.status === "streaming";
 
   function handleScroll() {
@@ -277,6 +279,7 @@ function MessageBubble({
           onAnswer={(requestId, action, content) => onAnswer(runId, requestId, action, content)}
         />
       ) : null}
+      {auth && message.files?.length ? <AnswerFiles files={message.files} auth={auth} /> : null}
       {message.sources && complete ? <MessageSources sources={message.sources} /> : null}
       <AnswerStatus message={message} adminFixHref={adminFixHref} />
     </li>

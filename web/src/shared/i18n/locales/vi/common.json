@@ -488,6 +488,10 @@
     "total": "Tổng"
   },
   "widget": {
+    "files": {
+      "download": "Tải {{name}}",
+      "failed": "Không tải được file. Hãy thử lại."
+    },
     "title": "Trò chuyện",
     "connecting": "Đang kết nối…",
     "empty": "Đặt câu hỏi để bắt đầu.",
@@ -607,6 +611,12 @@
           "running": "Đang tính toán…",
           "done": "Đã tính toán",
           "failed": "Không tính được"
+        },
+        "create_file": {
+          "name": "Tạo file",
+          "running": "Đang tạo file…",
+          "done": "Đã tạo file",
+          "failed": "Không tạo được file"
         },
         "run_code": {
           "name": "Chạy mã",

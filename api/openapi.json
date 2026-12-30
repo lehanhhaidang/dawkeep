@@ -361,6 +361,31 @@
         "title": "AnonymousSessionRequest",
         "type": "object"
       },
+      "AnswerFile": {
+        "description": "A file the agent made; it is read by its id.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "size_bytes"
+        ],
+        "title": "AnswerFile",
+        "type": "object"
+      },
       "AnswerPartResponse": {
         "properties": {
           "good_before": {
@@ -2543,6 +2568,14 @@
             "format": "uuid",
             "title": "Conversation Id",
             "type": "string"
+          },
+          "files": {
+            "description": "Made by the agent; read one with `GET /v1/chat/files/{id}`.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerFile"
+            },
+            "title": "Files",
+            "type": "array"
           },
           "input_required": {
             "description": "Set when `status` is `waiting`: the tool calls that need approval. The run continues afterwards.",
@@ -6026,6 +6059,47 @@
           "expires_at"
         ],
         "title": "FileRef",
+        "type": "object"
+      },
+      "Files": {
+        "description": "The agent made a file. `files` are all files of the answer so far, so a client replaces the list it shows.",
+        "properties": {
+          "conversation_id": {
+            "format": "uuid",
+            "title": "Conversation Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "type": {
+            "const": "files",
+            "default": "files",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "conversation_id",
+          "created_at",
+          "files"
+        ],
+        "title": "Files",
         "type": "object"
       },
       "FilterPreviewBody": {
@@ -11635,6 +11709,14 @@
             "description": "Set when the run failed; same codes as `error` events.",
             "title": "Error Code"
           },
+          "files": {
+            "description": "Made by the agent for the answer.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "input_required": {
             "description": "What a `waiting` run waits for, as in the `input_required` event.",
             "items": {
@@ -13051,6 +13133,14 @@
             ],
             "title": "Error Code"
           },
+          "files": {
+            "description": "Made by the agent for the answer.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerFile"
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "images": {
             "description": "Sent with the question.",
             "items": {
@@ -13109,6 +13199,7 @@
         "discriminator": {
           "mapping": {
             "error": "#/components/schemas/RunError",
+            "files": "#/components/schemas/Files",
             "input_required": "#/components/schemas/InputRequired",
             "message_end": "#/components/schemas/MessageEnd",
             "retrieval": "#/components/schemas/Retrieval",
@@ -13126,6 +13217,9 @@
           },
           {
             "$ref": "#/components/schemas/Retrieval"
+          },
+          {
+            "$ref": "#/components/schemas/Files"
           },
           {
             "$ref": "#/components/schemas/TextDelta"
@@ -29506,6 +29600,90 @@
         ]
       }
     },
+    "/v1/chat/files/{file_id}": {
+      "get": {
+        "description": "A file the agent made for the end user.",
+        "operationId": "v1_get_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Get File",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/v1/chat/image-settings": {
       "get": {
         "description": "Whether the agent takes images, and how many.",
@@ -31250,6 +31428,56 @@
           }
         ],
         "summary": "Get Widget Conversation Messages",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/files/{file_id}": {
+      "get": {
+        "description": "A file the agent made for the caller.",
+        "operationId": "get_chat_file",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "file_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "File Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The file."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Chat File",
         "tags": [
           "chat"
         ]

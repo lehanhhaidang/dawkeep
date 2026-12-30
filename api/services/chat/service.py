@@ -16,7 +16,7 @@ from uuid import UUID
 from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, RelationFact, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
-from enums.chat import ChatErrorCode, MessageStatus
+from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
 from enums.tools import ToolErrorCode
@@ -42,6 +42,7 @@ from services.chat.contracts import (
     ImagesNotAllowedError,
     InvalidQuestionError,
     KnowledgeRetriever,
+    MadeFiles,
     MessageGate,
     MessageImages,
     MessageSource,
@@ -88,6 +89,8 @@ from services.chat.contracts import (
     owner_of,
 )
 from services.chat.events import (
+    AnswerFile,
+    Files,
     InputRequired,
     MessageEnd,
     Retrieval,
@@ -302,6 +305,8 @@ class ChatRunService:
     """Summaries of long conversations; None only leaves old turns out."""
     images: MessageImages | None = None
     """The images of messages (spec VI-01); None shows the model none."""
+    made_files: MadeFiles | None = None
+    """None announces no files."""
 
     def execute(self, run_id: RunId) -> None:
         run = self.runs.load(run_id)
@@ -655,6 +660,8 @@ class _RunListener:
     labels: Mapping[str, str | None]
     show_activity: bool = True
     positions: dict[str, int] = field(default_factory=dict)
+    files: int = 0
+    """How many files of the answer were announced."""
 
     def heard(self, event: RunnerEvent) -> bool:
         """Whether the model should go on."""
@@ -674,6 +681,8 @@ class _RunListener:
                 self._publish_activity(
                     ToolCallFinished, call_id=call_id, tool=tool, status=status, error_code=error_code
                 )
+                if status is ToolCallStatus.SUCCEEDED:
+                    self._publish_files()
         return not self.chat.stop_flags.is_stop_requested(self.run.run_id)
 
     def end_text(self) -> None:
@@ -685,6 +694,15 @@ class _RunListener:
             self.chat.events.publish(self.run.run_id, Retrieval(**meta, sources=cited))
         if text:
             self.chat.events.publish(self.run.run_id, TextDelta(**meta, text=text))
+
+    def _publish_files(self) -> None:
+        """Asked after every call, because a file may also come from an agent used as a tool."""
+        made = self.chat.made_files.of_run(self.run.run_id) if self.chat.made_files is not None else ()
+        if len(made) == self.files:
+            return
+        self.files = len(made)
+        files = [AnswerFile(id=file.id, name=file.name, size_bytes=file.size_bytes) for file in made]
+        self.chat.events.publish(self.run.run_id, Files(**self.chat.event_meta(self.run), files=files))
 
     def _publish_activity(self, event: type[ToolCallStarted | ToolCallFinished], **values: Any) -> None:
         if self.show_activity:

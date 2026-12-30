@@ -488,6 +488,10 @@
     "total": "Total"
   },
   "widget": {
+    "files": {
+      "download": "Download {{name}}",
+      "failed": "The file could not be downloaded. Try again."
+    },
     "title": "Chat",
     "connecting": "Connecting…",
     "empty": "Ask a question to start.",
@@ -607,6 +611,12 @@
           "running": "Calculating…",
           "done": "Calculated",
           "failed": "Could not calculate"
+        },
+        "create_file": {
+          "name": "Create a file",
+          "running": "Making a file…",
+          "done": "Made a file",
+          "failed": "Could not make the file"
         },
         "run_code": {
           "name": "Run code",

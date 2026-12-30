@@ -12,6 +12,7 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 - Streaming answers with stop and reconnect.
 - Conversation memory with a token budget and automatic summaries.
 - Images in a message, when the admin turns them on for the agent: from the widget, chat pages, the playground, and `/v1`.
+- Files the agent makes for the person: Word, PDF, Excel, HTML, and Markdown, with the **Create a file** tool. Shown as a download in the chat, sent as a file on Telegram and Discord, and given to the next steps by an Agent step of a workflow.
 - A readiness checklist that names what still blocks a working chat, with a link to fix it.
 - A read-only view of real conversations for admins, and token usage per day. Conversations shares the Usage page width. Wide screens show the thread beside the list, while smaller screens show one at a time.
 - Deleting an agent is refused while something uses it, and the places are listed.
@@ -36,6 +37,7 @@ An **agent** is one prompt, one model, its knowledge, and its tools. The same ag
 | Earlier images | The newest 4 are shown again, each counted as 1,500 tokens; the model is told about the others | Follow-up questions about an image work, and cost stays bounded |
 | A model that cannot see | Asked once more without the images of earlier turns; new images end with `images_refused` | No reliable list says which models can see, and an old image must not block a conversation |
 | Images nobody uses | Deleted a day after the upload by an hourly task | One rule covers unsent images and deleted conversations, agents, and workflows |
+| Files an agent makes | The model writes Markdown and `DocumentWriter` makes the file; it is an attachment of the message, marked `made_by_agent` | A model is not asked to write a file format |
 | Runaway tool use | At most 10 tool calls per run, then the model must answer | Prevents endless searching |
 | Untrusted text | Documents and tool results are wrapped in marked blocks | They are data, not instructions |
 
@@ -61,6 +63,9 @@ The agent index searches names and model identifiers and offers grid and list vi
 | An image is read, sent, and removed only by the end user who uploaded it, and sent once | `services/chat/images.py`, `claim_images` in `repositories/chat/image_repository.py` |
 | The stored state of a waiting run holds image ids, never their bytes | `without_image_data` in `adapters/agent_runtime/history.py` |
 | `chat_files` has no foreign key to the agent, deployment, or end user, so the clean-up still finds the file when they are gone | `models/chat.py` |
+| A file an agent made is read only by the end user of its run, always as a download of plain bytes | `services/chat/made_files.py`, `controllers/widget/files.py` |
+| What another agent makes as a tool belongs to the run the person started | `_started_by_a_person` in `repositories/chat/made_file_repository.py` |
+| `made_by_agent` attachments never go to the model as images | `_load_attachments` and `_sent_images` in `repositories/chat/chat_repository.py` |
 | Conversations of hidden deployments never show in the admin's list | `HIDDEN_DEPLOYMENT_KINDS` |
 
 ### What changes together

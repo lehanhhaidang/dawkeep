@@ -151,7 +151,11 @@ def _file_names(
         select(MessageAttachment.message_id, UploadedFile.name)
         .join(UploadedFile, UploadedFile.id == MessageAttachment.file_id)
         .join(Message, Message.id == MessageAttachment.message_id)
-        .where(MessageAttachment.workspace_id == workspace_id, Message.conversation_id == conversation_id)
+        .where(
+            MessageAttachment.workspace_id == workspace_id,
+            Message.conversation_id == conversation_id,
+            ~MessageAttachment.made_by_agent,
+        )
         .order_by(MessageAttachment.message_id, MessageAttachment.position)
     )
     names: dict[UUID, tuple[str, ...]] = defaultdict(tuple)

@@ -42,6 +42,7 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 |---|---|---|
 | `run_started` | — | no |
 | `retrieval` | `sources`: `position`, `knowledge_base_id`, `document_id`, `document_name`, `segment_id`, `page`, `score`, `excerpt` (first 300 characters) | no |
+| `files` | `files`: `id`, `name`, `size_bytes`; all files the agent made for this answer so far | no |
 | `text_delta` | `text` | no |
 | `tool_call_started` | `call_id`, `tool`, `label` (the admin's name for the tool, else the title its server gives it, or null) | no |
 | `tool_call_finished` | `call_id`, `tool`, `label`, `status` (`succeeded` or `failed`), `error_code` (when failed) | no |
@@ -53,6 +54,8 @@ Every stored event carries `type`, `run_id`, `conversation_id`, `message_id`, an
 The answer cites knowledge with `[1]`, `[2]`, and so on, in the order it first uses the sources. `retrieval` comes right before the `text_delta` that cites a source for the first time; its `sources` are all sources cited so far, and `position` is the number in the text. Clients replace the list they show. An answer that cites nothing has no `retrieval` event and no sources, and neither has an app that hides sources: its answers carry no markers. Sources are only ever chunks of the app's knowledge bases. Every chunk the model was given is stored on the message for admins either way. `GET /widget/api/runs/{run_id}` returns the same `sources` with the final state, so a widget that lost the stream can still show them.
 
 Tool events carry the tool's name and how the call ended, never its arguments or result: those are stored on the message for admins. Text may arrive before and after tool calls; the stored answer is all text deltas in order. `GET …/runs/{run_id}` and conversation history return `tool_calls` as `{tool, label, status, refusal, position}` only; `position` is the number of characters of the answer written before the call, and `refusal` is `rejected` or `expired` when the call was not approved. Show `label`, not `tool`, which may be an internal name. An app may turn tool activity off (`show_tool_activity`): then no tool events are sent and `tool_calls` is empty, but `input_required` still comes.
+
+`files` comes after the tool call that made a file. Clients replace the list they show, and read a file with `GET /widget/api/files/{id}` or `GET /v1/chat/files/{id}`, always as a download. `GET …/runs/{run_id}` and conversation history return the same `files`.
 
 Clients must ignore unknown event types instead of failing.
 

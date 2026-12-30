@@ -426,6 +426,15 @@
       "remembered": "Earlier images shown again",
       "rememberedHint": "The newest images of earlier messages that the agent sees with each new message. Each one costs tokens again; 0 shows none."
     },
+    "documents": {
+      "title": "Files",
+      "enabled": "Let users send files",
+      "enabledHint": "The agent reads the text of PDF, Word, Excel, CSV, HTML, and text files. Any model works. Scans have no text and are refused. Long files cost many tokens.",
+      "max_documents": "Files per message",
+      "max_documentsHint": "From 1 to 10.",
+      "max_mb": "Largest file (MB)",
+      "max_mbHint": "From 1 to 20."
+    },
     "starterPrompt": "You are a helpful assistant for {{appName}}. Answer clearly and briefly. If you do not know the answer, say so instead of guessing.",
     "deleteTitle": "Delete agent",
     "deleteHint": "Its prompts, deployments, and conversations are deleted with it. This cannot be undone.",
@@ -530,6 +539,23 @@
         "image_storage_full": "Images cannot be stored right now."
       }
     },
+    "documents": {
+      "add": "Add files",
+      "chosen": "Files to send",
+      "uploading": "Uploading…",
+      "remove": "Remove {{name}}",
+      "problems": {
+        "unknown": "The file could not be uploaded. Try again.",
+        "too_many_documents_one": "A message can carry {{count}} file.",
+        "too_many_documents_other": "A message can carry at most {{count}} files.",
+        "document_too_large": "A file can have at most {{size}} MB.",
+        "document_type_not_allowed": "Only these files can be sent: {{types}}.",
+        "document_unreadable": "The file could not be read. It may be damaged or password protected.",
+        "document_has_no_text": "The file has no text. A scan is a picture of a page and cannot be read.",
+        "documents_not_allowed": "This chat does not take files.",
+        "document_storage_full": "Files cannot be stored right now."
+      }
+    },
     "errors": {
       "unknown": "Something went wrong. Try again.",
       "network": "The connection was lost. Try again.",
@@ -542,7 +568,7 @@
       "not_configured": "This chat is not set up yet.",
       "tool_limit_reached": "The assistant needed too many steps for this question. Try asking something simpler.",
       "images_refused": "The assistant could not answer a message with images. Try again without them.",
-      "images_not_sent": "The images could not be sent. Add them again.",
+      "images_not_sent": "The images or files could not be sent. Add them again.",
       "context_too_long": "This conversation is too long for the assistant. Start a new one, or send a shorter message.",
       "internal_error": "Something went wrong. Try again."
     },

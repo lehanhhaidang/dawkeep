@@ -5,6 +5,7 @@ import type {
   InputRequest,
   RetrievedSource,
   RunStateResponse,
+  SentDocumentResponse,
   SentImageResponse,
   StoredMessageResponse,
   StreamedEvent,
@@ -50,6 +51,8 @@ export type ChatMessage = {
   status: MessageStatus;
   /** Images sent with a question. */
   images?: SentImageResponse[];
+  /** Files sent with a question for the agent to read. */
+  documents?: SentDocumentResponse[];
   /** The run that answers; known once it started. */
   runId?: string;
   /** Stable code of a failed answer (`error` events, or a client-side code such as `network`). */
@@ -74,6 +77,7 @@ export type ChatRefusal = {
   retryAfterSeconds: number;
   query: string;
   images: SentImageResponse[];
+  documents: SentDocumentResponse[];
 };
 
 export type ChatState = {
@@ -86,7 +90,13 @@ export type ChatState = {
 };
 
 export type ChatAction =
-  | { type: "asked"; id: string; query: string; images?: SentImageResponse[] }
+  | {
+      type: "asked";
+      id: string;
+      query: string;
+      images?: SentImageResponse[];
+      documents?: SentDocumentResponse[];
+    }
   | { type: "event"; event: StreamedEvent; eventId?: string }
   | { type: "failed"; code: string }
   | { type: "refused"; code: string; retryAfterSeconds: number }
@@ -125,6 +135,7 @@ function applyRefused(state: ChatState, code: string, retryAfterSeconds: number)
       retryAfterSeconds,
       query: question?.role === "user" ? question.text : "",
       images: question?.images ?? [],
+      documents: question?.documents ?? [],
     },
   };
 }
@@ -310,6 +321,7 @@ function applyLoaded(conversationId: string, stored: StoredMessageResponse[]): C
         role: "user",
         text: turn.query,
         images: turn.images,
+        documents: turn.documents,
         status: "done",
       });
     messages.push(storedAnswerBubble(turn));
@@ -390,6 +402,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             role: "user",
             text: action.query,
             images: action.images,
+            documents: action.documents,
             status: "done",
           },
           { id: `${action.id}-a`, role: "assistant", text: "", status: "pending" },

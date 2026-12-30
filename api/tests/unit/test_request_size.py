@@ -15,7 +15,8 @@ UPLOADS = {
     "/console/api/knowledge-files",
     "/console/api/workflow-resources/files",
 }
-IMAGES = {"/v1/chat/images", "/widget/api/images"}
+IMAGES = {"/v1/chat/images", "/widget/api/images", "/v1/chat/documents", "/widget/api/documents"}
+"""Images and files of a chat, which have the same largest size."""
 ID = "00000000-0000-7000-8000-000000000001"
 
 

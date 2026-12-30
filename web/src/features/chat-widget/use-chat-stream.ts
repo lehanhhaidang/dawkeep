@@ -18,6 +18,7 @@ import {
   resumeEvents,
   type SentImageResponse,
   stopRun,
+  type SentDocumentResponse,
   type StoredMessageResponse,
   type StreamedEvent,
   widgetClient,
@@ -32,7 +33,7 @@ import type { DecisionResult } from "./waiting-requests";
 
 /** Client-side error codes, next to the server's `error` event codes. */
 export const NETWORK_ERROR = "network";
-/** The API did not take the images, for example because they were deleted meanwhile. */
+/** The API did not take the images or files, for example because they were deleted meanwhile. */
 const IMAGES_NOT_SENT = "images_not_sent";
 
 const REFUSES_IMAGES = new Set<number>([HTTP_FORBIDDEN, HTTP_NOT_FOUND, HTTP_UNPROCESSABLE]);
@@ -73,7 +74,12 @@ export type ChatAuth = {
 
 function answerSource(
   auth: string | undefined,
-  request: { query: string; conversationId: string | null; images?: SentImageResponse[] },
+  request: {
+    query: string;
+    conversationId: string | null;
+    images?: SentImageResponse[];
+    documents?: SentDocumentResponse[];
+  },
   signal: AbortSignal,
   onRefused: (refusal: Refusal) => void = () => {},
 ): AnswerSource {
@@ -96,6 +102,7 @@ function answerSource(
           query: request.query,
           conversation_id: request.conversationId,
           image_ids: request.images?.map((image) => image.id) ?? [],
+          document_ids: request.documents?.map((document) => document.id) ?? [],
         },
       }),
     resume: (runId, lastEventId) => (handlers: SseHandlers) =>
@@ -275,9 +282,13 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
     }
   }
 
-  function ask(query: string, images: SentImageResponse[] = []) {
-    dispatch({ type: "asked", id: crypto.randomUUID(), query, images });
-    const request = { query, conversationId: state.conversationId, images };
+  function ask(
+    query: string,
+    images: SentImageResponse[] = [],
+    documents: SentDocumentResponse[] = [],
+  ) {
+    dispatch({ type: "asked", id: crypto.randomUUID(), query, images, documents });
+    const request = { query, conversationId: state.conversationId, images, documents };
     let refusal: Refusal | undefined;
     void runWithSource(
       (token, signal) =>
@@ -285,7 +296,7 @@ export function useChatStream(auth: ChatAuth, onActivity?: () => void) {
           refusal = noted;
         }),
       () => refusal,
-      images.length > 0,
+      images.length + documents.length > 0,
     );
   }
 

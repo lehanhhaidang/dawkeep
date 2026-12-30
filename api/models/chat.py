@@ -125,6 +125,8 @@ class ChatFile(IdMixin, TimestampMixin, TypeBase):
     app_id: Mapped[UUID] = mapped_column(StringUUID)
     deployment_id: Mapped[UUID] = mapped_column(StringUUID)
     end_user_id: Mapped[UUID] = mapped_column(StringUUID)
+    text: Mapped[str | None] = mapped_column(LongText, default=None)
+    """What a file for the agent to read says (spec FI-01). None: an image, or a file the agent made."""
 
 
 class ConversationSummary(IdMixin, TimestampMixin, TypeBase):

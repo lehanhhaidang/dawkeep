@@ -4,6 +4,7 @@ A body is read before the dependencies of its handler run, so signing in does no
 has a limit. Most take a few kilobytes and use the default; the ones below take more.
 """
 
+from domain.documents import MAX_DOCUMENT_MB
 from domain.images import MAX_IMAGE_MB
 from services.system.contracts import MAX_FILE_MB
 
@@ -17,6 +18,8 @@ UPLOAD_BODY_BYTES = MAX_FILE_MB * MB + FORM_BYTES
 
 IMAGE_BODY_BYTES = MAX_IMAGE_MB * MB + MB
 """For a route that takes one chat image. The agent's own, smaller limit is checked by the use case."""
+DOCUMENT_BODY_BYTES = MAX_DOCUMENT_MB * MB + MB
+"""For a route that takes one file for an agent to read."""
 
 
 def workflow_body_bytes(max_payload_mb: int) -> int:

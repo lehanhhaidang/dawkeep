@@ -89,7 +89,7 @@ describe("images in the composer", () => {
 
     fireEvent.click(send());
 
-    expect(onAsk).toHaveBeenCalledWith("What is this?", [{ id: "id-1", name: "cat.png" }]);
+    expect(onAsk).toHaveBeenCalledWith("What is this?", [{ id: "id-1", name: "cat.png" }], []);
     // Without this the generated validator refuses every file before it is sent.
     expect(vi.mocked(uploadChatImage).mock.calls[0]?.[0]).toHaveProperty(
       "requestValidator",

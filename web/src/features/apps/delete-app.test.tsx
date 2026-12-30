@@ -22,6 +22,7 @@ const app: AppResponse = {
   memory_tokens: 32_000,
   summarize_history: true,
   images: { enabled: false, max_images: 3, max_mb: 10, remembered: 4 },
+  documents: { enabled: false, max_documents: 3, max_mb: 10 },
   created_at: "2026-12-23T00:00:00Z",
 };
 const free: AppDeletionResponse = {

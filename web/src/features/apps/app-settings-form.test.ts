@@ -12,6 +12,7 @@ const APP: AppResponse = {
   memory_tokens: 32000,
   summarize_history: true,
   images: { enabled: false, max_images: 3, max_mb: 10, remembered: 4 },
+  documents: { enabled: false, max_documents: 3, max_mb: 10 },
   created_at: "2026-12-08T00:00:00Z",
 };
 
@@ -27,7 +28,20 @@ describe("readSettings", () => {
       memory_tokens: 32000,
       summarize_history: true,
       images: APP.images,
+      documents: APP.documents,
     });
+  });
+
+  it("reads the file numbers apart from those of images", () => {
+    const form = new FormData();
+    form.set("max_mb", "7");
+    form.set("documents.max_mb", "4");
+    form.set("documents.max_documents", "2");
+
+    const read = readSettings(form, APP);
+
+    expect(read.images?.max_mb).toBe(7);
+    expect(read.documents).toEqual({ enabled: false, max_documents: 2, max_mb: 4 });
   });
 
   it("reads the image numbers shown on the page and keeps the switch", () => {

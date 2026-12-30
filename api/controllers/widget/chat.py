@@ -21,6 +21,7 @@ from controllers.chat_stream import (
     EventStreamResponse,
     stream,
 )
+from controllers.widget.documents import DocumentIds
 from controllers.widget.images import ImageIds
 from controllers.widget.session import WidgetCallerDep
 from enums.approvals import ApprovalDecision, ApprovalStatus, InputAction, InputKind
@@ -38,6 +39,7 @@ from services.chat.contracts import (
     ConversationSummary,
     MadeFile,
     RunId,
+    SentDocument,
     SentImage,
     ToolCallRecord,
 )
@@ -57,6 +59,7 @@ class ChatRequest(BaseModel):
     conversation_id: UUID | None = Field(default=None, description="Omit to start a new conversation.")
     query: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
     image_ids: ImageIds = Field(default_factory=list)
+    document_ids: DocumentIds = Field(default_factory=list)
 
 
 class ToolCallSummaryResponse(BaseModel):
@@ -188,6 +191,15 @@ class ConversationSummaryResponse(BaseModel):
     updated_at: datetime
 
 
+class SentDocumentResponse(BaseModel):
+    id: UUID
+    name: str
+
+
+def sent_documents(documents: Iterable[SentDocument]) -> list[SentDocumentResponse]:
+    return [SentDocumentResponse(id=document.id, name=document.name) for document in documents]
+
+
 class SentImageResponse(BaseModel):
     id: UUID
     name: str
@@ -211,6 +223,9 @@ class StoredMessageResponse(BaseModel):
     tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list)
     questions: list[AnsweredQuestionResponse] = Field(default_factory=list)
     images: list[SentImageResponse] = Field(default_factory=list, description="Sent with the question.")
+    documents: list[SentDocumentResponse] = Field(
+        default_factory=list, description="Files sent with the question for the agent to read."
+    )
     files: list[AnswerFile] = Field(default_factory=list, description="Made by the agent for the answer.")
     created_at: datetime
 
@@ -234,7 +249,10 @@ async def chat(body: ChatRequest, caller: WidgetCallerDep, services: ServicesDep
     """Ask a question; the response is the run's event stream."""
     conversation = ConversationId(body.conversation_id) if body.conversation_id else None
     images = [FileId(image_id) for image_id in body.image_ids]
-    started = await run_in_threadpool(services.chat.start, caller, conversation, body.query, image_ids=images)
+    documents = [FileId(document_id) for document_id in body.document_ids]
+    started = await run_in_threadpool(
+        services.chat.start, caller, conversation, body.query, image_ids=images, document_ids=documents
+    )
     return stream(services, started.run_id, started.read_from)
 
 
@@ -311,6 +329,7 @@ def get_widget_conversation_messages(
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
                 images=sent_images(msg.images),
+                documents=sent_documents(msg.documents),
                 files=answer_files(msg.files),
                 created_at=msg.created_at,
             )

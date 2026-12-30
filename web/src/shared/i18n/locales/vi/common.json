@@ -426,6 +426,15 @@
       "remembered": "Số ảnh cũ được xem lại",
       "rememberedHint": "Những ảnh mới nhất của các tin nhắn trước mà agent xem lại ở mỗi tin nhắn mới. Mỗi ảnh lại tốn token; 0 là không xem lại."
     },
+    "documents": {
+      "title": "File",
+      "enabled": "Cho người dùng gửi file",
+      "enabledHint": "Agent đọc phần chữ trong file PDF, Word, Excel, CSV, HTML và file văn bản. Model nào cũng dùng được. File scan không có chữ nên bị từ chối. File dài tốn nhiều token.",
+      "max_documents": "Số file mỗi tin nhắn",
+      "max_documentsHint": "Từ 1 đến 10.",
+      "max_mb": "Dung lượng file tối đa (MB)",
+      "max_mbHint": "Từ 1 đến 20."
+    },
     "starterPrompt": "Bạn là trợ lý hữu ích của {{appName}}. Trả lời rõ ràng và ngắn gọn. Nếu không biết câu trả lời, hãy nói là không biết thay vì đoán.",
     "deleteTitle": "Xoá agent",
     "deleteHint": "Prompt, deployment và hội thoại của nó bị xoá theo. Không thể hoàn tác.",
@@ -530,6 +539,23 @@
         "image_storage_full": "Hiện chưa lưu được ảnh."
       }
     },
+    "documents": {
+      "add": "Thêm file",
+      "chosen": "File sẽ gửi",
+      "uploading": "Đang tải lên…",
+      "remove": "Bỏ {{name}}",
+      "problems": {
+        "unknown": "Chưa tải được file lên. Hãy thử lại.",
+        "too_many_documents_one": "Mỗi tin nhắn gửi được {{count}} file.",
+        "too_many_documents_other": "Mỗi tin nhắn gửi được tối đa {{count}} file.",
+        "document_too_large": "Mỗi file tối đa {{size}} MB.",
+        "document_type_not_allowed": "Chỉ gửi được các loại file: {{types}}.",
+        "document_unreadable": "Không đọc được file. File có thể bị hỏng hoặc có mật khẩu.",
+        "document_has_no_text": "File không có chữ. Bản scan là ảnh chụp trang giấy nên chưa đọc được.",
+        "documents_not_allowed": "Khung chat này không nhận file.",
+        "document_storage_full": "Hiện chưa lưu được file."
+      }
+    },
     "errors": {
       "unknown": "Đã có lỗi. Hãy thử lại.",
       "network": "Mất kết nối. Hãy thử lại.",
@@ -542,7 +568,7 @@
       "not_configured": "Khung chat này chưa được cài đặt.",
       "tool_limit_reached": "Trợ lý cần quá nhiều bước cho câu hỏi này. Hãy thử hỏi đơn giản hơn.",
       "images_refused": "Trợ lý không trả lời được tin nhắn có ảnh. Hãy thử lại không kèm ảnh.",
-      "images_not_sent": "Chưa gửi được ảnh. Hãy thêm lại ảnh.",
+      "images_not_sent": "Chưa gửi được ảnh hoặc file. Hãy thêm lại.",
       "context_too_long": "Cuộc trò chuyện đã quá dài so với sức chứa của trợ lý. Hãy mở cuộc trò chuyện mới, hoặc gửi tin nhắn ngắn hơn.",
       "internal_error": "Đã có lỗi. Hãy thử lại."
     },

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Protocol
 
+from domain.documents import DocumentSettings
 from domain.images import ImageSettings
 from libs.caller import AccountId, AppId, WorkspaceId
 
@@ -37,6 +38,8 @@ class AppSettings:
     """Whether the older part of a long conversation is summarized instead of only left out."""
     images: ImageSettings = ImageSettings()
     """Whether end users may send images, and how many."""
+    documents: DocumentSettings = DocumentSettings()
+    """Whether end users may send files for the agent to read, and how many."""
 
 
 @dataclass(frozen=True, slots=True)

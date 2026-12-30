@@ -7,6 +7,13 @@ from libs.rate_limits import RateLimitedError, TooManyActiveRunsError
 from services.chat.contracts import (
     ChatError,
     ConversationNotFoundError,
+    DocumentHasNoTextError,
+    DocumentNotFoundError,
+    DocumentsNotAllowedError,
+    DocumentStorageFullError,
+    DocumentTooLargeError,
+    DocumentTypeNotAllowedError,
+    DocumentUnreadableError,
     HistoryDisabledError,
     ImageNotFoundError,
     ImagesNotAllowedError,
@@ -15,6 +22,7 @@ from services.chat.contracts import (
     ImageTypeNotAllowedError,
     InvalidQuestionError,
     RunNotFoundError,
+    TooManyDocumentsError,
     TooManyImagesError,
 )
 from services.chat.made_files import MadeFileNotFoundError
@@ -44,6 +52,14 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ImageTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "image_too_large"),
     ImageTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "image_type_not_allowed"),
     TooManyImagesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_many_images"),
+    DocumentsNotAllowedError: (status.HTTP_403_FORBIDDEN, "documents_not_allowed"),
+    DocumentNotFoundError: (status.HTTP_404_NOT_FOUND, "document_not_found"),
+    DocumentTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "document_too_large"),
+    DocumentTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "document_type_not_allowed"),
+    DocumentUnreadableError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "document_unreadable"),
+    DocumentHasNoTextError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "document_has_no_text"),
+    TooManyDocumentsError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_many_documents"),
+    DocumentStorageFullError: (status.HTTP_507_INSUFFICIENT_STORAGE, "document_storage_full"),
     MadeFileNotFoundError: (status.HTTP_404_NOT_FOUND, "file_not_found"),
     ImageStorageFullError: (status.HTTP_507_INSUFFICIENT_STORAGE, "image_storage_full"),
 }

@@ -1,6 +1,5 @@
 """Workspace-owned workflow data and files. Storage paths never come from graph inputs."""
 
-import mimetypes
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -15,7 +14,9 @@ from enums.workflows import Keep
 from libs.caller import WorkspaceId
 from libs.clock import utcnow
 from libs.ids import new_id
+from services.files.checks import media_type_of
 from services.files.contracts import FileKey, FileStore, StoredFileMissingError
+from services.files.documents import DocumentWriter
 from services.http_credentials.contracts import HttpAuth, HttpCredentialReader
 from services.ingestion.contracts import DocumentReader
 from services.quotas.contracts import StorageQuotaReachedError
@@ -53,7 +54,7 @@ class WorkbookCodec(Protocol):
     """Spreadsheet values only, never follow external references or evaluate formulas."""
 
     def read(self, raw: bytes) -> Iterator[tuple[str, list[Any]]]: ...
-    def write(self, rows: list[list[Any]]) -> bytes: ...
+    def write(self, rows: list[list[Any]], name: str = "") -> bytes: ...
 
 
 class ResourceStore(Protocol):
@@ -127,6 +128,7 @@ class WorkflowResources:
     sheets: WorkbookCodec
     reader: DocumentReader
     credentials: HttpCredentialReader
+    documents: DocumentWriter
 
     def claim(self, ws: WorkspaceId, run: WorkflowRunId, node: str, key: str) -> bool:
         return self.store.claim(ws, run, node, key)
@@ -154,7 +156,7 @@ class WorkflowResources:
         ref = FileRef(
             file_id=new_id(),
             name=name,
-            mime=mimetypes.guess_type(name)[0] or "application/octet-stream",
+            mime=media_type_of(name),
             size=len(data),
             expires_at=utcnow() + timedelta(days=self.limits.retention_days()),
         )

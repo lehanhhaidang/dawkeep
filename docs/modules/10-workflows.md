@@ -38,6 +38,8 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | Results with a fixed shape | A closed subset of JSON Schema, always checked | A model's answer is never trusted as it is |
 | Python code | The workspace's sandbox; the code is a function that returns its items, and the data goes in beside it | Printing, long data, and results do not get in each other's way |
 | Large data | At most 16 MB per step | Limited by size, not by number of rows |
+| Files made by a step | CSV, XLSX, and JSON from rows; DOCX, PDF, HTML, and Markdown from Markdown text, made by Pandoc and Typst with a time limit | A model writes Markdown well, and code makes a file that always opens |
+| Untrusted text in a document | Raw code, images, and links to files are taken out of the document tree before a file is made | Pandoc's sandbox alone lets raw Typst through, which could read files of the server |
 | Images for a model | LLM and Agent steps take files of earlier steps; an Agent step copies them into its conversation | Files of a workflow expire, a conversation keeps its own |
 | Webhook replies | Fixed content types, no HTML | A workflow cannot run a script on the Admin UI's address |
 | Offered to other programs | A Streamable HTTP MCP server and `/v1/workflows` | An API key reaches only the workflows an admin listed |
@@ -88,6 +90,8 @@ A **workflow** is a graph of steps drawn on a canvas. It holds the fixed part of
 | When you | Also change |
 |---|---|
 | Add a service, or an operation to one | `service_catalog.py`, `integrations/`, and the `services` part of `workflow_checks.json`; the form is drawn from the catalog |
+| Add a format a step can make | `Format`, `DocumentFormat`, and `isTextFormat` in `resource-config.ts`; test it with hostile text like the others |
+| Add a setting that holds an uploaded file | Name it `file_id`, and add it to `_extracted_files` in `repositories/workflows/resource_repository.py`, or the file expires |
 | Add a setting that holds an id of the workspace | `_SLOTS` in `services/workflows/packages.py`, or the id leaves with an exported file |
 | Add a field to a node, connection, or note | `parse` and `dump` in `domain/workflows/graph.py`, and `graph.ts`; unknown fields may be lost when saving |
 | Change what an existing step does | Add a new `version` of it, so saved workflows keep working |

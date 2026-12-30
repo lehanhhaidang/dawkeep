@@ -48,6 +48,9 @@
       "unavailable": "Chọn tài nguyên phù hợp sau trong trình chỉnh sửa.",
       "newest": "Xuất bản nháp đã lưu",
       "chooseFile": "Chọn tệp",
+      "template": "File Word để lấy kiểu trình bày (không bắt buộc)",
+      "sheet": "Tên trang tính (không bắt buộc)",
+      "removeFile": "Bỏ file",
       "replaceFile": "Thay tệp",
       "keptWhileUsed": "Được giữ khi còn workflow dùng file này.",
       "fileGone": "Tệp này không còn được lưu. Hãy tải lên lại."

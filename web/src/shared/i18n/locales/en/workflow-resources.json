@@ -48,6 +48,9 @@
       "unavailable": "Select a matching resource later in the editor.",
       "newest": "Export saved draft",
       "chooseFile": "Choose file",
+      "template": "Word file to take the styles from (optional)",
+      "sheet": "Sheet name (optional)",
+      "removeFile": "Remove file",
       "replaceFile": "Replace file",
       "keptWhileUsed": "Kept while a workflow uses it.",
       "fileGone": "This file is no longer stored. Upload it again."

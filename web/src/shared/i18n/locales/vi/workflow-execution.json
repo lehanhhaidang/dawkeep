@@ -42,6 +42,7 @@
         "delivery_outcome_unknown": "Không rõ tin nhắn đã tới chưa. Hãy xem khung chat trước khi gửi lại.",
         "draft_conflict": "Bản nháp đã được sửa ở nơi khác. Hãy tải lại trang.",
         "duplicate_key": "Có hai mục trùng khóa.",
+        "document_failed": "Không tạo được file.",
         "encrypted_archive": "File nén có đặt mật khẩu.",
         "feed_id_required": "Có bài trong feed không có mã nên không phân biệt được bài mới.",
         "field_collision": "Hai trường sẽ bị trùng tên.",

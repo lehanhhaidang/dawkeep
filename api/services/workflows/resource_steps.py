@@ -19,7 +19,6 @@ from domain.workflows.resource_nodes import (
     Convert,
     Extract,
     Feed,
-    Format,
     Operation,
     Request,
     ResponseKind,
@@ -30,6 +29,8 @@ from domain.workflows.resource_nodes import (
 from domain.workflows.rows import Output, Row, Rows, token
 from domain.workflows.values import fill, fill_all, fill_typed
 from enums.workflows import Effect, NodeType
+from services.files.contracts import FilesError
+from services.files.documents import DocumentFormat
 from services.http_credentials.contracts import HttpAuth, HttpCredentialId, HttpCredentialNotFoundError
 from services.ingestion.contracts import ReadError
 from services.workflows.file_operations import compress, convert, extract, read_file
@@ -167,10 +168,15 @@ def _table(step: Step, resources: WorkflowResources, config: Table, rows: Rows, 
 
 
 def _converted(step: Step, resources: WorkflowResources, config: Convert, rows: Rows) -> tuple[str, bytes]:
-    if config.format is Format.MARKDOWN:
-        data = fill(config.text, step.scope).encode()
+    if config.format.from_text:
+        template = resources.read(step.workspace_id, config.template.file_id)[1] if config.template else None
+        try:
+            data = resources.documents.write(DocumentFormat(config.format), fill(config.text, step.scope), template)
+        except FilesError as error:
+            raise NodeFailedError("document_failed", error.message) from error
     else:
-        data = convert([r["json"] for r in rows], config, resources)
+        named = config.model_copy(update={"sheet": fill(config.sheet, step.scope)})
+        data = convert([r["json"] for r in rows], named, resources)
     return fill(config.filename, step.scope), data
 
 

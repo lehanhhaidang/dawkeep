@@ -42,6 +42,7 @@
         "delivery_outcome_unknown": "The message may or may not have arrived. Check the chat before sending again.",
         "draft_conflict": "The draft was changed somewhere else. Reload the page.",
         "duplicate_key": "Two items have the same key.",
+        "document_failed": "The file could not be made.",
         "encrypted_archive": "The archive is protected by a password.",
         "feed_id_required": "An entry of the feed has no id, so new entries cannot be told apart.",
         "field_collision": "Two fields would get the same name.",

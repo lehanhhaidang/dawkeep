@@ -10,6 +10,7 @@ import io
 import lzma
 import zipfile
 import zlib
+from mimetypes import guess_type
 from pathlib import PurePath
 
 from services.files.contracts import (
@@ -40,6 +41,19 @@ _SAMPLE_BYTES = 64
 _BEFORE_XML = b"\xef\xbb\xbf\xff\xfe \t\r\n\x00"
 """Byte order marks, spaces, and the zero bytes of UTF-16: what may come before the first `<`."""
 _TEXT_EXTENSIONS = frozenset({"txt", "md", "html", "csv"})
+
+OFFICE = "application/vnd.openxmlformats-officedocument"
+MEDIA_TYPES = {
+    "docx": f"{OFFICE}.wordprocessingml.document",
+    "xlsx": f"{OFFICE}.spreadsheetml.sheet",
+    "md": "text/markdown",
+}
+"""Types a machine without its own list, such as our image, does not know."""
+
+
+def media_type_of(filename: str) -> str:
+    """The type a file's name stands for; it says nothing about the content."""
+    return MEDIA_TYPES.get(extension_of(filename)) or guess_type(filename)[0] or "application/octet-stream"
 
 
 def extension_of(filename: str) -> str:

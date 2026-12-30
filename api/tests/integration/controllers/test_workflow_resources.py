@@ -4,12 +4,16 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
+from io import BytesIO
 from itertools import pairwise
 from threading import Barrier
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
+from docx import Document
 from fastapi.testclient import TestClient
+from openpyxl import load_workbook
 from sqlalchemy.exc import IntegrityError
 
 from adapters.workflows.resource_http import GuardedResourceHttp
@@ -115,6 +119,70 @@ def test_uploaded_csv_preserves_empty_cells_and_original_row(client: TestClient)
     key = workflow(client, csrf, nodes, [edge("start", "read"), edge("read", "end")])
     result = by_key(run(client, csrf, key))
     assert result["read"]["outputs"]["items"][0]["json"] == {"id": "42", "name": "", "_row": 2, "_sheet": ""}
+
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def test_a_word_file_is_made_with_the_styles_of_another_and_read_again(client: TestClient) -> None:
+    csrf, _ = setup(client, [])
+    styles, held = Document(), BytesIO()
+    cast(Any, styles.styles["Heading 1"]).font.name = "Courier New"
+    styles.save(held)
+    template = client.post(f"{RES}/files", headers=csrf, files={"file": ("styles.docx", held.getvalue(), DOCX)}).json()
+    nodes = [
+        node("start", "start"),
+        node(
+            "make",
+            "convert_to_file",
+            format="docx",
+            text="# Báo cáo {{start.body.month}}\n\n| Tên | Số |\n|---|---|\n| Cà phê | 5 |",
+            filename="bao-cao.docx",
+            template={"file_id": template["file_id"]},
+        ),
+        node("read", "extract_from_file", source={"node_key": "make", "port": "out", "path": ["items"]}),
+        node("end", "end"),
+    ]
+    key = workflow(client, csrf, nodes, [edge(a["key"], b["key"]) for a, b in pairwise(nodes)])
+
+    result = by_key(run(client, csrf, key, body={"month": "tháng 12"}))
+
+    file = result["make"]["outputs"]["items"][0]["json"]["file"]
+    assert (file["name"], file["mime"]) == ("bao-cao.docx", DOCX)
+    made = Document(BytesIO(client.get(f"{RES}/files/{file['file_id']}").content))
+    assert cast(Any, made.styles["Heading 1"]).font.name == "Courier New"
+    text = result["read"]["outputs"]["items"][0]["json"]["text"]
+    assert "Báo cáo tháng 12" in text
+    assert "| Cà phê | 5 |" in text
+    package = client.get(f"{RES}/packages/{key}").json()
+    assert template["file_id"] not in str(package)
+    services: ApplicationServices = client.app.state.services  # pyrefly: ignore[missing-attribute]
+    before = client.get(f"{RES}/files/{template['file_id']}/info").json()["expires_at"]
+    services.workflow_resources.store.renew_used_files(utcnow() + timedelta(days=999))
+    assert client.get(f"{RES}/files/{template['file_id']}/info").json()["expires_at"] > before
+
+
+def test_a_spreadsheet_sheet_takes_the_given_name(client: TestClient) -> None:
+    csrf, _ = setup(client, [])
+    nodes = [
+        node("start", "start"),
+        node(
+            "make",
+            "convert_to_file",
+            format="xlsx",
+            source={"node_key": "start", "port": "out", "path": ["body", "rows"]},
+            filename="a.xlsx",
+            sheet="Q1/{{start.body.year}}",
+        ),
+        node("end", "end"),
+    ]
+    key = workflow(client, csrf, nodes, [edge(a["key"], b["key"]) for a, b in pairwise(nodes)])
+
+    result = by_key(run(client, csrf, key, body={"rows": [{"id": "x"}], "year": 2026}))
+
+    file = result["make"]["outputs"]["items"][0]["json"]["file"]
+    book = load_workbook(BytesIO(client.get(f"{RES}/files/{file['file_id']}").content))
+    assert book.sheetnames == ["Q1 2026"]
 
 
 def test_repeated_cursor_stops_before_downstream_steps(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:

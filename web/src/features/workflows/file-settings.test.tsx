@@ -73,6 +73,27 @@ it("asks for text instead of an input node once the file is Markdown", async () 
   expect(screen.queryByText("Input node")).toBeNull();
 });
 
+it("offers a Word file a template, and forgets it for another format", async () => {
+  const saved = show("convert_to_file", {
+    source: rows,
+    format: "xlsx",
+    filename: "a.xlsx",
+    sheet: "Q1",
+  });
+  expect(screen.getByText("Sheet name (optional)")).toBeTruthy();
+
+  await choose("File format", "Word (DOCX)");
+
+  expect(saved.at(-1)).toMatchObject({ format: "docx", filename: "a.docx" });
+  expect(saved.at(-1)?.sheet).toBeUndefined();
+  expect(screen.getByText("Word file to take the styles from (optional)")).toBeTruthy();
+  expect(screen.getByText("Text")).toBeTruthy();
+
+  await choose("File format", "PDF");
+
+  expect(screen.queryByText("Word file to take the styles from (optional)")).toBeNull();
+});
+
 it("needs an input node again after leaving Markdown", async () => {
   const saved = show("convert_to_file", { text: "# Hi", format: "md", filename: "jobs.md" });
 

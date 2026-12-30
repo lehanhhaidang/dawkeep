@@ -28,6 +28,14 @@ class Format(StrEnum):
     XLSX = "xlsx"
     JSON = "json"
     MARKDOWN = "md"
+    HTML = "html"
+    DOCX = "docx"
+    PDF = "pdf"
+
+    @property
+    def from_text(self) -> bool:
+        """Made from Markdown text instead of rows."""
+        return self in {Format.MARKDOWN, Format.HTML, Format.DOCX, Format.PDF}
 
 
 class ResponseKind(StrEnum):
@@ -158,8 +166,12 @@ class Extract(Settings):
         return self
 
 
+class FileChoice(BaseModel, frozen=True):
+    file_id: UUID
+
+
 class Convert(Settings):
-    """A file from rows (`source`), or from `text` when the format is Markdown."""
+    """A file from rows (`source`), or from Markdown `text` for a document."""
 
     format: Format = Format.CSV
     """First, because the checks below read it."""
@@ -167,18 +179,22 @@ class Convert(Settings):
     text: str = Field(default="", validate_default=True)
     columns: list[str] = Field(default_factory=list)
     filename: str = Field(default="export.csv", min_length=1)
+    sheet: str = ""
+    """Name of the sheet of an XLSX; empty leaves the usual one."""
+    template: FileChoice | None = None
+    """An uploaded DOCX whose styles a DOCX takes over."""
 
     @field_validator("source")
     @classmethod
     def check_source(cls, value: Binding | None, info: ValidationInfo) -> Binding | None:
-        if value is None and info.data.get("format") != Format.MARKDOWN:
+        if value is None and not info.data.get("format", Format.CSV).from_text:
             raise ValueError("source_required")
         return value
 
     @field_validator("text")
     @classmethod
     def check_text(cls, value: str, info: ValidationInfo) -> str:
-        if info.data.get("format") == Format.MARKDOWN and not value.strip():
+        if info.data.get("format", Format.CSV).from_text and not value.strip():
             raise ValueError("text_required")
         return value
 

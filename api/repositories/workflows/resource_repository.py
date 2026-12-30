@@ -326,14 +326,20 @@ def _held(session: Session, row: WorkflowMark, run: WorkflowRunId | None) -> boo
     return False
 
 
+READS_UPLOADS = frozenset({NodeType.EXTRACT_FROM_FILE, NodeType.CONVERT_TO_FILE})
+
+
 def _extracted_files(graph: Any) -> set[UUID]:
-    """Uploaded files the graph's Extract from file steps read, inside containers too."""
+    """Uploaded files the graph reads: of its Extract from file steps, and templates of its documents."""
     found: set[UUID] = set()
     for node in graph.get("nodes", []) if isinstance(graph, dict) else []:
-        if not isinstance(node, dict) or node.get("type") != NodeType.EXTRACT_FROM_FILE:
+        if not isinstance(node, dict) or node.get("type") not in READS_UPLOADS:
             continue
+        settings = node.get("settings") or {}
+        if node["type"] == NodeType.CONVERT_TO_FILE:
+            settings = settings.get("template") or {}
         try:
-            found.add(UUID(str((node.get("settings") or {}).get("file_id"))))
+            found.add(UUID(str(settings.get("file_id"))))
         except ValueError:
             continue
     return found

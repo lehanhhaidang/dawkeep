@@ -31,6 +31,7 @@ from adapters.auth.widget_tokens import JwtWidgetTokenCodec
 from adapters.channels.celery_queue import CeleryChannelQueue
 from adapters.channels.redis_state import RedisChannelState
 from adapters.crypto.credential_cipher import AesGcmCredentialCipher
+from adapters.documents.pandoc_writer import PandocWriter
 from adapters.embeddings.redis_query_cache import RedisQueryEmbeddingCache
 from adapters.evaluation.question_writer import PydanticAIQuestionWriter
 from adapters.evaluation.ragas.orchestration import RetryPolicy
@@ -1271,6 +1272,7 @@ def _workflow_slice(
         Spreadsheets(),
         BuiltinReader(),
         http_credentials,
+        PandocWriter(settings.DOCUMENT_TIMEOUT_SECONDS),
     )
     chat_messages = SqlWorkflowChatStore(session_factory)
     channel_queue = CeleryChannelQueue(settings.REDIS_URL)

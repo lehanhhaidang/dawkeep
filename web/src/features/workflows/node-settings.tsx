@@ -721,9 +721,22 @@ function ForEachSettings(props: SettingsProps) {
         options={[
           { value: "stop", label: t("workflows.forEach.stop") },
           { value: "skip", label: t("workflows.forEach.skip") },
+          { value: "empty", label: t("workflows.forEach.empty") },
         ]}
         onChange={(value) => set("on_failure", value)}
       />
+      {props.inside ? (
+        <NumberSetting
+          label={t("workflows.forEach.parallel")}
+          hint={t("workflows.forEach.parallelHint")}
+          issue={props.issueOf("parallel")}
+          min={1}
+          max={10}
+          step={1}
+          value={props.settings.parallel ?? 1}
+          onChange={(value) => set("parallel", value)}
+        />
+      ) : null}
       {props.inside ? (
         <TextSetting
           inputKey={`${props.node.key}:output`}

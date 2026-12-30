@@ -364,16 +364,36 @@ class SqlWorkflowRunStore:
     def rerun_node(self, run_id: WorkflowRunId, key: str) -> None:
         self._update_node(run_id, key, status=NodeRunStatus.RUNNING, waiting_on=None, wake_at=None)
 
-    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID | None, outputs: Mapping[str, Any]) -> None:
+    def wait_node(
+        self,
+        run_id: WorkflowRunId,
+        key: str,
+        waiting_on: UUID | None,
+        outputs: Mapping[str, Any],
+        *,
+        inside: bool = False,
+    ) -> None:
         with self._sessions.begin() as session:
             _attempt(session, run_id, key, status=NodeRunStatus.WAITING, outputs=dict(outputs))
             _wait(session, run_id, key, outputs, waiting_on=waiting_on)
+            if not inside:
+                _run_waits(session, run_id)
 
-    def retry_node(self, run_id: WorkflowRunId, key: str, error: NodeFailedError, outputs: Mapping[str, Any]) -> None:
+    def retry_node(
+        self,
+        run_id: WorkflowRunId,
+        key: str,
+        error: NodeFailedError,
+        outputs: Mapping[str, Any],
+        *,
+        inside: bool = False,
+    ) -> None:
         reason = {"error_code": error.code, "error_message": error.message}
         with self._sessions.begin() as session:
             _attempt(session, run_id, key, status=NodeRunStatus.FAILED, finished_at=utcnow(), **reason)
             _wait(session, run_id, key, outputs, waiting_on=None, **reason)
+            if not inside:
+                _run_waits(session, run_id)
 
     def run_waiting_on(self, waiting_on: UUID) -> WorkflowRunId | None:
         with self._sessions() as session:
@@ -646,17 +666,19 @@ def _owner(owner: PinOwner) -> tuple[Any, ...]:
 
 
 def _wait(session: Session, run_id: WorkflowRunId, key: str, outputs: Mapping[str, Any], **values: Any) -> None:
-    now = utcnow()
     due = datetime.fromisoformat(outputs["resume_at"]) if outputs.get("resume_at") else None
     session.execute(
         update(WorkflowNodeRun)
         .where(WorkflowNodeRun.run_id == run_id, WorkflowNodeRun.node_key == key)
-        .values(status=NodeRunStatus.WAITING, wake_at=due, outputs=dict(outputs), updated_at=now, **values)
+        .values(status=NodeRunStatus.WAITING, wake_at=due, outputs=dict(outputs), updated_at=utcnow(), **values)
     )
+
+
+def _run_waits(session: Session, run_id: WorkflowRunId) -> None:
     session.execute(
         update(WorkflowRun)
         .where(WorkflowRun.id == run_id, WorkflowRun.status == WorkflowRunStatus.RUNNING)
-        .values(status=WorkflowRunStatus.WAITING, updated_at=now)
+        .values(status=WorkflowRunStatus.WAITING, updated_at=utcnow())
     )
 
 

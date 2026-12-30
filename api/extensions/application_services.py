@@ -1184,6 +1184,7 @@ def _optional_readers(settings: DawkeepSettings) -> OptionalReaders:
 def _run_limits(settings: DawkeepSettings, limits: Callable[[], SystemLimits]) -> RunLimits:
     return RunLimits(
         max_items=settings.WORKFLOW_MAX_FOR_EACH_ITEMS,
+        max_parallel_items=settings.WORKFLOW_MAX_PARALLEL_ITEMS,
         max_body_bytes=settings.WORKFLOW_MAX_PAYLOAD_MB * 1024 * 1024,
         max_working_seconds=settings.WORKFLOW_RUN_MAX_SECONDS,
         max_queued=settings.WORKFLOW_MAX_QUEUED_RUNS,

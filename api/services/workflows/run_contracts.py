@@ -195,6 +195,8 @@ class RunLimits:
     """How many of an admin's last tests are searched for results to use again."""
     requeue_after_seconds: int = 300
     """How long a run may stay `queued` before it is sent to the queue again."""
+    max_parallel_items: int = 10
+    """Items one For-each may work on at the same time."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -454,12 +456,30 @@ class WorkflowRunStore(Protocol):
         """A node that waited runs again: `running`, keeping what it stored, without counting an attempt."""
         ...
 
-    def wait_node(self, run_id: WorkflowRunId, key: str, waiting_on: UUID | None, outputs: Mapping[str, Any]) -> None:
-        """The node and its run wait on an agent run, a request, or a time, in one transaction."""
+    def wait_node(
+        self,
+        run_id: WorkflowRunId,
+        key: str,
+        waiting_on: UUID | None,
+        outputs: Mapping[str, Any],
+        *,
+        inside: bool = False,
+    ) -> None:
+        """The node and its run wait on an agent run, a request, or a time, in one transaction. For a step `inside` a
+        container only the step does: other items may still work, and the container waits when none can."""
         ...
 
-    def retry_node(self, run_id: WorkflowRunId, key: str, error: "NodeFailedError", outputs: Mapping[str, Any]) -> None:
-        """End the attempt as failed, and let the node and its run wait for the next, in one transaction."""
+    def retry_node(
+        self,
+        run_id: WorkflowRunId,
+        key: str,
+        error: "NodeFailedError",
+        outputs: Mapping[str, Any],
+        *,
+        inside: bool = False,
+    ) -> None:
+        """End the attempt as failed, and let the node and its run wait for the next, in one transaction. `inside` as
+        for `wait_node`."""
         ...
 
     def run_waiting_on(self, waiting_on: UUID) -> WorkflowRunId | None:

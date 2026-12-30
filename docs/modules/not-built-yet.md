@@ -13,7 +13,7 @@ Planned work and known gaps, grouped by module. Nothing here has a date.
 | Approvals and audit | Editing arguments before approving, cumulative limits |
 | Deployments | Server SDKs, single sign-on, a standalone page for a workflow |
 | Messaging channels | Zalo, Messenger, Slack |
-| Workflows | Parallel branches and items, structured output through the model's native mode, filtering by document properties in the Knowledge step |
+| Workflows | Parallel branches, structured output through the model's native mode, filtering by document properties in the Knowledge step |
 | Evaluation | Files and images as inputs, a run where no step really sends, conversations of several turns, traces sent to Langfuse, more scoring libraries |
 | Safety | Moderation of questions and answers, an injection classifier, scanning passages during indexing |
 

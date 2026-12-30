@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import CursorResult, Select, case, delete, exists, func, or_, select, tuple_, update
+from sqlalchemy import ColumnElement, CursorResult, Select, case, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.orm import Session, sessionmaker
 
 from enums.chat import TERMINAL_STATUSES, MessageStatus, ToolCallStatus
@@ -15,6 +15,7 @@ from libs.clock import utcnow
 from models import (
     App,
     AppRetrievalSettings,
+    ChatFile,
     Conversation,
     Deployment,
     Message,
@@ -41,6 +42,7 @@ from services.chat.contracts import (
     RunNotFoundError,
     RunOutcome,
     RunRecord,
+    SentDocument,
     SentImage,
     StoredMessage,
     ToolCallRecord,
@@ -188,6 +190,26 @@ def _owned(owner: Owner) -> list[Any]:
     ]
 
 
+def _is_document() -> ColumnElement[bool]:
+    """The attachment is a file for the agent to read, not an image."""
+    return exists().where(ChatFile.file_id == MessageAttachment.file_id, ChatFile.text.is_not(None))
+
+
+def _documents(session: Session, *messages: ColumnElement[bool]) -> dict[UUID, tuple[SentDocument, ...]]:
+    """The files to read of every message the conditions on `MessageAttachment` choose, in the order they were sent."""
+    statement = (
+        select(MessageAttachment.message_id, UploadedFile.id, UploadedFile.name, ChatFile.text)
+        .join(UploadedFile, UploadedFile.id == MessageAttachment.file_id)
+        .join(ChatFile, ChatFile.file_id == MessageAttachment.file_id)
+        .where(ChatFile.text.is_not(None), *messages)
+        .order_by(MessageAttachment.message_id, MessageAttachment.position)
+    )
+    found: dict[UUID, tuple[SentDocument, ...]] = {}
+    for message_id, file_id, name, text in session.execute(statement):
+        found[message_id] = (*found.get(message_id, ()), SentDocument(FileId(file_id), name, text or ""))
+    return found
+
+
 def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) -> tuple[FileId, ...]:
     statement = (
         select(MessageAttachment.file_id)
@@ -195,6 +217,7 @@ def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) ->
             MessageAttachment.workspace_id == workspace_id,
             MessageAttachment.message_id == message_id,
             ~MessageAttachment.made_by_agent,
+            ~_is_document(),
         )
         .order_by(MessageAttachment.position)
     )
@@ -206,7 +229,7 @@ def _sent_images(session: Session, messages: Select[Any]) -> dict[UUID, tuple[Se
     statement = (
         select(MessageAttachment.message_id, UploadedFile.id, UploadedFile.name)
         .join(UploadedFile, UploadedFile.id == MessageAttachment.file_id)
-        .where(MessageAttachment.message_id.in_(messages), ~MessageAttachment.made_by_agent)
+        .where(MessageAttachment.message_id.in_(messages), ~MessageAttachment.made_by_agent, ~_is_document())
         .order_by(MessageAttachment.message_id, MessageAttachment.position)
     )
     found: dict[UUID, tuple[SentImage, ...]] = {}
@@ -430,6 +453,7 @@ class SqlChatStore:
             sources_shown, tools_shown = _shown_parts(session, owner)
             in_it = select(Message.id).where(Message.conversation_id == conversation_id)
             images, files = _sent_images(session, in_it), _made_files(session, in_it)
+            documents = _documents(session, MessageAttachment.message_id.in_(in_it))
             messages = tuple(
                 StoredMessage(
                     run_id=RunId(row.id),
@@ -442,6 +466,7 @@ class SqlChatStore:
                     tool_calls=tuple(_tool_call(item) for item in row.tool_calls) if tools_shown else (),
                     images=images.get(row.id, ()),
                     files=files.get(row.id, ()),
+                    documents=documents.get(row.id, ()),
                 )
                 for row in session.scalars(msg_stmt)
             )
@@ -490,7 +515,8 @@ class SqlChatStore:
             if row is None:
                 return None
             attachments = _load_attachments(session, row.workspace_id, row.id)
-            return run_record(row, attachments)
+            documents = _documents(session, MessageAttachment.message_id == row.id).get(row.id, ())
+            return replace(run_record(row, attachments), documents=documents)
 
     def claim(self, run_id: RunId) -> bool:
         statement = (
@@ -522,6 +548,7 @@ class SqlChatStore:
         with self._sessions() as session:
             rows = session.execute(statement).all()
             images = _sent_images(session, select(Message.id).where(*mine))
+            documents = _documents(session, MessageAttachment.message_id.in_([row[0] for row in rows]))
         return _with_posts(
             [
                 Turn(
@@ -530,6 +557,7 @@ class SqlChatStore:
                     tool_calls=tuple(_tool_call(item) for item in calls or ()),
                     run_id=RunId(message_id),
                     image_ids=tuple(image.id for image in images.get(message_id, ())),
+                    documents=documents.get(message_id, ()),
                 )
                 for message_id, query, answer, calls, sources in reversed(rows)
             ]

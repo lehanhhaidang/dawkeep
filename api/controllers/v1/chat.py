@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
-from controllers.body_limits import IMAGE_BODY_BYTES
+from controllers.body_limits import DOCUMENT_BODY_BYTES, IMAGE_BODY_BYTES
 from controllers.chat_stream import (
     LAST_EVENT_ID_HEADER,
     LAST_EVENT_ID_MAX_LENGTH,
@@ -38,8 +38,16 @@ from controllers.widget.chat import (
     confirm,
     question_summaries,
     run_state,
+    sent_documents,
     sent_images,
     tool_call_summaries,
+)
+from controllers.widget.documents import (
+    DocumentIds,
+    DocumentSettingsResponse,
+    UploadedDocumentResponse,
+    document_settings,
+    store_document,
 )
 from controllers.widget.files import FILE_RESPONSE, file_bytes
 from controllers.widget.images import (
@@ -100,6 +108,7 @@ ApiCallerDep = Annotated[ApiCaller, Depends(admit_api_caller)]
 class ChatMessageRequest(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUESTION_LENGTH)
     image_ids: ImageIds = Field(default_factory=list)
+    document_ids: DocumentIds = Field(default_factory=list)
     conversation_id: UUID | Literal["latest"] | None = Field(
         default=None,
         description='Continue this conversation; `"latest"` continues the most recent one; omit to start one.',
@@ -207,6 +216,7 @@ async def send_chat_message(
         body.query,
         api_key_id=api.api_key_id,
         image_ids=[FileId(image_id) for image_id in body.image_ids],
+        document_ids=[FileId(document_id) for document_id in body.document_ids],
     )
     if body.response_mode == "streaming":
         return stream(services, started.run_id, started.read_from)
@@ -242,6 +252,31 @@ def v1_get_image(image_id: UUID, api: ApiCallerDep, services: ServicesDep) -> Re
 def v1_discard_image(image_id: UUID, api: ApiCallerDep, services: ServicesDep) -> None:
     """Remove an image that was not sent yet."""
     services.chat_images.discard(api.caller, FileId(image_id))
+
+
+@router.get("/chat/document-settings", response_model=DocumentSettingsResponse)
+def v1_get_document_settings(api: ApiCallerDep, services: ServicesDep) -> DocumentSettingsResponse:
+    """Whether the agent takes files to read, how many, and which."""
+    return document_settings(services, api.caller)
+
+
+@router.post(
+    "/chat/documents",
+    response_model=UploadedDocumentResponse,
+    status_code=status.HTTP_201_CREATED,
+    max_body_size=DOCUMENT_BODY_BYTES,
+)
+def v1_upload_document(
+    file: Annotated[UploadFile, File()], api: ApiCallerDep, services: ServicesDep
+) -> UploadedDocumentResponse:
+    """Upload one file for the end user who will send it; then name its id in `document_ids` of a message."""
+    return store_document(services, api.caller, file)
+
+
+@router.delete("/chat/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+def v1_discard_document(document_id: UUID, api: ApiCallerDep, services: ServicesDep) -> None:
+    """Remove a file that was not sent yet."""
+    services.chat_documents.discard(api.caller, FileId(document_id))
 
 
 @router.get("/chat/files/{file_id}", response_class=Response, responses=FILE_RESPONSE)
@@ -345,6 +380,7 @@ def v1_get_conversation_messages(
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
                 images=sent_images(msg.images),
+                documents=sent_documents(msg.documents),
                 files=answer_files(msg.files),
                 created_at=msg.created_at,
             )

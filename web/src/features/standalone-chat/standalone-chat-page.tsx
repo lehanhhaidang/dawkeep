@@ -14,6 +14,7 @@ import {
   MessageList,
   useChatStream,
   useDeleteWidgetConversation,
+  useDocumentSettings,
   useImageSettings,
   useWidgetConversations,
 } from "@/features/chat-widget";
@@ -85,6 +86,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
   const history = useWidgetConversations(auth, scopeKey, settings.history_enabled);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
   const imageLimits = useImageSettings(auth, scopeKey);
+  const documentLimits = useDocumentSettings(auth, scopeKey);
 
   const appearance = settings.appearance;
   const brandTitle = appearance?.title || settings.app_name;
@@ -221,6 +223,7 @@ function StandaloneWorkspace({ code, settings, session, signInHref, onRenew }: W
             onStop={stop}
             refusal={state.refusal}
             images={imageLimits && { auth, limits: imageLimits }}
+            documents={documentLimits && { auth, limits: documentLimits }}
           />
         </div>
       </main>

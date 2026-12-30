@@ -42,6 +42,10 @@ Each API deployment can have up to 10 keys. The key list shows when each was las
 
 An image can be sent once, and is deleted after a day when no message uses it. `GET /v1/chat/image-settings` says whether the agent takes images, how many, and how large.
 
+**Files to read:** the same way with `POST /v1/chat/documents`, `document_ids`, and `GET /v1/chat/document-settings`. A file without text, such as a scan, is refused with `document_has_no_text`.
+
+**Files the agent made:** an answer lists them in `files`. Download one with `GET /v1/chat/files/{id}`, for the same user.
+
 `GET /v1/conversations` lists the user's conversations, and `GET /v1/runs/{run_id}` reads an answer later.
 
 ## Running a workflow

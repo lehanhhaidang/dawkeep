@@ -50,6 +50,23 @@ With each message, the agent reads the earlier part of the same conversation aga
 - Knowledge base results are not remembered. The agent searches again, so answers follow the current documents and the user's current access.
 - A higher number costs more tokens per message in long conversations.
 
+## Files
+
+Users can send files with a message when you turn on **Let users send files** on the agent's **Model** page. It is off at first.
+
+| Setting | At first | Range |
+|---|---|---|
+| **Files per message** | 3 | 1 to 10 |
+| **Largest file (MB)** | 10 | 1 to 20 |
+
+- PDF, Word (DOCX), Excel (XLSX), CSV, HTML, Markdown, and text files work.
+- The agent reads the text of a file, not its pictures or layout, so any model works. A scan has no text and is refused with a message that says so.
+- A very long file is cut, and the agent is told. For long documents that many people ask about, use a [knowledge base](08-knowledge-bases.md).
+- The agent can go on answering questions about a file in the same conversation. When the conversation gets too long, older files are left out first.
+- Long files cost many tokens, again with each new message.
+- A file that is not sent is deleted after a day. Files count toward the workspace's storage limit.
+- Files work in the website widget, chat pages, **Try it**, and the server API. Telegram and Discord bots do not take them yet.
+
 ## Images
 
 Users can send images with a message when you turn on **Let users send images** on the agent's **Model** page. It is off at first.

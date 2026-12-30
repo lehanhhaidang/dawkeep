@@ -18,6 +18,7 @@ from pydantic_ai.messages import (
 )
 
 from domain.prompts.tool_results import tool_result_block
+from domain.prompts.user_files import with_files
 from services.chat.contracts import ModelImage, Turn
 
 IMAGE_GONE = "[An image that can no longer be shown]"
@@ -38,7 +39,8 @@ def _asked(turn: Turn) -> str | list[UserContent]:
     """The model is told about images it does not see again, or an answer about one would make no sense."""
     hidden = len(turn.image_ids) - len(turn.images)
     note = f"\n\n[{hidden} image(s) sent with this message are not shown again]" if hidden > 0 else ""
-    return prompt_of(turn.query + note, turn.images)
+    files = [(d.name, d.text) for d in turn.documents]
+    return prompt_of(with_files(turn.query, files, turn.hidden_documents) + note, turn.images)
 
 
 def without_image_data(messages: Sequence[ModelMessage]) -> list[ModelMessage]:

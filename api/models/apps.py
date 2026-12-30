@@ -46,6 +46,11 @@ class App(IdMixin, TimestampMixin, TypeBase):
     max_image_mb: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     remembered_images: Mapped[int] = mapped_column(Integer, default=4, server_default="4")
     """How many of the newest images of earlier messages the model sees again."""
+    document_input: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """Whether end users may send files for the agent to read."""
+    max_documents: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
+    """Files one message may carry."""
+    max_document_mb: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     show_tool_activity: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     """Whether the chat shows end users which tools an answer used."""
     draft_prompt: Mapped[str] = mapped_column(LongText, default="")

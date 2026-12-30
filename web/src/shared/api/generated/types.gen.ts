@@ -470,6 +470,7 @@ export type AppResponse = {
      * Created At
      */
     created_at: string;
+    documents: DocumentSettingsBody;
     /**
      * Id
      */
@@ -539,6 +540,7 @@ export type AppRetrievalBody = {
  * AppSettingsBody
  */
 export type AppSettingsBody = {
+    documents?: DocumentSettingsBody;
     images?: ImageSettingsBody;
     /**
      * Memory Tokens
@@ -1257,6 +1259,16 @@ export type BoardResponse = {
 };
 
 /**
+ * Body_upload_chat_document
+ */
+export type BodyUploadChatDocument = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
  * Body_upload_chat_image
  */
 export type BodyUploadChatImage = {
@@ -1304,6 +1316,16 @@ export type BodyUploadQuestionSet = {
  * Body_upload_workflow_file
  */
 export type BodyUploadWorkflowFile = {
+    /**
+     * File
+     */
+    file: Blob | File;
+};
+
+/**
+ * Body_v1_upload_document
+ */
+export type BodyV1UploadDocument = {
     /**
      * File
      */
@@ -1483,6 +1505,12 @@ export type ChatMessageRequest = {
      */
     conversation_id?: string | 'latest' | null;
     /**
+     * Document Ids
+     *
+     * Files uploaded before, in order. Each is sent once.
+     */
+    document_ids?: Array<string>;
+    /**
      * External User Id
      *
      * Server keys only: who is asking (for example a Telegram chat id).
@@ -1572,6 +1600,12 @@ export type ChatRequest = {
      * Omit to start a new conversation.
      */
     conversation_id?: string | null;
+    /**
+     * Document Ids
+     *
+     * Files uploaded before, in order. Each is sent once.
+     */
+    document_ids?: Array<string>;
     /**
      * Image Ids
      *
@@ -2150,6 +2184,7 @@ export type ConversationUserResponse = {
  * CreateAppBody
  */
 export type CreateAppBody = {
+    documents?: DocumentSettingsBody;
     images?: ImageSettingsBody;
     /**
      * Memory Tokens
@@ -2793,6 +2828,54 @@ export type DocumentResponse = {
      * Warnings
      */
     warnings: Array<string>;
+};
+
+/**
+ * DocumentSettingsBody
+ *
+ * Files end users may send for the agent to read. Any model works: it gets their text.
+ */
+export type DocumentSettingsBody = {
+    /**
+     * Enabled
+     */
+    enabled?: boolean;
+    /**
+     * Max Documents
+     *
+     * Per message.
+     */
+    max_documents?: number;
+    /**
+     * Max Mb
+     *
+     * Per file.
+     */
+    max_mb?: number;
+};
+
+/**
+ * DocumentSettingsResponse
+ */
+export type DocumentSettingsResponse = {
+    /**
+     * Enabled
+     */
+    enabled: boolean;
+    /**
+     * Extensions
+     *
+     * The types of files that can be read, such as `pdf`.
+     */
+    extensions: Array<string>;
+    /**
+     * Max Documents
+     */
+    max_documents: number;
+    /**
+     * Max Mb
+     */
+    max_mb: number;
 };
 
 /**
@@ -7145,6 +7228,20 @@ export type SegmentResponse = {
 };
 
 /**
+ * SentDocumentResponse
+ */
+export type SentDocumentResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * SentImageResponse
  */
 export type SentImageResponse = {
@@ -7818,6 +7915,12 @@ export type StoredMessageResponse = {
      * Created At
      */
     created_at: string;
+    /**
+     * Documents
+     *
+     * Files sent with the question for the agent to read.
+     */
+    documents?: Array<SentDocumentResponse>;
     /**
      * Error Code
      */
@@ -8761,6 +8864,16 @@ export type UploadLimitsResponse = {
      * Supported Extensions
      */
     supported_extensions: Array<string>;
+};
+
+/**
+ * UploadedDocumentResponse
+ */
+export type UploadedDocumentResponse = {
+    /**
+     * Id
+     */
+    id: string;
 };
 
 /**
@@ -18112,6 +18225,119 @@ export type StartWorkflowFromHookResponses = {
 
 export type StartWorkflowFromHookResponse = StartWorkflowFromHookResponses[keyof StartWorkflowFromHookResponses];
 
+export type V1GetDocumentSettingsData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/document-settings';
+};
+
+export type V1GetDocumentSettingsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetDocumentSettingsError = V1GetDocumentSettingsErrors[keyof V1GetDocumentSettingsErrors];
+
+export type V1GetDocumentSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentSettingsResponse;
+};
+
+export type V1GetDocumentSettingsResponse = V1GetDocumentSettingsResponses[keyof V1GetDocumentSettingsResponses];
+
+export type V1UploadDocumentData = {
+    body: BodyV1UploadDocument;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path?: never;
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/documents';
+};
+
+export type V1UploadDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1UploadDocumentError = V1UploadDocumentErrors[keyof V1UploadDocumentErrors];
+
+export type V1UploadDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    201: UploadedDocumentResponse;
+};
+
+export type V1UploadDocumentResponse = V1UploadDocumentResponses[keyof V1UploadDocumentResponses];
+
+export type V1DiscardDocumentData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/documents/{document_id}';
+};
+
+export type V1DiscardDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1DiscardDocumentError = V1DiscardDocumentErrors[keyof V1DiscardDocumentErrors];
+
+export type V1DiscardDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type V1DiscardDocumentResponse = V1DiscardDocumentResponses[keyof V1DiscardDocumentResponses];
+
 export type V1GetFileData = {
     body?: never;
     headers?: {
@@ -19006,6 +19232,77 @@ export type GetWidgetConversationMessagesResponses = {
 };
 
 export type GetWidgetConversationMessagesResponse = GetWidgetConversationMessagesResponses[keyof GetWidgetConversationMessagesResponses];
+
+export type GetDocumentSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/widget/api/document-settings';
+};
+
+export type GetDocumentSettingsResponses = {
+    /**
+     * Successful Response
+     */
+    200: DocumentSettingsResponse;
+};
+
+export type GetDocumentSettingsResponse = GetDocumentSettingsResponses[keyof GetDocumentSettingsResponses];
+
+export type UploadChatDocumentData = {
+    body: BodyUploadChatDocument;
+    path?: never;
+    query?: never;
+    url: '/widget/api/documents';
+};
+
+export type UploadChatDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadChatDocumentError = UploadChatDocumentErrors[keyof UploadChatDocumentErrors];
+
+export type UploadChatDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    201: UploadedDocumentResponse;
+};
+
+export type UploadChatDocumentResponse = UploadChatDocumentResponses[keyof UploadChatDocumentResponses];
+
+export type DiscardChatDocumentData = {
+    body?: never;
+    path: {
+        /**
+         * Document Id
+         */
+        document_id: string;
+    };
+    query?: never;
+    url: '/widget/api/documents/{document_id}';
+};
+
+export type DiscardChatDocumentErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscardChatDocumentError = DiscardChatDocumentErrors[keyof DiscardChatDocumentErrors];
+
+export type DiscardChatDocumentResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DiscardChatDocumentResponse = DiscardChatDocumentResponses[keyof DiscardChatDocumentResponses];
 
 export type GetChatFileData = {
     body?: never;

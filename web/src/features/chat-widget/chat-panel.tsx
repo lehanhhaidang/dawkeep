@@ -9,7 +9,7 @@ import type { DeploymentAppearanceSchema } from "@/shared/api";
 import { cx, Tooltip, TooltipProvider } from "@/shared/ui";
 
 import { ChatComposer } from "./chat-composer";
-import { useImageSettings } from "./chat-image";
+import { useDocumentSettings, useImageSettings } from "./chat-image";
 import { ConversationList } from "./conversation-list";
 import { MessageList } from "./message-list";
 import { type ChatAuth, useChatStream } from "./use-chat-stream";
@@ -61,6 +61,7 @@ export function ChatPanel({
   const history = useWidgetConversations(auth, scopeKey, historyEnabled && drawerOpen);
   const remove = useDeleteWidgetConversation(auth, scopeKey);
   const imageLimits = useImageSettings(auth, scopeKey);
+  const documentLimits = useDocumentSettings(auth, scopeKey);
 
   const headerTitle = appearance?.title || t("widget.title");
   const headerSubtitle = appearance?.subtitle || null;
@@ -181,6 +182,7 @@ export function ChatPanel({
           onStop={stop}
           refusal={state.refusal}
           images={imageLimits && { auth, limits: imageLimits }}
+          documents={documentLimits && { auth, limits: documentLimits }}
         />
       </div>
     </TooltipProvider>

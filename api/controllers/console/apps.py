@@ -9,6 +9,7 @@ from fastapi import APIRouter, Query, status
 from pydantic import BaseModel, Field
 
 from controllers.console.admission import AdminDep
+from domain.documents import MAX_DOCUMENT_MB, MAX_DOCUMENTS_PER_MESSAGE, MIN_DOCUMENT_MB, DocumentSettings
 from domain.images import MAX_IMAGE_MB, MAX_IMAGES_PER_MESSAGE, MAX_REMEMBERED_IMAGES, MIN_IMAGE_MB, ImageSettings
 from domain.prompts.template import MAX_PROMPT_LENGTH
 from enums.apps import AppUseKind
@@ -50,6 +51,14 @@ class ImageSettingsBody(BaseModel):
     )
 
 
+class DocumentSettingsBody(BaseModel):
+    """Files end users may send for the agent to read. Any model works: it gets their text."""
+
+    enabled: bool = False
+    max_documents: int = Field(default=3, ge=1, le=MAX_DOCUMENTS_PER_MESSAGE, description="Per message.")
+    max_mb: int = Field(default=10, ge=MIN_DOCUMENT_MB, le=MAX_DOCUMENT_MB, description="Per file.")
+
+
 class AppSettingsBody(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     model: ModelChoiceBody = Field(default_factory=ModelChoiceBody)
@@ -64,6 +73,7 @@ class AppSettingsBody(BaseModel):
         default=True, description="Summarize the older part of a long conversation instead of only leaving it out."
     )
     images: ImageSettingsBody = Field(default_factory=ImageSettingsBody)
+    documents: DocumentSettingsBody = Field(default_factory=DocumentSettingsBody)
 
 
 class CreateAppBody(AppSettingsBody):
@@ -83,6 +93,7 @@ class AppResponse(BaseModel):
     memory_tokens: int
     summarize_history: bool
     images: ImageSettingsBody
+    documents: DocumentSettingsBody
     created_at: datetime
 
 
@@ -144,6 +155,7 @@ def _settings(body: AppSettingsBody) -> AppSettingsInput:
         memory_tokens=body.memory_tokens,
         summarize_history=body.summarize_history,
         images=ImageSettings(**body.images.model_dump()),
+        documents=DocumentSettings(**body.documents.model_dump()),
     )
 
 
@@ -157,6 +169,7 @@ def _app(record: AppRecord) -> AppResponse:
         memory_tokens=settings.memory_tokens,
         summarize_history=settings.summarize_history,
         images=ImageSettingsBody(**asdict(settings.images)),
+        documents=DocumentSettingsBody(**asdict(settings.documents)),
         created_at=record.created_at,
     )
 

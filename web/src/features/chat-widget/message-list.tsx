@@ -9,6 +9,7 @@ import { cx } from "@/shared/ui";
 
 import { AUTO_SCROLL_THRESHOLD_PX, THINKING_DOT_DELAYS } from "./chat-constants";
 import { AnswerFiles } from "./chat-files";
+import { SentDocuments } from "./document-drafts";
 import { SentImage } from "./chat-image";
 import type { ChatMessage, ToolLine } from "./chat-reducer";
 import type { ChatAuth } from "./use-chat-stream";
@@ -237,6 +238,7 @@ function MessageBubble({
             ))}
           </div>
         ) : null}
+        {message.documents?.length ? <SentDocuments documents={message.documents} /> : null}
         <div
           className={cx(
             BUBBLE,

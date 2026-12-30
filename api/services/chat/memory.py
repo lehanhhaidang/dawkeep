@@ -41,8 +41,8 @@ def remembered(turns: Sequence[Turn], tools: Collection[str] | None, budget: int
     """The newest `turns` (given oldest first) that fit `budget`, with results of the still attached `tools`
     (None: of any tool).
 
-    From the first turn that only fits without its tool results, older turns lose theirs too. The newest turn is
-    always kept, cut when it is too long on its own.
+    From the first turn that only fits without its tool results and files, older turns lose their results too. The
+    newest turn is always kept, cut when it is too long on its own.
     """
     kept: list[Turn] = []
     left = budget
@@ -50,9 +50,10 @@ def remembered(turns: Sequence[Turn], tools: Collection[str] | None, budget: int
     for original in reversed(turns):
         turn = replace(original, tool_calls=_usable(original.tool_calls, tools) if with_tools else ())
         cost = _cost(turn, count)
-        if cost > left and (turn.tool_calls or turn.images):
+        if cost > left and (turn.tool_calls or turn.images or turn.documents):
             with_tools = False
-            turn = replace(turn, tool_calls=(), images=())
+            hidden = tuple(document.name for document in turn.documents)
+            turn = replace(turn, tool_calls=(), images=(), documents=(), hidden_documents=hidden)
             cost = _cost(turn, count)
         if cost > left:
             if not kept:
@@ -128,7 +129,8 @@ def _cost(turn: Turn, count: TokenCounter) -> int:
         count(call.tool) + count(json.dumps(dict(call.arguments), ensure_ascii=False, default=str)) + count(call.result)
         for call in turn.tool_calls
     )
-    return count(turn.query) + count(turn.answer) + calls + len(turn.images) * IMAGE_TOKENS
+    files = sum(count(document.text) for document in turn.documents)
+    return count(turn.query) + count(turn.answer) + calls + files + len(turn.images) * IMAGE_TOKENS
 
 
 def _shortened(turn: Turn, budget: int, count: TokenCounter) -> Turn:

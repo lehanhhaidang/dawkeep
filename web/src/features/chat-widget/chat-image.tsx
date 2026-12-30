@@ -5,7 +5,13 @@ import { ImageOff } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { getChatImage, getImageSettings, type SentImageResponse, widgetClient } from "@/shared/api";
+import {
+  getChatImage,
+  getDocumentSettings,
+  getImageSettings,
+  type SentImageResponse,
+  widgetClient,
+} from "@/shared/api";
 import { cx } from "@/shared/ui";
 
 import type { ChatAuth } from "./use-chat-stream";
@@ -17,6 +23,17 @@ export function useImageSettings(auth: ChatAuth, scopeKey: string) {
     queryKey: ["widget", "image-settings", scopeKey],
     queryFn: () =>
       withTokenRetry(auth, (token) => getImageSettings({ client: widgetClient, auth: token })),
+    enabled: Boolean(auth.token()),
+  });
+  return data?.enabled ? data : undefined;
+}
+
+/** Whether this chat takes files for the agent to read, on the same terms. */
+export function useDocumentSettings(auth: ChatAuth, scopeKey: string) {
+  const { data } = useQuery({
+    queryKey: ["widget", "document-settings", scopeKey],
+    queryFn: () =>
+      withTokenRetry(auth, (token) => getDocumentSettings({ client: widgetClient, auth: token })),
     enabled: Boolean(auth.token()),
   });
   return data?.enabled ? data : undefined;

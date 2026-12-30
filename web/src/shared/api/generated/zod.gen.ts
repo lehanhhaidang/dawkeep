@@ -273,6 +273,13 @@ export const zAuditEventResponse = z.object({
 });
 
 /**
+ * Body_upload_chat_document
+ */
+export const zBodyUploadChatDocument = z.object({
+    file: z.string()
+});
+
+/**
  * Body_upload_chat_image
  */
 export const zBodyUploadChatImage = z.object({
@@ -305,6 +312,13 @@ export const zBodyUploadQuestionSet = z.object({
  * Body_upload_workflow_file
  */
 export const zBodyUploadWorkflowFile = z.object({
+    file: z.string()
+});
+
+/**
+ * Body_v1_upload_document
+ */
+export const zBodyV1UploadDocument = z.object({
     file: z.string()
 });
 
@@ -392,6 +406,7 @@ export const zChatMessageRequest = z.object({
         z.uuid(),
         z.literal('latest')
     ]).nullish(),
+    document_ids: z.array(z.uuid()).max(10).optional(),
     external_user_id: z.string().max(128).nullish(),
     image_ids: z.array(z.uuid()).max(10).optional(),
     query: z.string().min(1).max(8000),
@@ -412,6 +427,7 @@ export const zChatPageResponse = z.object({
  */
 export const zChatRequest = z.object({
     conversation_id: z.uuid().nullish(),
+    document_ids: z.array(z.uuid()).max(10).optional(),
     image_ids: z.array(z.uuid()).max(10).optional(),
     query: z.string().min(1).max(8000)
 });
@@ -871,6 +887,27 @@ export const zDocumentPropertiesBody = z.object({
 export const zDocumentRequest = z.object({
     document: z.string().max(5242880).nullish(),
     url: z.string().max(2000).nullish()
+});
+
+/**
+ * DocumentSettingsBody
+ *
+ * Files end users may send for the agent to read. Any model works: it gets their text.
+ */
+export const zDocumentSettingsBody = z.object({
+    enabled: z.boolean().optional().default(false),
+    max_documents: z.int().gte(1).lte(10).optional().default(3),
+    max_mb: z.int().gte(1).lte(20).optional().default(10)
+});
+
+/**
+ * DocumentSettingsResponse
+ */
+export const zDocumentSettingsResponse = z.object({
+    enabled: z.boolean(),
+    extensions: z.array(z.string()),
+    max_documents: z.int(),
+    max_mb: z.int()
 });
 
 /**
@@ -1839,6 +1876,7 @@ export const zModelChoiceBody = z.object({
  */
 export const zAppResponse = z.object({
     created_at: z.iso.datetime(),
+    documents: zDocumentSettingsBody,
     id: z.uuid(),
     images: zImageSettingsBody,
     memory_tokens: z.int(),
@@ -1852,6 +1890,7 @@ export const zAppResponse = z.object({
  * AppSettingsBody
  */
 export const zAppSettingsBody = z.object({
+    documents: zDocumentSettingsBody.optional(),
     images: zImageSettingsBody.optional(),
     memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
@@ -1864,6 +1903,7 @@ export const zAppSettingsBody = z.object({
  * CreateAppBody
  */
 export const zCreateAppBody = z.object({
+    documents: zDocumentSettingsBody.optional(),
     images: zImageSettingsBody.optional(),
     memory_tokens: z.int().gte(1000).lte(500000).optional().default(32000),
     model: zModelChoiceBody.optional(),
@@ -3210,6 +3250,14 @@ export const zSegmentPageResponse = z.object({
 });
 
 /**
+ * SentDocumentResponse
+ */
+export const zSentDocumentResponse = z.object({
+    id: z.uuid(),
+    name: z.string()
+});
+
+/**
  * SentImageResponse
  */
 export const zSentImageResponse = z.object({
@@ -3921,6 +3969,7 @@ export const zRunStateResponse = z.object({
 export const zStoredMessageResponse = z.object({
     answer: z.string(),
     created_at: z.iso.datetime(),
+    documents: z.array(zSentDocumentResponse).optional(),
     error_code: z.string().nullable(),
     files: z.array(zAnswerFile).optional(),
     images: z.array(zSentImageResponse).optional(),
@@ -4250,6 +4299,13 @@ export const zUploadLimitsResponse = z.object({
     ceiling_mb: z.int(),
     max_file_mb: z.int(),
     supported_extensions: z.array(z.string())
+});
+
+/**
+ * UploadedDocumentResponse
+ */
+export const zUploadedDocumentResponse = z.object({
+    id: z.uuid()
 });
 
 /**
@@ -7684,6 +7740,51 @@ export const zStartWorkflowFromHookResponse = z.union([
     zHookStartedResponse
 ]);
 
+export const zV1GetDocumentSettingsHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetDocumentSettingsQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1GetDocumentSettingsResponse = zDocumentSettingsResponse;
+
+export const zV1UploadDocumentBody = zBodyV1UploadDocument;
+
+export const zV1UploadDocumentHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1UploadDocumentQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1UploadDocumentResponse = zUploadedDocumentResponse;
+
+export const zV1DiscardDocumentHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1DiscardDocumentPath = z.object({
+    document_id: z.uuid()
+});
+
+export const zV1DiscardDocumentQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * Successful Response
+ */
+export const zV1DiscardDocumentResponse = z.void();
+
 export const zV1GetFileHeaders = z.object({
     'X-Dawkeep-User-Token': z.string().max(8192).nullish()
 });
@@ -8013,6 +8114,27 @@ export const zGetWidgetConversationMessagesPath = z.object({
  * Successful Response
  */
 export const zGetWidgetConversationMessagesResponse = zConversationMessagesResponse;
+
+/**
+ * Successful Response
+ */
+export const zGetDocumentSettingsResponse = zDocumentSettingsResponse;
+
+export const zUploadChatDocumentBody = zBodyUploadChatDocument;
+
+/**
+ * Successful Response
+ */
+export const zUploadChatDocumentResponse = zUploadedDocumentResponse;
+
+export const zDiscardChatDocumentPath = z.object({
+    document_id: z.uuid()
+});
+
+/**
+ * Successful Response
+ */
+export const zDiscardChatDocumentResponse = z.void();
 
 export const zGetChatFilePath = z.object({
     file_id: z.uuid()

@@ -151,6 +151,7 @@ class AdminToolService:
                 memory_tokens=current.memory_tokens,
                 summarize_history=current.summarize_history,
                 images=current.images,
+                documents=current.documents,
             )
             app = self.apps.update(caller, app_id, data)
         return {"id": str(app.id), "name": app.settings.name, "model": _model(app.settings.model)}

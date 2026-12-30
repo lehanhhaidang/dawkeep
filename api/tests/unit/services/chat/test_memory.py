@@ -1,8 +1,11 @@
 """Earlier turns that fit a token budget (spec P4-15)."""
 
+from uuid import uuid4
+
 from enums.chat import ToolCallStatus
-from services.chat.contracts import ToolCallRecord, Turn
+from services.chat.contracts import SentDocument, ToolCallRecord, Turn
 from services.chat.memory import TOOL_RESULT_CHARS, memory_budget, reduced, remembered, shortened_summary, to_summarize
+from services.files.contracts import FileId
 
 
 def call(tool: str = "list_jobs", result: str = "r" * 10, status: ToolCallStatus = ToolCallStatus.SUCCEEDED):
@@ -91,3 +94,13 @@ def test_a_refused_conversation_is_reduced_to_a_quarter_with_its_newest_turn() -
     assert 0 < len(summary) <= 15
     assert kept[-1] == turns[-1]
     assert len(summary) + sum(len(turn.query) + len(turn.answer) for turn in kept) <= 60
+
+
+def test_a_turn_loses_its_files_before_it_is_left_out_and_the_model_is_told_their_names() -> None:
+    file = SentDocument(FileId(uuid4()), "a.pdf", "f" * 50)
+    turns = [Turn("old", "one", documents=(file,)), Turn("new", "two", documents=(file,))]
+
+    older, newest = remembered(turns, None, 70, len)
+
+    assert (older.documents, older.hidden_documents) == ((), ("a.pdf",))
+    assert (newest.documents, newest.hidden_documents) == ((file,), ())

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Protocol
 
+from domain.documents import DocumentSettings
 from domain.images import ImageSettings
 from domain.prompts.template import PromptTooLongError, check_prompt
 from libs.caller import AdminCaller, WorkspaceId
@@ -35,6 +36,7 @@ class AppSettingsInput:
     memory_tokens: int = SUGGESTED_MEMORY_TOKENS
     summarize_history: bool = True
     images: ImageSettings = field(default_factory=ImageSettings)
+    documents: DocumentSettings = field(default_factory=DocumentSettings)
 
 
 class WorkspaceProviders(Protocol):
@@ -88,6 +90,8 @@ class AppService:
             )
         if not data.images.is_valid():
             raise InvalidAppSettingsError("The image settings are out of range.")
+        if not data.documents.is_valid():
+            raise InvalidAppSettingsError("The file settings are out of range.")
         model = check_model(self.catalog, data.model, self.providers.configured_providers(caller.workspace_id))
         self.providers.require_model(caller.workspace_id, model.provider, model.model)
         return AppSettings(
@@ -97,6 +101,7 @@ class AppService:
             memory_tokens=data.memory_tokens,
             summarize_history=data.summarize_history,
             images=data.images,
+            documents=data.documents,
         )
 
 

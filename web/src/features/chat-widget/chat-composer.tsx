@@ -1,58 +1,77 @@
 "use client";
 
-import { ArrowUp, ImagePlus, Loader2, Square } from "lucide-react";
+import { ArrowUp, ImagePlus, Loader2, Paperclip, Square } from "lucide-react";
 import {
   type ClipboardEvent,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   useId,
   useRef,
   useState,
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { SentImageResponse } from "@/shared/api";
 import { cx } from "@/shared/ui";
 
 import { MAX_QUESTION_LENGTH } from "./chat-constants";
 import type { ChatRefusal } from "./chat-reducer";
+import { DocumentDrafts } from "./document-drafts";
 import { ImageDrafts } from "./image-drafts";
 import type { ChatAuth } from "./use-chat-stream";
-import { IMAGE_TYPES, type ImageLimits, useImageDrafts } from "./use-image-drafts";
+import {
+  type DocumentLimits,
+  IMAGE_TYPES,
+  type ImageLimits,
+  type Sent,
+  useDocumentDrafts,
+  useImageDrafts,
+} from "./use-image-drafts";
 
 type ComposerProps = {
   busy: boolean;
   /** A run is streaming and can be stopped. */
   canStop: boolean;
-  onAsk: (query: string, images: SentImageResponse[]) => void;
+  onAsk: (query: string, images: Sent[], documents: Sent[]) => void;
   onStop: () => void;
   /** The last question the API refused (429): shown as a notice, and put back in the box. */
   refusal?: ChatRefusal | null;
   /** Set when the agent takes images. */
   images?: { auth: ChatAuth; limits: ImageLimits };
+  /** Set when the agent takes files to read. */
+  documents?: { auth: ChatAuth; limits: DocumentLimits };
 };
 
 /** Unified rounded composer: Enter sends, Shift+Enter adds a line; Stop while an answer streams. */
-export function ChatComposer({ busy, canStop, onAsk, onStop, refusal, images }: ComposerProps) {
+export function ChatComposer({
+  busy,
+  canStop,
+  onAsk,
+  onStop,
+  refusal,
+  images,
+  documents,
+}: ComposerProps) {
   const { t } = useTranslation();
   const id = useId();
   const [draft, setDraft] = useState("");
   const [restoredId, setRestoredId] = useState<string | null>(null);
-  const chooser = useRef<HTMLInputElement>(null);
   const pictures = useImageDrafts(images?.auth, images?.limits);
+  const files = useDocumentDrafts(documents?.auth, documents?.limits);
   const query = draft.trim();
-  const ready = Boolean(query) && !pictures.uploading;
+  const ready = Boolean(query) && !pictures.uploading && !files.uploading;
 
   if (refusal && refusal.id !== restoredId) {
     setRestoredId(refusal.id);
     if (!draft) setDraft(refusal.query);
     if (!pictures.drafts.length) pictures.restore(refusal.images);
+    if (!files.drafts.length) files.restore(refusal.documents);
   }
 
   function send(event?: FormEvent) {
     event?.preventDefault();
     if (!ready || busy) return;
-    onAsk(query, pictures.take());
+    onAsk(query, pictures.take(), files.take());
     setDraft("");
   }
 
@@ -60,12 +79,14 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal, images }: 
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) send(event);
   }
 
-  /** A pasted picture is added; pasted text goes into the box as usual. */
+  /** Pasted pictures and files are added; pasted text goes into the box as usual. */
   function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
-    const files = Array.from(event.clipboardData.files);
-    if (!images || !files.length) return;
+    const pasted = Array.from(event.clipboardData.files);
+    if (!pasted.length || !(images || documents)) return;
     event.preventDefault();
-    pictures.add(files);
+    const isPicture = (file: File) => !documents || (images && file.type.startsWith("image/"));
+    pictures.add(pasted.filter((file) => isPicture(file)));
+    files.add(pasted.filter((file) => !isPicture(file)));
   }
 
   return (
@@ -85,6 +106,14 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal, images }: 
           onRemove={pictures.remove}
         />
       ) : null}
+      {documents ? (
+        <DocumentDrafts
+          drafts={files.drafts}
+          problem={files.problem}
+          limits={documents.limits}
+          onRemove={files.remove}
+        />
+      ) : null}
       <form
         onSubmit={send}
         className={cx(
@@ -97,33 +126,24 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal, images }: 
           {t("widget.question")}
         </label>
         {images ? (
-          <>
-            <button
-              type="button"
-              aria-label={t("widget.images.add")}
-              title={t("widget.images.add")}
-              disabled={pictures.drafts.length >= images.limits.max_images}
-              onClick={() => chooser.current?.click()}
-              className={cx(
-                "-ml-1.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted hover-fill",
-                "enabled:hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40",
-              )}
-            >
-              <ImagePlus size={17} aria-hidden="true" />
-            </button>
-            <input
-              ref={chooser}
-              type="file"
-              hidden
-              multiple
-              accept={IMAGE_TYPES.join(",")}
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = "";
-                pictures.add(files);
-              }}
-            />
-          </>
+          <Chooser
+            label={t("widget.images.add")}
+            accept={IMAGE_TYPES.join(",")}
+            disabled={pictures.drafts.length >= images.limits.max_images}
+            onChoose={pictures.add}
+          >
+            <ImagePlus size={17} aria-hidden="true" />
+          </Chooser>
+        ) : null}
+        {documents ? (
+          <Chooser
+            label={t("widget.documents.add")}
+            accept={documents.limits.extensions.map((extension) => `.${extension}`).join(",")}
+            disabled={files.drafts.length >= documents.limits.max_documents}
+            onChoose={files.add}
+          >
+            <Paperclip size={17} aria-hidden="true" />
+          </Chooser>
         ) : null}
         <textarea
           id={id}
@@ -169,6 +189,52 @@ export function ChatComposer({ busy, canStop, onAsk, onStop, refusal, images }: 
         )}
       </form>
     </div>
+  );
+}
+
+/** A button that opens the browser's file chooser. */
+function Chooser({
+  label,
+  accept,
+  disabled,
+  onChoose,
+  children,
+}: {
+  label: string;
+  accept: string;
+  disabled: boolean;
+  onChoose: (files: File[]) => void;
+  children: ReactNode;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+        className={cx(
+          "-ml-1.5 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted hover-fill",
+          "enabled:hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40",
+        )}
+      >
+        {children}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        multiple
+        accept={accept}
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = "";
+          onChoose(files);
+        }}
+      />
+    </>
   );
 }
 

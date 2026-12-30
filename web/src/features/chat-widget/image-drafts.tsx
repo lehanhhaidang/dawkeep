@@ -4,7 +4,7 @@ import { Loader2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BlobImage } from "./chat-image";
-import type { ImageDraft, ImageLimits, ImageProblem } from "./use-image-drafts";
+import type { Draft, ImageLimits } from "./use-image-drafts";
 
 /** The images of the message being written, above the text box, and why one was not added. */
 export function ImageDrafts({
@@ -13,10 +13,10 @@ export function ImageDrafts({
   limits,
   onRemove,
 }: {
-  drafts: ImageDraft[];
-  problem: ImageProblem | null;
+  drafts: Draft[];
+  problem: string | null;
   limits: ImageLimits;
-  onRemove: (draft: ImageDraft) => void;
+  onRemove: (draft: Draft) => void;
 }) {
   const { t, i18n } = useTranslation();
   const key = `widget.images.problems.${problem}`;

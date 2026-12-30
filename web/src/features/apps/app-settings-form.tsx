@@ -19,7 +19,7 @@ import {
 
 import { useUpdateApp } from "./app-queries";
 
-type Section = "general" | "memory" | "images";
+type Section = "general" | "memory" | "images" | "documents";
 
 const MIN_MEMORY_TOKENS = 1_000;
 const MAX_MEMORY_TOKENS = 500_000;
@@ -28,6 +28,12 @@ const IMAGE_NUMBERS = [
   { name: "max_images", min: 1, max: 10 },
   { name: "max_mb", min: 1, max: 20 },
   { name: "remembered", min: 0, max: 20 },
+] as const;
+
+/** The same for files. Their form names differ, because both sections have a size. */
+const DOCUMENT_NUMBERS = [
+  { name: "max_documents", min: 1, max: 10 },
+  { name: "max_mb", min: 1, max: 20 },
 ] as const;
 
 /** Which parts of the app's settings a page shows. Saving keeps the parts it does not show. */
@@ -41,6 +47,7 @@ function currentSettings(app: AppResponse): AppSettingsBody {
     memory_tokens: app.memory_tokens,
     summarize_history: app.summarize_history,
     images: app.images,
+    documents: app.documents,
   };
 }
 
@@ -66,6 +73,15 @@ export function readSettings(form: FormData, app: AppResponse): AppSettingsBody 
         ]),
       ),
     },
+    documents: {
+      ...app.documents,
+      ...Object.fromEntries(
+        DOCUMENT_NUMBERS.filter(({ name }) => form.has(`documents.${name}`)).map(({ name }) => [
+          name,
+          Number(formText(form, `documents.${name}`)),
+        ]),
+      ),
+    },
   };
 }
 
@@ -79,7 +95,9 @@ function sameSettings(body: AppSettingsBody, app: AppResponse): boolean {
     body.memory_tokens === app.memory_tokens &&
     body.summarize_history === app.summarize_history &&
     body.images?.enabled === app.images.enabled &&
-    IMAGE_NUMBERS.every(({ name }) => body.images?.[name] === app.images[name])
+    IMAGE_NUMBERS.every(({ name }) => body.images?.[name] === app.images[name]) &&
+    body.documents?.enabled === app.documents.enabled &&
+    DOCUMENT_NUMBERS.every(({ name }) => body.documents?.[name] === app.documents[name])
   );
 }
 
@@ -246,6 +264,48 @@ export function AppSettingsForm({
                     max={max}
                     defaultValue={app.images[name]}
                     onBlur={() => saveSection("images")}
+                  />
+                </Field>
+              ))
+            : null}
+        </Panel>
+      ) : null}
+      {shows("model") ? (
+        <Panel
+          title={t("apps.documents.title")}
+          saveState={stateFor("documents")}
+          savingLabel={savingLabel}
+          savedLabel={savedLabel}
+        >
+          <div className="flex flex-col gap-1">
+            <CheckboxField
+              label={t("apps.documents.enabled")}
+              checked={app.documents.enabled}
+              onCheckedChange={(checked) =>
+                saveSection("documents", {
+                  documents: { ...app.documents, enabled: checked === true },
+                })
+              }
+            />
+            <p className="text-xs text-muted">{t("apps.documents.enabledHint")}</p>
+          </div>
+          {app.documents.enabled
+            ? DOCUMENT_NUMBERS.map(({ name, min, max }) => (
+                <Field
+                  key={name}
+                  label={t(`apps.documents.${name}`)}
+                  description={t(`apps.documents.${name}Hint`)}
+                  className="max-w-sm"
+                >
+                  <FieldControl
+                    name={`documents.${name}`}
+                    type="number"
+                    inputMode="numeric"
+                    required
+                    min={min}
+                    max={max}
+                    defaultValue={app.documents[name]}
+                    onBlur={() => saveSection("documents")}
                   />
                 </Field>
               ))

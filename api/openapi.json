@@ -755,6 +755,9 @@
             "title": "Created At",
             "type": "string"
           },
+          "documents": {
+            "$ref": "#/components/schemas/DocumentSettingsBody"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -791,6 +794,7 @@
           "memory_tokens",
           "summarize_history",
           "images",
+          "documents",
           "created_at"
         ],
         "title": "AppResponse",
@@ -878,6 +882,9 @@
       },
       "AppSettingsBody": {
         "properties": {
+          "documents": {
+            "$ref": "#/components/schemas/DocumentSettingsBody"
+          },
           "images": {
             "$ref": "#/components/schemas/ImageSettingsBody"
           },
@@ -2144,6 +2151,20 @@
         "title": "BoardResponse",
         "type": "object"
       },
+      "Body_upload_chat_document": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_chat_document",
+        "type": "object"
+      },
       "Body_upload_chat_image": {
         "properties": {
           "file": {
@@ -2219,6 +2240,20 @@
           "file"
         ],
         "title": "Body_upload_workflow_file",
+        "type": "object"
+      },
+      "Body_v1_upload_document": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_v1_upload_document",
         "type": "object"
       },
       "Body_v1_upload_image": {
@@ -2513,6 +2548,16 @@
             "description": "Continue this conversation; `\"latest\"` continues the most recent one; omit to start one.",
             "title": "Conversation Id"
           },
+          "document_ids": {
+            "description": "Files uploaded before, in order. Each is sent once.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Document Ids",
+            "type": "array"
+          },
           "external_user_id": {
             "anyOf": [
               {
@@ -2668,6 +2713,16 @@
             ],
             "description": "Omit to start a new conversation.",
             "title": "Conversation Id"
+          },
+          "document_ids": {
+            "description": "Files uploaded before, in order. Each is sent once.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Document Ids",
+            "type": "array"
           },
           "image_ids": {
             "description": "Images uploaded before, in order. Each is sent once.",
@@ -3620,6 +3675,9 @@
       },
       "CreateAppBody": {
         "properties": {
+          "documents": {
+            "$ref": "#/components/schemas/DocumentSettingsBody"
+          },
           "images": {
             "$ref": "#/components/schemas/ImageSettingsBody"
           },
@@ -4859,6 +4917,66 @@
           "created_at"
         ],
         "title": "DocumentResponse",
+        "type": "object"
+      },
+      "DocumentSettingsBody": {
+        "description": "Files end users may send for the agent to read. Any model works: it gets their text.",
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_documents": {
+            "default": 3,
+            "description": "Per message.",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Max Documents",
+            "type": "integer"
+          },
+          "max_mb": {
+            "default": 10,
+            "description": "Per file.",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Max Mb",
+            "type": "integer"
+          }
+        },
+        "title": "DocumentSettingsBody",
+        "type": "object"
+      },
+      "DocumentSettingsResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "extensions": {
+            "description": "The types of files that can be read, such as `pdf`.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Extensions",
+            "type": "array"
+          },
+          "max_documents": {
+            "title": "Max Documents",
+            "type": "integer"
+          },
+          "max_mb": {
+            "title": "Max Mb",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "max_documents",
+          "max_mb",
+          "extensions"
+        ],
+        "title": "DocumentSettingsResponse",
         "type": "object"
       },
       "DocumentStatus": {
@@ -12072,6 +12190,25 @@
         "title": "SegmentResponse",
         "type": "object"
       },
+      "SentDocumentResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "SentDocumentResponse",
+        "type": "object"
+      },
       "SentImageResponse": {
         "properties": {
           "id": {
@@ -13121,6 +13258,14 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "documents": {
+            "description": "Files sent with the question for the agent to read.",
+            "items": {
+              "$ref": "#/components/schemas/SentDocumentResponse"
+            },
+            "title": "Documents",
+            "type": "array"
           },
           "error_code": {
             "anyOf": [
@@ -14623,6 +14768,20 @@
           "supported_extensions"
         ],
         "title": "UploadLimitsResponse",
+        "type": "object"
+      },
+      "UploadedDocumentResponse": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "UploadedDocumentResponse",
         "type": "object"
       },
       "UploadedImageResponse": {
@@ -29600,6 +29759,238 @@
         ]
       }
     },
+    "/v1/chat/document-settings": {
+      "get": {
+        "description": "Whether the agent takes files to read, how many, and which.",
+        "operationId": "v1_get_document_settings",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Get Document Settings",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/chat/documents": {
+      "post": {
+        "description": "Upload one file for the end user who will send it; then name its id in `document_ids` of a message.",
+        "operationId": "v1_upload_document",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_v1_upload_document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedDocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Upload Document",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
+    "/v1/chat/documents/{document_id}": {
+      "delete": {
+        "description": "Remove a file that was not sent yet.",
+        "operationId": "v1_discard_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "external_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "External User Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Dawkeep-User-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 8192,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Dawkeep-User-Token"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "V1 Discard Document",
+        "tags": [
+          "v1"
+        ]
+      }
+    },
     "/v1/chat/files/{file_id}": {
       "get": {
         "description": "A file the agent made for the end user.",
@@ -31428,6 +31819,122 @@
           }
         ],
         "summary": "Get Widget Conversation Messages",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/document-settings": {
+      "get": {
+        "description": "Whether this chat takes files for the agent to read, how many, and which.",
+        "operationId": "get_document_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Document Settings",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/documents": {
+      "post": {
+        "description": "Upload one file with text. It is deleted after a day when no message uses it.",
+        "operationId": "upload_chat_document",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_chat_document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadedDocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Chat Document",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/widget/api/documents/{document_id}": {
+      "delete": {
+        "description": "Remove a file that was not sent yet.",
+        "operationId": "discard_chat_document",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Discard Chat Document",
         "tags": [
           "chat"
         ]

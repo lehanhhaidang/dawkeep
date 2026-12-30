@@ -61,6 +61,8 @@ class RunRecord:
     """Tools the model called for this answer, in call order."""
     attachment_file_ids: tuple[FileId, ...] = ()
     """Images sent with the message, ordered by position (spec VI-01)."""
+    documents: "tuple[SentDocument, ...]" = ()
+    """Files sent with the message for the agent to read, ordered by position (spec FI-01)."""
     parent_run_id: RunId | None = None
     """The run that called this app as a tool; None for a run an end user started."""
     usage: Usage = Usage()
@@ -113,6 +115,15 @@ class ModelImage:
 
 
 @dataclass(frozen=True, slots=True)
+class SentDocument:
+    """A file sent with a question, and what it says."""
+
+    id: FileId
+    name: str
+    text: str = field(repr=False)
+
+
+@dataclass(frozen=True, slots=True)
 class Turn:
     query: str
     answer: str
@@ -122,6 +133,10 @@ class Turn:
     """The images sent with the question."""
     images: tuple[ModelImage, ...] = ()
     """Those of them the model sees again; it is only told about the others."""
+    documents: tuple[SentDocument, ...] = ()
+    """The files sent with the question that the model reads again."""
+    hidden_documents: tuple[str, ...] = ()
+    """Names of those left out, because the conversation is too long."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,6 +175,7 @@ class StoredMessage:
     questions: tuple["AnsweredQuestion", ...] = ()
     """Answered questions, in the order they were asked."""
     images: tuple[SentImage, ...] = ()
+    documents: tuple[SentDocument, ...] = ()
     files: tuple[MadeFile, ...] = ()
 
 
@@ -561,6 +577,42 @@ class ImageStorageFullError(ChatError):
     message = "Images cannot be stored right now."
 
 
+class DocumentsNotAllowedError(ChatError):
+    message = "This chat does not take files."
+
+
+class DocumentTypeNotAllowedError(ChatError):
+    message = "The assistant cannot read this type of file."
+
+
+class DocumentUnreadableError(ChatError):
+    message = "The file could not be read. It may be damaged or password protected."
+
+
+class DocumentHasNoTextError(ChatError):
+    message = "The file has no text. A scan is a picture of a page and cannot be read."
+
+
+class DocumentTooLargeError(ChatError):
+    def __init__(self, max_mb: int) -> None:
+        self.message = f"The file is larger than {max_mb} MB."
+        super().__init__(self.message)
+
+
+class TooManyDocumentsError(ChatError):
+    def __init__(self, limit: int) -> None:
+        self.message = f"Send at most {limit} files."
+        super().__init__(self.message)
+
+
+class DocumentNotFoundError(ChatError):
+    message = "This file does not exist, or was already sent."
+
+
+class DocumentStorageFullError(ChatError):
+    message = "Files cannot be stored right now."
+
+
 class HistoryDisabledError(ChatError):
     message = "Conversation history is turned off for this chat."
 
@@ -617,6 +669,12 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
 
 
 # ---------- ports ----------
+
+
+class DocumentCheck(Protocol):
+    def check(self, caller: ChatCaller, file_ids: tuple[FileId, ...]) -> None:
+        """Whether the caller may send these files with one message. Raises a `ChatError`."""
+        ...
 
 
 class MadeFiles(Protocol):

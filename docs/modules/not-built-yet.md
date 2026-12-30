@@ -7,7 +7,7 @@ Planned work and known gaps, grouped by module. Nothing here has a date.
 | Platform | Network-level isolation of outbound traffic, fair queues between workspaces, PostgreSQL row-level security, file storage on S3 |
 | Accounts and workspaces | Email verification and reset links, invitations, several workspaces per account, sign-in with Google or GitHub, a default set of lent models for new sign-ups |
 | Model providers | Several keys per provider with cooldown, fallback models, default chat and rerank models, prompt cache settings and statistics |
-| Agents and chat | PDFs and other files for the model, images from Telegram and Discord, detecting which models can read images, a shared conversation for a group, permissions per end user, agent avatars |
+| Agents and chat | scans, PDFs as the model sees them, images and files from Telegram and Discord, detecting which models can read images, a shared conversation for a group, permissions per end user, agent avatars |
 | Knowledge and RAG | PowerPoint files, syncing from outside sources, merging duplicate entities in the graph, Vietnamese word segmentation |
 | Tools and MCP | Agents offered as MCP tools, MCP servers as local processes |
 | Approvals and audit | Editing arguments before approving, cumulative limits |

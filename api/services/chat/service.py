@@ -16,6 +16,7 @@ from uuid import UUID
 from domain.ingestion.text import normalize_text
 from domain.prompts.knowledge import Passage, RelationFact, knowledge_block, with_knowledge
 from domain.prompts.template import render_prompt
+from domain.prompts.user_files import with_files
 from enums.chat import ChatErrorCode, MessageStatus, ToolCallStatus
 from enums.knowledge import RetrievalMode
 from enums.providers import ProviderErrorKind
@@ -37,6 +38,8 @@ from services.chat.contracts import (
     ConversationStore,
     ConversationSummary,
     DecidedCall,
+    DocumentCheck,
+    DocumentsNotAllowedError,
     HistoryDisabledError,
     ImageCheck,
     ImagesNotAllowedError,
@@ -169,6 +172,8 @@ class ChatService:
     """Stops the workflow that answers a message (spec W10-12). Does nothing for a message to an agent."""
     images: ImageCheck | None = None
     """None takes no images."""
+    documents: DocumentCheck | None = None
+    """None takes no files."""
 
     def start(  # noqa: PLR0913 - where a message was written and how
         self,
@@ -180,14 +185,15 @@ class ChatService:
         scope: str | None = None,
         variables: Mapping[str, str] | None = None,
         image_ids: Sequence[FileId] = (),
+        document_ids: Sequence[FileId] = (),
     ) -> StartedRun:
         """Create the run and queue it. `"latest"` continues the caller's most recently updated conversation,
         or starts one when there is none. `scope` keeps the conversations of one user apart by the place they
-        write from. `variables` are stored with the run, next to the caller's own. `image_ids` are images the caller
-        uploaded and has not sent yet.
+        write from. `variables` are stored with the run, next to the caller's own. `image_ids` are images, and
+        `document_ids` files to read, that the caller uploaded and has not sent yet.
 
         Raises `InvalidQuestionError`, `ConversationNotFoundError`, `RateLimitedError`, `TooManyActiveRunsError`,
-        `ImagesNotAllowedError`, `TooManyImagesError`, or `ImageNotFoundError`.
+        `ImagesNotAllowedError`, `TooManyImagesError`, `ImageNotFoundError`, or the same errors of documents.
         """
         text = question.strip()
         if not text or len(text) > MAX_QUESTION_LENGTH:
@@ -201,13 +207,17 @@ class ChatService:
             if self.images is None:
                 raise ImagesNotAllowedError
             self.images.check(caller, image_ids)
+        if document_ids:
+            if self.documents is None:
+                raise DocumentsNotAllowedError
+            self.documents.check(caller, tuple(document_ids))
         self.gate.check_message(owner, api_key_id=api_key_id)
         if conversation_id is None:
             conversation_id = self.conversations.start_conversation(owner, title=conversation_title(text), scope=scope)
         run = NewRun(
             query=text,
             variables={**(variables or {}), **prompt_variables(caller)},
-            attachment_file_ids=tuple(image_ids),
+            attachment_file_ids=(*image_ids, *document_ids),
         )
         run_id = self.conversations.create_run(owner, conversation_id, run)
         read_from = self.events.position(run_id)
@@ -428,7 +438,7 @@ class ChatRunService:
             credentials=credentials,
             system_prompt=render_prompt(template, {**run.variables, **extra}),
             history=with_newest_images(history, config.remembered_images, self._image_loader(run)),
-            question=run.query,
+            question=with_files(run.query, [(d.name, d.text) for d in run.documents]),
             images=self._sent_images(run),
             history_summary=summary,
             history_budget=budget - (self.count_tokens(summary) if summary else 0),

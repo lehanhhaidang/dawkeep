@@ -127,7 +127,7 @@ from repositories.channels.connection_repository import (
 )
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.chat.conversation_log_repository import SqlConversationLogStore
-from repositories.chat.image_repository import SqlChatImageStore
+from repositories.chat.image_repository import SqlChatDocumentStore, SqlChatImageStore
 from repositories.chat.made_file_repository import SqlMadeFileStore
 from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
@@ -189,6 +189,7 @@ from services.channels.chat import ChannelChatService, ChannelDeploymentLifecycl
 from services.channels.contracts import ConnectionId
 from services.channels.service import ConnectionService
 from services.chat.compaction import ConversationMemory
+from services.chat.documents import ChatDocumentService
 from services.chat.images import ChatImageService
 from services.chat.logs import ConversationLogService
 from services.chat.made_files import MadeFileService
@@ -351,6 +352,7 @@ class ApplicationServices:
     widget: WidgetAdmissionService
     chat: ChatService
     chat_images: ChatImageService
+    chat_documents: ChatDocumentService
     made_files: MadeFileService
     chat_runs: ChatRunService
     chat_memory: ConversationMemory
@@ -631,6 +633,9 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             count_tokens=estimate_tokens,
         ),
     )
+    chat_documents = ChatDocumentService(
+        SqlChatDocumentStore(session_factory), files.store, BuiltinReader(), new_id, settings.CHAT_DOCUMENT_MAX_CHARS
+    )
     chat_images = ChatImageService(SqlChatImageStore(session_factory), files.store, utcnow, new_id)
     chat_runs = ChatRunService(
         runs=WorkflowNotifyingRunStore(chat_store, run_ended := LateRunEnd()),
@@ -677,6 +682,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         waiter=AsyncRedisRunEventWaiter(async_redis),
         pauses=approvals,
         images=chat_images,
+        documents=chat_documents,
     )
     connections, channel_lifecycle, channel_chat = _channel_slice(
         settings, limits, session_factory, redis, outbound, master_key, chat_service, approvals, run_events, made_files
@@ -853,6 +859,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         chat=replace(chat_service, workflows=workflow.chats.stop),
         chat_images=chat_images,
+        chat_documents=chat_documents,
         made_files=made_files,
         chat_runs=chat_runs,
         chat_memory=chat_memory,

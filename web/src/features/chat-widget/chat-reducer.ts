@@ -1,5 +1,6 @@
 import { ERROR_CODES } from "@/shared/api";
 import type {
+  AnswerFile,
   AnsweredQuestionResponse,
   InputRequest,
   RetrievedSource,
@@ -56,6 +57,8 @@ export type ChatMessage = {
   /** Knowledge the answer cites, from the `retrieval` event (or the run state after a lost stream). */
   sources?: RetrievedSource[];
   tools?: ToolLine[];
+  /** Files the agent made for the answer. */
+  files?: AnswerFile[];
   waiting?: Waiting;
   /** Questions the run asked and their answers, from the stored conversation. */
   questions?: AnsweredQuestionResponse[];
@@ -164,6 +167,8 @@ function applyEvent(state: ChatState, event: StreamedEvent, eventId?: string): C
       };
     case "retrieval":
       return updateRun(state, run, { sources: event.sources });
+    case "files":
+      return updateRun(state, run, { files: event.files });
     case "text_delta":
       return updateRun(state, run, (message) => ({
         text: message.text + event.text,
@@ -241,6 +246,7 @@ function storedChange(run: RunStateResponse, message: ChatMessage): Partial<Chat
   const kept = {
     text: run.answer,
     sources: run.sources,
+    files: run.files,
     tools: storedLines(run.tool_calls, run.answer),
   };
   switch (run.status) {
@@ -326,6 +332,7 @@ function storedAnswerBubble(turn: StoredMessageResponse): ChatMessage {
     runId: turn.run_id,
     text: turn.answer,
     sources: turn.sources,
+    files: turn.files,
     tools: storedLines(turn.tool_calls, turn.answer),
     questions: turn.questions,
   } as const;

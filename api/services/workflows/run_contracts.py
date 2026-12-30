@@ -807,6 +807,8 @@ class AgentState:
     error_code: str | None = None
     input_tokens: int = 0
     output_tokens: int = 0
+    files: tuple[tuple[str, bytes], ...] = ()
+    """Name and bytes of what the agent made."""
 
 
 @dataclass(frozen=True, slots=True)

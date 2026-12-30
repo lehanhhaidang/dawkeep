@@ -44,6 +44,7 @@ class Calls:
         }
         if "chat_run_id" in result.outputs:
             data["chat_run_id"] = result.outputs["chat_run_id"]
+            data["files"] = result.outputs.get("files", [])
         item = self.output.emit(data, batch)
         if spans:
             item["correlation"] = {"path": ["structured", self.config.rows], "spans": spans}

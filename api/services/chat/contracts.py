@@ -131,6 +131,15 @@ class SentImage:
 
 
 @dataclass(frozen=True, slots=True)
+class MadeFile:
+    """A file the agent made for its answer."""
+
+    id: FileId
+    name: str
+    size_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
 class ConversationSummary:
     id: ConversationId
     title: str | None
@@ -149,8 +158,9 @@ class StoredMessage:
     created_at: datetime
     tool_calls: tuple["ToolCallRecord", ...] = ()
     questions: tuple["AnsweredQuestion", ...] = ()
-    images: tuple[SentImage, ...] = ()
     """Answered questions, in the order they were asked."""
+    images: tuple[SentImage, ...] = ()
+    files: tuple[MadeFile, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -607,6 +617,16 @@ ERROR_MAP: dict[ProviderErrorKind, tuple[ChatErrorCode, int, str]] = {
 
 
 # ---------- ports ----------
+
+
+class MadeFiles(Protocol):
+    """What the agent made for its answers (spec FI-01)."""
+
+    def of_run(self, run_id: RunId) -> tuple[MadeFile, ...]: ...
+
+    def contents(self, run_id: RunId) -> list[tuple[str, bytes]]:
+        """Name and bytes of each file, for a channel or a workflow that hands them on."""
+        ...
 
 
 class MessageImages(Protocol):

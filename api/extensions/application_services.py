@@ -128,6 +128,7 @@ from repositories.channels.connection_repository import (
 from repositories.chat.chat_repository import SqlChatConfigSource, SqlChatStore, SqlUsageStore
 from repositories.chat.conversation_log_repository import SqlConversationLogStore
 from repositories.chat.image_repository import SqlChatImageStore
+from repositories.chat.made_file_repository import SqlMadeFileStore
 from repositories.chat.summary_repository import SqlSummaryStore
 from repositories.deployments.deployment_repository import SqlDeploymentStore
 from repositories.embeddings.default_embedding_repository import SqlDefaultEmbeddingStore
@@ -190,6 +191,7 @@ from services.channels.service import ConnectionService
 from services.chat.compaction import ConversationMemory
 from services.chat.images import ChatImageService
 from services.chat.logs import ConversationLogService
+from services.chat.made_files import MadeFileService
 from services.chat.posts import ConversationPosts
 from services.chat.service import ChatRunService, ChatService
 from services.chat.usage import UsageService
@@ -349,6 +351,7 @@ class ApplicationServices:
     widget: WidgetAdmissionService
     chat: ChatService
     chat_images: ChatImageService
+    made_files: MadeFileService
     chat_runs: ChatRunService
     chat_memory: ConversationMemory
     approvals: ApprovalService
@@ -525,6 +528,13 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
     audit_log = SqlAuditLog(session_factory)
     audit = AuditService(log=audit_log, reader=audit_log)
     nested_chat = LateNestedChat()
+    made_files = MadeFileService(
+        store=SqlMadeFileStore(session_factory),
+        files=files.store,
+        writer=PandocWriter(settings.DOCUMENT_TIMEOUT_SECONDS),
+        new_id=new_id,
+        max_bytes=lambda: files.ceiling_bytes,
+    )
     app_tool_store = SqlAppToolStore(session_factory)
     admin_db, admin_tools = SqlAdminTools(session_factory, ADMIN_TOOL_NAMES), LateAdminTools()
     app_tools = AppToolService(
@@ -555,7 +565,14 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
     )
     tools = ToolService(
         catalog=build_tool_catalog(
-            ToolPorts(outbound, retrieval, code_sandbox, settings.TOOL_DOWNLOAD_MAX_BYTES, admin=admin_tools)
+            ToolPorts(
+                outbound,
+                retrieval,
+                code_sandbox,
+                settings.TOOL_DOWNLOAD_MAX_BYTES,
+                admin=admin_tools,
+                files=made_files,
+            )
         ),
         store=tool_credentials,
         cipher=tool_cipher,
@@ -648,6 +665,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         count_tokens=estimate_tokens,
         memory=chat_memory,
         images=chat_images,
+        made_files=made_files,
     )
     nested_chat.use(chat_runs)
     chat_service = ChatService(
@@ -661,7 +679,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         images=chat_images,
     )
     connections, channel_lifecycle, channel_chat = _channel_slice(
-        settings, limits, session_factory, redis, outbound, master_key, chat_service, approvals, run_events
+        settings, limits, session_factory, redis, outbound, master_key, chat_service, approvals, run_events, made_files
     )
     workflow = _workflow_slice(
         settings,
@@ -674,6 +692,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
             chat_runs=chat_runs,
             chat_store=chat_store,
             chat_images=chat_images,
+            made_files=made_files,
             chat_queue=run_queue,
             tools=tools,
             retrieval=retrieval,
@@ -834,6 +853,7 @@ def build_application_services(  # noqa: PLR0915 - the composition root wires ev
         ),
         chat=replace(chat_service, workflows=workflow.chats.stop),
         chat_images=chat_images,
+        made_files=made_files,
         chat_runs=chat_runs,
         chat_memory=chat_memory,
         approvals=approvals,
@@ -1041,6 +1061,7 @@ def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channe
     chat: ChatService,
     approvals: ApprovalService,
     run_events: RedisRunEventStream,
+    made_files: MadeFileService,
 ) -> tuple[ConnectionService, ChannelDeploymentLifecycle, ChannelChatService]:
     seen_chats = SqlChannelSeenChatStore(session_factory)
     deployments = SqlChannelDeploymentStore(session_factory)
@@ -1075,6 +1096,7 @@ def _channel_slice(  # noqa: PLR0913 - composition root helper wiring the channe
         events=run_events,
         clock=utcnow,
         inbound_queue=CeleryChannelQueue(settings.REDIS_URL),
+        made_files=made_files,
     )
     return connections, lifecycle, channel_chat
 
@@ -1178,6 +1200,7 @@ class WorkflowParts:
 
     chat_runs: ChatRunService
     chat_images: ChatImageService
+    made_files: MadeFileService
     chat_store: SqlChatStore
     chat_queue: CeleryRunQueue
     tools: ToolService
@@ -1240,6 +1263,7 @@ def _workflow_slice(
         stop_flags=parts.chat_runs.stop_flags,
         pauses=parts.chat_runs.pauses,
         images=parts.chat_images,
+        made_files=parts.made_files,
     )
     http_cipher = AesGcmCredentialCipher(parts.http_credential_key)
     http_credentials = HttpCredentialService(

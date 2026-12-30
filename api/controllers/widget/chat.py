@@ -36,11 +36,12 @@ from services.chat.contracts import (
     ConversationHistory,
     ConversationId,
     ConversationSummary,
+    MadeFile,
     RunId,
     SentImage,
     ToolCallRecord,
 )
-from services.chat.events import InputOptionView, InputRequest, RetrievedSource
+from services.chat.events import AnswerFile, InputOptionView, InputRequest, RetrievedSource
 from services.chat.service import MAX_CONVERSATION_LIST_LIMIT, MAX_QUESTION_LENGTH
 from services.files.contracts import FileId
 
@@ -125,6 +126,7 @@ class RunStateResponse(BaseModel):
     input_required: list[InputRequest] = Field(
         default_factory=list, description="What a `waiting` run waits for, as in the `input_required` event."
     )
+    files: list[AnswerFile] = Field(default_factory=list, description="Made by the agent for the answer.")
 
 
 def run_state(services: ApplicationServices, caller: ChatCaller, run_id: RunId) -> RunStateResponse:
@@ -139,6 +141,7 @@ def run_state(services: ApplicationServices, caller: ChatCaller, run_id: RunId) 
         sources=shown_sources(run.sources),
         tool_calls=tool_call_summaries(run.tool_calls),
         input_required=list(services.approvals.open_requests(run)) if waiting else [],
+        files=answer_files(services.made_files.of_run(run_id)),
     )
 
 
@@ -194,6 +197,10 @@ def sent_images(images: Iterable[SentImage]) -> list[SentImageResponse]:
     return [SentImageResponse(id=image.id, name=image.name) for image in images]
 
 
+def answer_files(files: Iterable[MadeFile]) -> list[AnswerFile]:
+    return [AnswerFile(id=file.id, name=file.name, size_bytes=file.size_bytes) for file in files]
+
+
 class StoredMessageResponse(BaseModel):
     run_id: UUID
     query: str
@@ -204,6 +211,7 @@ class StoredMessageResponse(BaseModel):
     tool_calls: list[ToolCallSummaryResponse] = Field(default_factory=list)
     questions: list[AnsweredQuestionResponse] = Field(default_factory=list)
     images: list[SentImageResponse] = Field(default_factory=list, description="Sent with the question.")
+    files: list[AnswerFile] = Field(default_factory=list, description="Made by the agent for the answer.")
     created_at: datetime
 
 
@@ -303,6 +311,7 @@ def get_widget_conversation_messages(
                 tool_calls=tool_call_summaries(msg.tool_calls),
                 questions=question_summaries(msg.questions),
                 images=sent_images(msg.images),
+                files=answer_files(msg.files),
                 created_at=msg.created_at,
             )
             for msg in history.messages

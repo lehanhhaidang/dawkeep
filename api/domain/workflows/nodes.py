@@ -525,7 +525,7 @@ REGISTRY = register(
         Definition(
             NodeType.AGENT,
             "ai",
-            frozenset({"answer", "sources"}),
+            frozenset({"answer", "files", "sources"}),
             _check_agent,
             effect=Effect.WRITE,
             costly=True,

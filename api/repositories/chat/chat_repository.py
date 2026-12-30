@@ -33,6 +33,7 @@ from services.chat.contracts import (
     ConversationId,
     ConversationNotFoundError,
     ConversationSummary,
+    MadeFile,
     MessageSource,
     NewRun,
     Owner,
@@ -190,7 +191,11 @@ def _owned(owner: Owner) -> list[Any]:
 def _load_attachments(session: Session, workspace_id: UUID, message_id: UUID) -> tuple[FileId, ...]:
     statement = (
         select(MessageAttachment.file_id)
-        .where(MessageAttachment.workspace_id == workspace_id, MessageAttachment.message_id == message_id)
+        .where(
+            MessageAttachment.workspace_id == workspace_id,
+            MessageAttachment.message_id == message_id,
+            ~MessageAttachment.made_by_agent,
+        )
         .order_by(MessageAttachment.position)
     )
     return tuple(FileId(fid) for fid in session.scalars(statement))
@@ -201,12 +206,26 @@ def _sent_images(session: Session, messages: Select[Any]) -> dict[UUID, tuple[Se
     statement = (
         select(MessageAttachment.message_id, UploadedFile.id, UploadedFile.name)
         .join(UploadedFile, UploadedFile.id == MessageAttachment.file_id)
-        .where(MessageAttachment.message_id.in_(messages))
+        .where(MessageAttachment.message_id.in_(messages), ~MessageAttachment.made_by_agent)
         .order_by(MessageAttachment.message_id, MessageAttachment.position)
     )
     found: dict[UUID, tuple[SentImage, ...]] = {}
     for message_id, file_id, name in session.execute(statement):
         found[message_id] = (*found.get(message_id, ()), SentImage(FileId(file_id), name))
+    return found
+
+
+def _made_files(session: Session, messages: Select[Any]) -> dict[UUID, tuple[MadeFile, ...]]:
+    """The files the agent made for every message `messages` selects, in the order they were made."""
+    statement = (
+        select(MessageAttachment.message_id, UploadedFile.id, UploadedFile.name, UploadedFile.size_bytes)
+        .join(UploadedFile, UploadedFile.id == MessageAttachment.file_id)
+        .where(MessageAttachment.message_id.in_(messages), MessageAttachment.made_by_agent)
+        .order_by(MessageAttachment.message_id, MessageAttachment.position)
+    )
+    found: dict[UUID, tuple[MadeFile, ...]] = {}
+    for message_id, file_id, name, size in session.execute(statement):
+        found[message_id] = (*found.get(message_id, ()), MadeFile(FileId(file_id), name, size))
     return found
 
 
@@ -409,7 +428,8 @@ class SqlChatStore:
             if conv is None:
                 raise ConversationNotFoundError
             sources_shown, tools_shown = _shown_parts(session, owner)
-            images = _sent_images(session, select(Message.id).where(Message.conversation_id == conversation_id))
+            in_it = select(Message.id).where(Message.conversation_id == conversation_id)
+            images, files = _sent_images(session, in_it), _made_files(session, in_it)
             messages = tuple(
                 StoredMessage(
                     run_id=RunId(row.id),
@@ -421,6 +441,7 @@ class SqlChatStore:
                     created_at=row.created_at,
                     tool_calls=tuple(_tool_call(item) for item in row.tool_calls) if tools_shown else (),
                     images=images.get(row.id, ()),
+                    files=files.get(row.id, ()),
                 )
                 for row in session.scalars(msg_stmt)
             )

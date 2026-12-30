@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
@@ -407,6 +407,40 @@ def test_a_message_returns_before_the_answer_and_the_run_sends_it_once() -> None
     service.deliver(RUN_ID)
     assert plugin.sent == [("42", "md:Later")]
     assert state.pending == {}
+
+
+def test_the_files_of_an_answer_follow_its_text() -> None:
+    service, _, plugin, _, _, _, _, _ = _make_harness(events=[[], _answer("Here")])
+    sent: list[Any] = []
+
+    class Files:
+        def of_run(self, run_id: Any) -> tuple[()]:
+            return ()
+
+        def contents(self, run_id: Any) -> list[tuple[str, bytes]]:
+            return [("a.pdf", b"%PDF")]
+
+    class Connections:
+        def __init__(self, real: Any) -> None:
+            self._real = real
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self._real, name)
+
+        def deliver(self, workspace: Any, connection: Any, chat: str, message: Any) -> Any:
+            sent.append((chat, message.text, message.file))
+            return self._real.deliver(workspace, connection, chat, message)
+
+    service = replace(service, made_files=Files(), connections=cast(Any, Connections(service.connections)))
+    service.handle_message(DEP, InboundMessage("w9", "42", "private", "Dang", "42", "Dang", None, "report"))
+
+    service.deliver(RUN_ID)
+
+    assert [(chat, file and (file.name, file.data)) for chat, _, file in sent] == [
+        ("42", None),
+        ("42", ("a.pdf", b"%PDF")),
+    ]
+    assert plugin.sent[0] == ("42", "md:Here")
 
 
 def test_two_deliveries_that_both_see_the_end_send_one_reply() -> None:

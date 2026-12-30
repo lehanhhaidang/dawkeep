@@ -11,7 +11,7 @@ A tool works in an agent only after two steps:
 
 The **Tools** page has one tab per source.
 
-- **Built-in:** tools that ship with Dawkeep, such as time, web pages, web search, Wikipedia, calculation, email, and **Ask the user**. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
+- **Built-in:** tools that ship with Dawkeep, such as time, web pages, web search, Wikipedia, calculation, email, **Create a file**, and **Ask the user**. Some need credentials first: click **Configure**, fill in the form, and click **Check connection**.
 - **MCP servers:** outside servers that offer tools (see below).
 - **APIs:** your own HTTP APIs.
   - **Import OpenAPI** reads an OpenAPI document from a URL, a file, or pasted text. Keep the operations you need; each becomes a tool.
@@ -21,6 +21,17 @@ The **Tools** page has one tab per source.
 - **Code sandbox** (under **Settings**): where the `run_code` tool runs Python written by the model, and its limits. The **Code** step of a workflow runs there too (see below).
 
 Each entry shows how many agents use it. Deleting one names the agents that lose it.
+
+## Letting an agent make files
+
+Attach **Create a file** to let an agent hand people a Word, PDF, Excel, HTML, or Markdown file. No credentials are needed.
+
+- The agent writes the text and Dawkeep makes the file. In an Excel file, each table of the text becomes a sheet.
+- The chat shows the file under the answer with a download button. On Telegram and Discord it is sent as a file.
+- Only the person who asked can download it.
+- Pictures are left out of the files.
+- In a workflow, the files an **Agent** step made are in its output `files`, for example `{{agent.files}}` as the attached file of a **Send** step.
+- Files count toward the storage of the workspace.
 
 ## Letting an agent start a workflow
 

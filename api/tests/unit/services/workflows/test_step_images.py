@@ -1,5 +1,7 @@
 """LLM and Agent steps show images from earlier steps to a model (spec VI-01)."""
 
+from dataclasses import replace
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID, uuid4
@@ -11,7 +13,15 @@ from enums.workflows import NodeType
 from libs.caller import AppId, DeploymentId, EndUserId, WorkspaceId
 from services.chat.contracts import ImageTypeNotAllowedError, Owner
 from services.workflows.agents import AgentChannel, WorkflowAgentService
-from services.workflows.run_contracts import ModelAnswer, NodeFailedError, NodeWaitingError, StepImage, WorkflowRunId
+from services.workflows.resources import FileRef
+from services.workflows.run_contracts import (
+    AgentState,
+    ModelAnswer,
+    NodeFailedError,
+    NodeWaitingError,
+    StepImage,
+    WorkflowRunId,
+)
 from services.workflows.step_contracts import Step, StepTools
 from services.workflows.steps import MAX_FILES, run_step
 
@@ -50,7 +60,7 @@ def step(kind: NodeType, images: str, value: Any, **settings: Any) -> Step:
 
 
 def tools(**parts: Any) -> StepTools:
-    return cast(StepTools, SimpleNamespace(resources=Files(), **parts))
+    return cast(StepTools, SimpleNamespace(**{"resources": Files(), **parts}))
 
 
 @pytest.mark.parametrize(
@@ -93,6 +103,26 @@ def test_an_agent_step_hands_its_images_to_the_agent() -> None:
     with pytest.raises(NodeWaitingError):
         run_step(asked, tools(agents=agents))
     assert agents.images == [StepImage("chart.png", "image/png", PNG)]
+
+
+def test_the_files_an_agent_made_become_files_of_the_run() -> None:
+    saved: list[tuple[str, bytes]] = []
+
+    class Done:
+        def state(self, chat_run_id: UUID) -> AgentState:
+            return AgentState(finished=True, answer="Here", files=(("a.docx", b"PK"),))
+
+    class Kept:
+        def save(self, workspace: Any, run: Any, name: str, data: bytes) -> FileRef:
+            saved.append((name, data))
+            return FileRef(file_id=uuid4(), name=name, mime="x/y", size=len(data), expires_at=datetime.now(UTC))
+
+    waited = replace(step(NodeType.AGENT, "", None, mode="use"), earlier={"chat_run_id": str(uuid4())})
+
+    result = run_step(waited, tools(agents=Done(), resources=Kept()))
+
+    assert saved == [("a.docx", b"PK")]
+    assert [entry["file"]["name"] for entry in result.outputs["files"]] == ["a.docx"]
 
 
 class Store:

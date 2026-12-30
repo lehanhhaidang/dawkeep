@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from enums.chat import MessageStatus
@@ -103,6 +103,8 @@ class MessageAttachment(IdMixin, TimestampMixin, TypeBase):
     message_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("messages.id", ondelete="CASCADE"))
     file_id: Mapped[UUID] = mapped_column(StringUUID, ForeignKey("files.id", ondelete="RESTRICT"), index=True)
     position: Mapped[int] = mapped_column(Integer)
+    made_by_agent: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    """Made for the answer (spec FI-01); otherwise sent with the question."""
 
 
 class ChatFile(IdMixin, TimestampMixin, TypeBase):

@@ -56,6 +56,23 @@ class Retrieval(_Event):
     sources: list[RetrievedSource]
 
 
+class AnswerFile(BaseModel):
+    """A file the agent made; it is read by its id."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: UUID
+    name: str
+    size_bytes: int
+
+
+class Files(_Event):
+    """The agent made a file. `files` are all files of the answer so far, so a client replaces the list it shows."""
+
+    type: Literal["files"] = "files"
+    files: list[AnswerFile]
+
+
 class TextDelta(_Event):
     type: Literal["text_delta"] = "text_delta"
     text: str
@@ -150,6 +167,7 @@ class InputRequired(_Event):
 RunEvent = Annotated[
     RunStarted
     | Retrieval
+    | Files
     | TextDelta
     | ToolCallStarted
     | ToolCallFinished

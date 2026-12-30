@@ -17,6 +17,7 @@ from services.chat.contracts import (
     RunNotFoundError,
     TooManyImagesError,
 )
+from services.chat.made_files import MadeFileNotFoundError
 from services.widget.contracts import (
     AnonymousAccessDeniedError,
     HostAuthNotConfiguredError,
@@ -43,6 +44,7 @@ _STATUS_AND_CODE: dict[type[Exception], tuple[int, str]] = {
     ImageTooLargeError: (status.HTTP_413_CONTENT_TOO_LARGE, "image_too_large"),
     ImageTypeNotAllowedError: (status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "image_type_not_allowed"),
     TooManyImagesError: (status.HTTP_422_UNPROCESSABLE_CONTENT, "too_many_images"),
+    MadeFileNotFoundError: (status.HTTP_404_NOT_FOUND, "file_not_found"),
     ImageStorageFullError: (status.HTTP_507_INSUFFICIENT_STORAGE, "image_storage_full"),
 }
 

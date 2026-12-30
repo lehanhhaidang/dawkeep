@@ -36,6 +36,8 @@ from services.channels.contracts import (
     InboundButtonPress,
     InboundMessage,
     MessageEdit,
+    OutgoingFile,
+    OutgoingMessage,
 )
 from services.channels.service import ConnectionService
 from services.channels.settings import (
@@ -45,7 +47,7 @@ from services.channels.settings import (
     default_receive_mode,
     may_write,
 )
-from services.chat.contracts import ConversationId, InvalidQuestionError, RunEventStream, RunId
+from services.chat.contracts import ConversationId, InvalidQuestionError, MadeFiles, RunEventStream, RunId
 from services.chat.events import (
     InputRequest,
     InputRequired,
@@ -412,6 +414,8 @@ class ChannelChatService:
     inbound_queue: ChannelInboundQueue | None = None
     questions: WorkflowQuestions | None = None
     new_token: Callable[[int], str] = secrets.token_urlsafe
+    made_files: MadeFiles | None = None
+    """Files of an answer, sent after its text; None sends none."""
 
     def accept_webhook(
         self,
@@ -552,6 +556,7 @@ class ChannelChatService:
         event = outcome.event
         if isinstance(event, MessageEnd):
             self._deliver_answer(target, pending.chat_id, outcome.text, outcome.sources)
+            self._deliver_files(target, pending.chat_id, run_id)
         elif isinstance(event, RunError):
             self._send_text(target, pending.chat_id, event.message or UNEXPECTED_ERROR_REPLY, markdown=False)
         elif isinstance(event, InputRequired):
@@ -781,6 +786,14 @@ class ChannelChatService:
         if not text:
             return
         self._send_text(target, chat_id, text, markdown=True)
+
+    def _deliver_files(self, target: ChannelDeploymentTarget, chat_id: str, run_id: RunId) -> None:
+        for name, data in self.made_files.contents(run_id) if self.made_files is not None else ():
+            message = OutgoingMessage("", file=OutgoingFile(name, data))
+            try:
+                self.connections.deliver(target.workspace_id, target.connection_id, chat_id, message)
+            except ChannelSendError:
+                logger.warning("Channel refused a file on %s deployment %s", target.channel, target.deployment_id)
 
     def _send_text(self, target: ChannelDeploymentTarget, chat_id: str, text: str, *, markdown: bool) -> None:
         try:

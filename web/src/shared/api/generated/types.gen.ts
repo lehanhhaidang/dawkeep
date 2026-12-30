@@ -224,6 +224,26 @@ export type AnonymousSessionRequest = {
 };
 
 /**
+ * AnswerFile
+ *
+ * A file the agent made; it is read by its id.
+ */
+export type AnswerFile = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Size Bytes
+     */
+    size_bytes: number;
+};
+
+/**
  * AnswerPartResponse
  */
 export type AnswerPartResponse = {
@@ -1496,6 +1516,12 @@ export type ChatMessageResponse = {
      * Conversation Id
      */
     conversation_id: string;
+    /**
+     * Files
+     *
+     * Made by the agent; read one with `GET /v1/chat/files/{id}`.
+     */
+    files?: Array<AnswerFile>;
     /**
      * Input Required
      *
@@ -3456,6 +3482,34 @@ export type FileRef = {
      * Size
      */
     size: number;
+};
+
+/**
+ * Files
+ *
+ * The agent made a file. `files` are all files of the answer so far, so a client replaces the list it shows.
+ */
+export type Files = {
+    /**
+     * Conversation Id
+     */
+    conversation_id: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Files
+     */
+    files: Array<AnswerFile>;
+    /**
+     * Run Id
+     */
+    run_id: string;
+    /**
+     * Type
+     */
+    type?: 'files';
 };
 
 /**
@@ -6861,6 +6915,12 @@ export type RunStateResponse = {
      */
     error_code: string | null;
     /**
+     * Files
+     *
+     * Made by the agent for the answer.
+     */
+    files?: Array<AnswerFile>;
+    /**
      * Input Required
      *
      * What a `waiting` run waits for, as in the `input_required` event.
@@ -7763,6 +7823,12 @@ export type StoredMessageResponse = {
      */
     error_code: string | null;
     /**
+     * Files
+     *
+     * Made by the agent for the answer.
+     */
+    files?: Array<AnswerFile>;
+    /**
      * Images
      *
      * Sent with the question.
@@ -7801,6 +7867,8 @@ export type StreamedEvent = ({
 } & RunStarted) | ({
     type: 'retrieval';
 } & Retrieval) | ({
+    type: 'files';
+} & Files) | ({
     type: 'text_delta';
 } & TextDelta) | ({
     type: 'tool_call_started';
@@ -18044,6 +18112,47 @@ export type StartWorkflowFromHookResponses = {
 
 export type StartWorkflowFromHookResponse = StartWorkflowFromHookResponses[keyof StartWorkflowFromHookResponses];
 
+export type V1GetFileData = {
+    body?: never;
+    headers?: {
+        /**
+         * X-Dawkeep-User-Token
+         */
+        'X-Dawkeep-User-Token'?: string | null;
+    };
+    path: {
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: {
+        /**
+         * External User Id
+         */
+        external_user_id?: string | null;
+    };
+    url: '/v1/chat/files/{file_id}';
+};
+
+export type V1GetFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type V1GetFileError = V1GetFileErrors[keyof V1GetFileErrors];
+
+export type V1GetFileResponses = {
+    /**
+     * The file.
+     */
+    200: Blob | File;
+};
+
+export type V1GetFileResponse = V1GetFileResponses[keyof V1GetFileResponses];
+
 export type V1GetImageSettingsData = {
     body?: never;
     headers?: {
@@ -18897,6 +19006,36 @@ export type GetWidgetConversationMessagesResponses = {
 };
 
 export type GetWidgetConversationMessagesResponse = GetWidgetConversationMessagesResponses[keyof GetWidgetConversationMessagesResponses];
+
+export type GetChatFileData = {
+    body?: never;
+    path: {
+        /**
+         * File Id
+         */
+        file_id: string;
+    };
+    query?: never;
+    url: '/widget/api/files/{file_id}';
+};
+
+export type GetChatFileErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetChatFileError = GetChatFileErrors[keyof GetChatFileErrors];
+
+export type GetChatFileResponses = {
+    /**
+     * The file.
+     */
+    200: Blob | File;
+};
+
+export type GetChatFileResponse = GetChatFileResponses[keyof GetChatFileResponses];
 
 export type GetImageSettingsData = {
     body?: never;

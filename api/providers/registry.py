@@ -30,6 +30,7 @@ from providers.tool.admin import AdminToolPlugin
 from providers.tool.ask import AskToolPlugin
 from providers.tool.code import CodeRunner, CodeToolPlugin
 from providers.tool.email import EmailToolPlugin, guarded_connect
+from providers.tool.files import FileMaker, FileToolPlugin
 from providers.tool.knowledge import AppKnowledgeSearch, KnowledgeToolPlugin
 from providers.tool.math import MathToolPlugin
 from providers.tool.search import brave_plugin, searxng_plugin, tavily_plugin
@@ -224,6 +225,8 @@ class ToolPorts:
     download_max_bytes: int
     admin: Callable[[], AdminToolService] | None = None
     """The admin tools' service once startup finished; None leaves the admin tools out."""
+    files: FileMaker | None = None
+    """None leaves the file tool out."""
 
 
 def builtin_tool_plugins(ports: ToolPorts) -> list[ToolPlugin]:
@@ -242,6 +245,7 @@ def builtin_tool_plugins(ports: ToolPorts) -> list[ToolPlugin]:
         MathToolPlugin(),
         AskToolPlugin(),
         CodeToolPlugin(ports.code),
+        *([FileToolPlugin(ports.files)] if ports.files is not None else []),
         EmailToolPlugin(guarded_connect(outbound)),
     ]
 

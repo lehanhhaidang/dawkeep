@@ -65,6 +65,17 @@ export const zAnonymousSessionRequest = z.object({
 });
 
 /**
+ * AnswerFile
+ *
+ * A file the agent made; it is read by its id.
+ */
+export const zAnswerFile = z.object({
+    id: z.uuid(),
+    name: z.string(),
+    size_bytes: z.int()
+});
+
+/**
  * AnswerStatus
  */
 export const zAnswerStatus = z.enum([
@@ -1049,6 +1060,19 @@ export const zFileRef = z.object({
     mime: z.string(),
     name: z.string(),
     size: z.int()
+});
+
+/**
+ * Files
+ *
+ * The agent made a file. `files` are all files of the answer so far, so a client replaces the list it shows.
+ */
+export const zFiles = z.object({
+    conversation_id: z.uuid(),
+    created_at: z.iso.datetime(),
+    files: z.array(zAnswerFile),
+    run_id: z.uuid(),
+    type: z.literal('files').optional().default('files')
 });
 
 /**
@@ -3883,6 +3907,7 @@ export const zRunStateResponse = z.object({
     answer: z.string(),
     conversation_id: z.uuid(),
     error_code: z.string().nullable(),
+    files: z.array(zAnswerFile).optional(),
     input_required: z.array(zInputRequest).optional(),
     run_id: z.uuid(),
     sources: z.array(zRetrievedSource).optional(),
@@ -3897,6 +3922,7 @@ export const zStoredMessageResponse = z.object({
     answer: z.string(),
     created_at: z.iso.datetime(),
     error_code: z.string().nullable(),
+    files: z.array(zAnswerFile).optional(),
     images: z.array(zSentImageResponse).optional(),
     query: z.string(),
     questions: z.array(zAnsweredQuestionResponse).optional(),
@@ -4264,6 +4290,7 @@ export const zUsage = z.object({
 export const zChatMessageResponse = z.object({
     answer: z.string(),
     conversation_id: z.uuid(),
+    files: z.array(zAnswerFile).optional(),
     input_required: z.array(zInputRequest).optional(),
     latency_ms: z.int().nullish(),
     run_id: z.uuid(),
@@ -4292,6 +4319,7 @@ export const zMessageEnd = z.object({
 export const zStreamedEvent = z.discriminatedUnion('type', [
     zRunStarted,
     zRetrieval,
+    zFiles,
     zTextDelta,
     zToolCallStarted,
     zToolCallFinished,
@@ -7656,6 +7684,23 @@ export const zStartWorkflowFromHookResponse = z.union([
     zHookStartedResponse
 ]);
 
+export const zV1GetFileHeaders = z.object({
+    'X-Dawkeep-User-Token': z.string().max(8192).nullish()
+});
+
+export const zV1GetFilePath = z.object({
+    file_id: z.uuid()
+});
+
+export const zV1GetFileQuery = z.object({
+    external_user_id: z.string().max(128).nullish()
+});
+
+/**
+ * The file.
+ */
+export const zV1GetFileResponse = z.string();
+
 export const zV1GetImageSettingsHeaders = z.object({
     'X-Dawkeep-User-Token': z.string().max(8192).nullish()
 });
@@ -7968,6 +8013,15 @@ export const zGetWidgetConversationMessagesPath = z.object({
  * Successful Response
  */
 export const zGetWidgetConversationMessagesResponse = zConversationMessagesResponse;
+
+export const zGetChatFilePath = z.object({
+    file_id: z.uuid()
+});
+
+/**
+ * The file.
+ */
+export const zGetChatFileResponse = z.string();
 
 /**
  * Successful Response

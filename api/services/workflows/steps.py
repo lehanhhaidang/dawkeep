@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
@@ -175,8 +175,23 @@ def _agent(step: Step, deps: StepTools) -> NodeResult:
         raise NodeWaitingError(UUID(str(chat_run)), step.earlier)
     if state.error_code:
         raise NodeFailedError(state.error_code, "The agent could not answer.")
-    outputs = {"answer": state.answer, "sources": list(state.sources), "chat_run_id": str(chat_run)}
+    outputs: dict[str, Any] = {
+        "answer": state.answer,
+        "sources": list(state.sources),
+        "files": _kept(step, deps, state.files),
+        "chat_run_id": str(chat_run),
+    }
     return NodeResult(outputs, OUT, state.input_tokens, state.output_tokens)
+
+
+def _kept(step: Step, deps: StepTools, files: Sequence[tuple[str, bytes]]) -> list[dict[str, Any]]:
+    """What the agent made, as files of this run, for a step that sends or reads them."""
+    if not files:
+        return []
+    if deps.resources is None:
+        raise NodeFailedError("resources_unavailable")
+    saved = [deps.resources.save(step.workspace_id, step.run_id, name, data) for name, data in files]
+    return [{"file": ref.model_dump(mode="json")} for ref in saved]
 
 
 def _agent_of(step: Step, agents: WorkflowAgents) -> UUID:

@@ -16,6 +16,8 @@ COPY pyproject.toml uv.lock .python-version ./
 RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-dev --no-install-project
 
 FROM base AS runtime
+# Letters for Chinese and Japanese in PDF files; Typst brings its own for Vietnamese and English.
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-noto-cjk && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system dawkeep && useradd --system --gid dawkeep --home /app dawkeep
 # Owned as they are copied: a later `chown -R` would store every file a second time.
 COPY --from=deps --chown=dawkeep:dawkeep /app/.venv /app/.venv

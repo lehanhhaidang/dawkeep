@@ -46,6 +46,8 @@ dependencies = [
     "lightrag-hku==1.5.8",
     "asyncpg>=0.30",
     "pgvector>=0.4",
+    "pypandoc-binary>=1.17,<2",
+    "typst>=0.15.2,<0.16",
 ]
 
 [dependency-groups]

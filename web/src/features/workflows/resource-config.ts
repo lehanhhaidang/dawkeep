@@ -32,6 +32,13 @@ const initialSettings = {
 export const resourceDefaults: Record<keyof typeof initialSettings, Record<string, unknown>> &
   Record<string, Record<string, unknown>> = initialSettings;
 
+const TEXT_FORMATS = ["md", "html", "docx", "pdf"];
+
+/** Whether a file of this format is made from Markdown text instead of rows. */
+export function isTextFormat(format: unknown): boolean {
+  return TEXT_FORMATS.includes(String(format));
+}
+
 const CONNECTION_HEADERS = [
   "host",
   "content-length",
@@ -57,7 +64,7 @@ export function mayNameHeader(name: string): boolean {
 
 export function resourceProblems(kind: string, s: Record<string, unknown>): string[] {
   const issues: string[] = [];
-  const writesText = kind === "convert_to_file" && s.format === "md";
+  const writesText = kind === "convert_to_file" && isTextFormat(s.format);
   const optional =
     writesText ||
     kind === "http_request" ||

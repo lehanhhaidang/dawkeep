@@ -25,7 +25,7 @@ import {
 import { SourceSetting } from "./path-fields";
 import type { SettingsProps } from "./node-settings";
 import { HttpSettings } from "./http-settings";
-import { resourceDefaults } from "./resource-config";
+import { isTextFormat, resourceDefaults } from "./resource-config";
 import { record } from "./transform-config";
 
 function TablePicker({ settings, onChange, issueOf }: SettingsProps) {
@@ -133,29 +133,37 @@ function Advanced({ props, names }: { props: SettingsProps; names: string[] }) {
   );
 }
 
-function Upload({ settings, onChange }: SettingsProps) {
+function Upload(props: {
+  label: string;
+  fileId: unknown;
+  onFile: (id: string) => void;
+  /** Given when the step also works without a file. */
+  onRemove?: () => void;
+}) {
   const { t } = useTranslation();
   // The API checks the file; the request check is off because the generated one takes a file for text and refuses it.
   const upload = useMutation(uploadWorkflowFileMutation({ requestValidator: undefined }));
-  const fileId = typeof settings.file_id === "string" ? settings.file_id : null;
+  const fileId = typeof props.fileId === "string" ? props.fileId : null;
   return (
     <>
-      <Group label={t("workflows.resources.upload")}>
+      <Group label={props.label}>
         <FileButton
           disabled={upload.isPending}
           onFile={(file) =>
             upload.mutate(
               { body: { file } },
-              {
-                onSuccess: (result) =>
-                  onChange({ ...settings, file_id: result.file_id, source: undefined }),
-              },
+              { onSuccess: (result) => props.onFile(result.file_id) },
             )
           }
         >
           {t(fileId ? "workflows.resources.replaceFile" : "workflows.resources.chooseFile")}
         </FileButton>
         {fileId ? <UploadedFile fileId={fileId} /> : null}
+        {fileId && props.onRemove ? (
+          <Button type="button" variant="ghost" onClick={props.onRemove}>
+            {t("workflows.resources.removeFile")}
+          </Button>
+        ) : null}
       </Group>
       {upload.isError ? <FormError>{t("workflows.resources.failure")}</FormError> : null}
     </>
@@ -230,16 +238,24 @@ const FILE_FORMATS = [
   { value: "csv", label: "CSV" },
   { value: "xlsx", label: "XLSX" },
   { value: "json", label: "JSON" },
+  { value: "docx", label: "Word (DOCX)" },
+  { value: "pdf", label: "PDF" },
+  { value: "html", label: "HTML" },
   { value: "md", label: "Markdown" },
 ];
 
 /** Another file format: the filename's ending follows, and only the inputs that format reads are kept. */
 function withFormat(settings: Record<string, unknown>, format: string) {
-  const filename = String(settings.filename ?? "").replace(/\.(csv|xlsx|json|md)$/i, `.${format}`);
-  if (format === "md")
-    return { ...settings, format, filename, source: undefined, columns: undefined };
+  const filename = String(settings.filename ?? "").replace(
+    /\.(csv|xlsx|json|md|html|docx|pdf)$/i,
+    `.${format}`,
+  );
+  const template = format === "docx" ? settings.template : undefined;
+  const sheet = format === "xlsx" ? settings.sheet : undefined;
+  const kept = { ...settings, format, filename, template, sheet };
+  if (isTextFormat(format)) return { ...kept, source: undefined, columns: undefined };
   const source = settings.source ?? resourceDefaults.convert_to_file.source;
-  return { ...settings, format, filename, source, text: undefined };
+  return { ...kept, source, text: undefined };
 }
 
 export function ResourceSettings(props: SettingsProps) {
@@ -248,15 +264,15 @@ export function ResourceSettings(props: SettingsProps) {
   const kind = node.type;
   // A setting that was never written shows what the node will use.
   const s: Record<string, unknown> = { ...resourceDefaults[kind], ...props.settings };
-  const writesText = kind === "convert_to_file" && s.format === "md";
+  const writesText = kind === "convert_to_file" && isTextFormat(s.format);
   const field = (key: string) => ({
     value: s[key],
     issue: props.issueOf(key),
     onChange: (v: unknown) =>
-      // A Markdown file is made from text, so the default input must not be saved with it.
+      // A document is made from text, so the default input must not be saved with it.
       props.onChange({ ...s, ...(writesText ? { source: undefined } : {}), [key]: v }),
   });
-  const text = (key: "url" | "filename" | "text", multiline = false) => (
+  const text = (key: "url" | "filename" | "text" | "sheet", multiline = false) => (
     <TextSetting
       {...field(key)}
       inputKey={node.key + key}
@@ -301,7 +317,11 @@ export function ResourceSettings(props: SettingsProps) {
       ) : null}
       {kind === "extract_from_file" ? (
         <>
-          <Upload {...props} />
+          <Upload
+            label={t("workflows.resources.upload")}
+            fileId={s.file_id}
+            onFile={(id) => props.onChange({ ...props.settings, file_id: id, source: undefined })}
+          />
           {flag("split")}
           {flag("empty_as_null")}
         </>
@@ -316,6 +336,17 @@ export function ResourceSettings(props: SettingsProps) {
           />
           {writesText ? text("text", true) : null}
           {text("filename")}
+          {s.format === "xlsx" ? text("sheet") : null}
+          {s.format === "docx" ? (
+            <Upload
+              label={t("workflows.resources.template")}
+              fileId={record(s.template).file_id}
+              onFile={(id) =>
+                props.onChange({ ...s, source: undefined, template: { file_id: id } })
+              }
+              onRemove={() => props.onChange({ ...s, source: undefined, template: undefined })}
+            />
+          ) : null}
           {writesText ? null : <Advanced key={node.key} props={props} names={["columns"]} />}
         </>
       ) : null}

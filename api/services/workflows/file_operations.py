@@ -9,6 +9,7 @@ from uuid import UUID
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from domain.workflows.resource_nodes import Compression, Convert, Extract, Format
+from services.files.contracts import SUPPORTED_EXTENSIONS
 from services.workflows.resources import WorkflowResources, check_name
 from services.workflows.run_contracts import NodeFailedError
 from services.workflows.step_contracts import Step
@@ -33,7 +34,7 @@ def convert(rows: list[dict[str, Any]], settings: Convert, resources: WorkflowRe
         return json.dumps(data, ensure_ascii=False, allow_nan=False).encode()
     grid: list[list[Any]] = [list(keys), *([_cell(row.get(k)) for k in keys] for row in rows)]
     if settings.format == Format.XLSX:
-        return resources.sheets.write(grid)
+        return resources.sheets.write(grid, settings.sheet)
     out = StringIO(newline="")
     csv.writer(out).writerows([_escape(v) for v in row] for row in grid)
     return out.getvalue().encode()
@@ -89,7 +90,7 @@ def extract(file: tuple[str, bytes], settings: Extract, resources: WorkflowResou
         value = json.loads(data)
         for item in value if settings.split and isinstance(value, list) else [value]:
             yield item if isinstance(item, dict) else {"value": item}
-    elif extension in ("pdf", "txt", "md"):
+    elif extension in SUPPORTED_EXTENSIONS:
         document = resources.reader.read(extension, data)
         yield {"text": "\n".join(part.text for part in document.sections)}
     else:

@@ -6,6 +6,11 @@ from pydantic_settings import BaseSettings
 
 class WorkflowSettings(BaseSettings):
     WORKFLOW_PACKAGE_MAX_BYTES: int = Field(default=5 * 1024 * 1024, gt=0)
+    DOCUMENT_TIMEOUT_SECONDS: int = Field(
+        default=20,
+        gt=0,
+        description="Making one DOCX, PDF, or HTML file fails after this. Keep it below `CHAT_TOOL_TIMEOUT_SECONDS`.",
+    )
     WORKFLOW_MAX_NODES: int = Field(default=50, gt=1, le=500, description="Most nodes one workflow may have.")
     WORKFLOW_MAX_FOR_EACH_ITEMS: int = Field(default=50, gt=0, description="Most items one For-each may run.")
     WORKFLOW_MAX_PAYLOAD_MB: int = Field(default=16, gt=0, description="Most data one step or webhook call may hold.")
